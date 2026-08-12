@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
 import type { components } from '@/shared/api/generated/schema';
+import { sha256File, transferFile } from '@/shared/api/file-transfer';
 import {
   abortFileUpload,
   completeFileUpload,
@@ -17,33 +18,6 @@ type PublicationEvidenceUploadProps = {
   disabled?: boolean;
   onUploaded: (file: FileRecord) => void;
 };
-
-async function sha256(file: File) {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function transferFile(file: File, intent: UploadIntent) {
-  if (intent.upload.method === 'PUT') {
-    const response = await fetch(intent.upload.url, {
-      method: 'PUT',
-      headers: intent.upload.headers,
-      body: file,
-    });
-    if (!response.ok) throw new Error(`对象存储上传失败（HTTP ${response.status}）`);
-    return;
-  }
-
-  const body = new FormData();
-  Object.entries(intent.upload.fields).forEach(([key, value]) => body.append(key, value));
-  body.append('file', file);
-  const response = await fetch(intent.upload.url, {
-    method: 'POST',
-    headers: intent.upload.headers,
-    body,
-  });
-  if (!response.ok) throw new Error(`对象存储上传失败（HTTP ${response.status}）`);
-}
 
 function PublicationEvidenceUpload({
   csrfToken,
@@ -78,7 +52,7 @@ function PublicationEvidenceUpload({
       category: 'OPERATION_SCREENSHOT',
       content_type: file.type || 'application/octet-stream',
       original_filename: file.name,
-      sha256: await sha256(file),
+      sha256: await sha256File(file),
       size: file.size,
     }, csrfToken);
 
@@ -135,5 +109,5 @@ function PublicationEvidenceUpload({
   );
 }
 
-export { PublicationEvidenceUpload, sha256, transferFile };
+export { PublicationEvidenceUpload };
 export type { PublicationEvidenceUploadProps };

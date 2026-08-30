@@ -1,0 +1,4 @@
+{"file":".trellis/spec/infra/index.md","reason":"检查远端执行未越过其他 Compose project、Nginx、DNS/TLS 或 secret 边界。"}
+{"file":".trellis/spec/infra/development-object-storage.md","reason":"检查 fake-oss 端口、运行依赖和 PUT/HEAD/GET/DELETE 文件流真实通过。"}
+{"file":".trellis/tasks/08-30-hostdzire-v2-production-execution/research/development-rebuild-inventory.md","reason":"按最新基线检查 exact target、永久数据删除和范围外资源未变化。"}
+{"file":".trellis/tasks/08-30-hostdzire-v2-production-execution/research/development-rebuild-execution.md","reason":"检查实际 identity、数据库 head、fake-oss、公共入口、current 和范围外资源证据完整。"}

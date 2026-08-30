@@ -1,0 +1,4 @@
+{"file":".trellis/spec/infra/index.md","reason":"约束 Hostdzire 基础设施边界、Nginx 不变条件和精确远端操作范围。"}
+{"file":".trellis/spec/infra/development-object-storage.md","reason":"约束 Staging fake-oss 启动、19001 owner 和真实文件流验收。"}
+{"file":".trellis/tasks/08-30-hostdzire-v2-production-execution/research/development-rebuild-inventory.md","reason":"提供最新 Hostdzire exact container、data、image、source、env 与 Nginx 只读基线。"}
+{"file":".trellis/tasks/08-30-hostdzire-v2-production-execution/research/development-rebuild-execution.md","reason":"提供实际删除、重建、运行身份、数据库、对象存储、公网和范围外资源验收证据。"}

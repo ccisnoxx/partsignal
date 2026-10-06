@@ -1,5 +1,5 @@
 /** 在唯一隔离真实栈中验证 GEO Observation 更正链与优化任务来源。 */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   expect,
   test,
@@ -259,14 +259,21 @@ async function chooseSelect(
 }
 
 async function uploadEvidence(page: Page, filename: string) {
-  const [intentResponse, transferRequest, completeResponse] = await Promise.all([
+  const bytes = Buffer.from(`PartSignal GEO evidence ${filename}`);
+  const transferPaths: string[] = [];
+  const observeTransfer = (request: Request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'PUT' && /^\/api\/v1\/files\/[^/]+\/content$/.test(path)) transferPaths.push(path);
+  };
+  page.on('request', observeTransfer);
+  const [intentResponse, transferResponse, completeResponse] = await Promise.all([
     page.waitForResponse((response) => (
       response.request().method() === 'POST'
       && new URL(response.url()).pathname === '/api/v1/files/upload-intents'
     )),
-    page.waitForRequest((request) => (
-      request.method() === 'PUT'
-      && /^\/api\/v1\/files\/[^/]+\/content$/.test(new URL(request.url()).pathname)
+    page.waitForResponse((response) => (
+      response.request().method() === 'PUT'
+      && /^\/api\/v1\/files\/[^/]+\/content$/.test(new URL(response.url()).pathname)
     )),
     page.waitForResponse((response) => (
       response.request().method() === 'POST'
@@ -275,11 +282,15 @@ async function uploadEvidence(page: Page, filename: string) {
     page.getByLabel('上传 GEO 证据截图').setInputFiles({
       name: filename,
       mimeType: 'image/png',
-      buffer: Buffer.from(`PartSignal GEO evidence ${filename}`),
+      buffer: bytes,
     }),
   ]);
   const intent = await responseBody<UploadIntent>(intentResponse);
   const file = await responseBody<FileRecord>(completeResponse);
+  page.off('request', observeTransfer);
+  expect(transferPaths).toEqual([intent.upload.url]);
+  const transferRequest = transferResponse.request();
+  expect(transferResponse.status()).toBe(204);
   expect(intent.upload.method).toBe('PUT');
   expect(intent.upload.url).toBe(`/api/v1/files/${intent.file.id}/content`);
   expect(new URL(transferRequest.url()).pathname).toBe(intent.upload.url);
@@ -289,11 +300,19 @@ async function uploadEvidence(page: Page, filename: string) {
     '上传请求必须使用同一会话的 CSRF 令牌',
   ).toBe(true);
   expect(transferRequest.headers()['content-type']).toBe('application/octet-stream');
-  expect(transferRequest.postDataBuffer()).toEqual(Buffer.from(`PartSignal GEO evidence ${filename}`));
+  // Chromium 对 Blob 上传可能不暴露 postData；从实际存储下载，验证字节与摘要。
+  const download = await responseBody<components['schemas']['SignedUrl']>(
+    await page.request.get(`${apiBaseUrl}/api/v1/files/${file.id}/download-url`),
+  );
+  const downloaded = await page.request.get(download.url);
+  expect(downloaded.status()).toBe(200);
+  expect(await downloaded.body()).toEqual(bytes);
   expect(file).toMatchObject({
     id: intent.file.id,
     original_filename: filename,
     status: 'VERIFIED',
+    size: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
   });
   await expect(page.getByText(filename)).toBeVisible();
   return file;
@@ -491,6 +510,26 @@ test('Flow A：新建 Observation 后追加 Correction，原记录保持不可�
   await expect(page.getByText(rootNotes).first()).toBeVisible();
   await expect(page.getByText(correctionNotes)).toHaveCount(1);
   await expect(page.getByRole('link', { name: rootFile.original_filename }).first()).toBeVisible();
+
+  // R2 新旧入口共存；旧书签、筛选与历史详情在整页刷新后仍可用。
+  const navigation = page.getByRole('navigation', { name: '主导航', exact: true });
+  await expect(navigation.getByRole('link', { name: '观测记录', exact: true })).toHaveAttribute('href', '/geo/observations');
+  await navigation.getByRole('link', { name: '运行中心', exact: true }).click();
+  await expect(page).toHaveURL('/geo/runs');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: '运行中心', exact: true })).toBeVisible();
+  await expect(page.getByText('回答级批次、API 自动采集、人工录入与不可变采集证据。')).toBeVisible();
+  await navigation.getByRole('link', { name: '观测记录', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'GEO 观测记录', exact: true })).toBeVisible();
+  const bookmark = `/geo/observations?productId=${setup.product.id}&page=1&pageSize=20`;
+  await page.goto(bookmark);
+  await page.reload();
+  await expect(page).toHaveURL(bookmark);
+  await expect(page.getByRole('link', { name: setup.topic.canonical_question })).toHaveAttribute('href', `/geo/observations/${correction.id}`);
+  await page.goto(`/geo/observations/${root.id}`);
+  await page.reload();
+  await expect(page.getByText('历史记录', { exact: true })).toBeVisible();
+  await expect(page.getByText(rootNotes).first()).toBeVisible();
 
   const rootDetail = manualDetail(await responseBody(
     await page.request.get(`${apiBaseUrl}/api/v1/geo-observations/${root.id}/detail`),

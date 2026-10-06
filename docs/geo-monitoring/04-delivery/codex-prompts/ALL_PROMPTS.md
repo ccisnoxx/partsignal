@@ -11,7 +11,7 @@
 ## 重要规则
 
 1. 不要把本文件整份粘贴给 Codex；每次只复制一个 `GEO-NNN` 区块。
-2. 只有依赖任务在当前仓库 `task-manifest.yaml` 中均为 `done`，才执行该任务。
+2. 依赖须均为 done 且当前任务不为 deferred。GEO-804～807 按 ADR-006 为 post-core 延期，恢复前不执行；核心 R6→R8，不因延期阻断。
 3. Codex 完成后把任务置为 `review`；由你人工验收后再使用收尾提示词改为 `done`。
 4. 若你的当前仓库文档、任务依赖或 ADR 已在 GEO-001/GEO-002 中修订，以仓库当前版本为准。
 5. 真实平台、staging、恢复演练和生产上线任务必须保留人工授权门禁，Codex 不得伪造执行结果。
@@ -20,75 +20,75 @@
 
 | ID | 阶段 | 标题 | 依赖 |
 |---|---|---|---|
-| [GEO-003](#geo-003) | R0 | 冻结当前 GEO 实现与契约基线 | GEO-001, GEO-002 |
-| [GEO-004](#geo-004) | R0 | 增加 GEO 渐进启用配置和安全默认值 | GEO-003 |
-| [GEO-005](#geo-005) | R0 | 建立 GEO 测试夹具和金标目录 | GEO-003 |
-| [GEO-101](#geo-101) | R1 | 定义 GEO Catalog 公共契约与数据库合同 | GEO-003, GEO-002 |
-| [GEO-102](#geo-102) | R1 | 实现 GEO Catalog ORM 与 Alembic | GEO-101 |
-| [GEO-103](#geo-103) | R1 | 实现 GEO Catalog Schema 与领域策略 | GEO-101, GEO-102 |
-| [GEO-104](#geo-104) | R1 | 实现 GEO Catalog 应用服务和 API | GEO-103 |
-| [GEO-105](#geo-105) | R1 | 实现监测对象、竞品、别名和域名管理页面 | GEO-104 |
-| [GEO-106](#geo-106) | R1 | 完成 Catalog 纵向验收和产品引导 | GEO-105 |
-| [GEO-201](#geo-201) | R1 | 定义并实现 PromptVariant 契约与数据模型 | GEO-003, GEO-101 |
-| [GEO-202](#geo-202) | R1 | 实现问题变体服务、API 和前端工作区 | GEO-201 |
-| [GEO-203](#geo-203) | R1 | 定义并实现 EngineSurface 与 CollectionProfile 数据契约 | GEO-004, GEO-101 |
-| [GEO-204](#geo-204) | R1 | 建立 Collector Registry 和 Profile 资格策略 | GEO-203 |
-| [GEO-205](#geo-205) | R1 | 实现观测面/Profile 管理 API 和页面 | GEO-204 |
-| [GEO-206](#geo-206) | R1 | 定义并实现 MonitoringPlan 数据契约 | GEO-202, GEO-205 |
-| [GEO-207](#geo-207) | R1 | 实现服务端运行矩阵预览和费用覆盖 | GEO-206, GEO-204 |
-| [GEO-208](#geo-208) | R1 | 实现 Plan 命令、查询、状态机和 API | GEO-207 |
-| [GEO-209](#geo-209) | R1 | 实现监测计划列表和向导 | GEO-208 |
-| [GEO-301](#geo-301) | R2 | 定义 Batch/Run 公共契约与数据库模型 | GEO-208, GEO-002 |
-| [GEO-302](#geo-302) | R2 | 实现 Batch/Run 状态策略与动作投影 | GEO-301 |
-| [GEO-303](#geo-303) | R2 | 实现批次工厂、计划快照和创建幂等 | GEO-302, GEO-207 |
-| [GEO-304](#geo-304) | R2 | 定义并实现 AnswerSnapshot、Citation 与证据关联 | GEO-301 |
-| [GEO-305](#geo-305) | R2 | 实现 MANUAL 草稿和正式提交 | GEO-303, GEO-304 |
-| [GEO-306](#geo-306) | R2 | 实现 Batch/Run 列表与详情读模型 | GEO-303, GEO-305 |
-| [GEO-307](#geo-307) | R2 | 实现运行中心、人工录入和详情页面 | GEO-306 |
-| [GEO-308](#geo-308) | R2 | 完成 R2 并发、不可变和兼容性验收 | GEO-307 |
-| [GEO-401](#geo-401) | R3 | 定义 GeoCollector 协议和稳定错误模型 | GEO-204, GEO-301 |
-| [GEO-402](#geo-402) | R3 | 实现 GEO fake provider 和 Collector 合同套件 | GEO-401, GEO-005 |
-| [GEO-403](#geo-403) | R3 | 实现 API Profile 连接测试和能力验证 | GEO-402, GEO-205 |
-| [GEO-404](#geo-404) | R3 | 实现 OpenAI-compatible GEO Collector | GEO-401, GEO-403 |
-| [GEO-405](#geo-405) | R3 | 实现采集 Worker、lease、dispatch 和补投递 | GEO-303, GEO-404, GEO-004 |
-| [GEO-406](#geo-406) | R3 | 实现 external_call_state 与 at-most-once 恢复 | GEO-405 |
-| [GEO-407](#geo-407) | R3 | 实现引用、usage、cost、预算和 profile rate limit | GEO-405, GEO-406 |
-| [GEO-408](#geo-408) | R3 | 完成 API 自动观测 UI 和纵向验收 | GEO-407, GEO-307 |
-| [GEO-501](#geo-501) | R4 | 定义 AnalysisRevision、Mention、Recommendation、Claim、Review 契约和表 | GEO-304, GEO-005 |
-| [GEO-502](#geo-502) | R4 | 实现监测对象别名快照和确定性提及识别 | GEO-501, GEO-106 |
-| [GEO-503](#geo-503) | R4 | 实现推荐分类和可靠位置识别 | GEO-501, GEO-502 |
-| [GEO-504](#geo-504) | R4 | 实现引用归属和来源类别分析 | GEO-501, GEO-106, GEO-304 |
-| [GEO-505](#geo-505) | R4 | 实现声明提取、事实版本装配和准确性评估 | GEO-501, GEO-502 |
-| [GEO-506](#geo-506) | R4 | 实现 Analysis Worker 和 revision 生命周期 | GEO-502, GEO-503, GEO-504, GEO-505, GEO-405 |
-| [GEO-507](#geo-507) | R4 | 实现人工复核策略、API 和当前结果选择 | GEO-506 |
-| [GEO-508](#geo-508) | R4 | 实现分析/复核前端并完成 R4 金标验收 | GEO-507 |
-| [GEO-601](#geo-601) | R5 | 实现 MetricEligibility、样本等级和公式库 | GEO-507 |
-| [GEO-602](#geo-602) | R5 | 实现 GEO Overview 读模型和 API | GEO-601 |
-| [GEO-603](#geo-603) | R5 | 实现趋势、竞品 SOV 和问题/平台覆盖 | GEO-601 |
-| [GEO-604](#geo-604) | R5 | 实现引用、事实风险和数据质量洞察 | GEO-601, GEO-504, GEO-505 |
-| [GEO-605](#geo-605) | R5 | 实现总览和分析洞察前端 | GEO-602, GEO-603, GEO-604 |
-| [GEO-606](#geo-606) | R5 | 实现打印报告和安全 CSV 导出 | GEO-605 |
-| [GEO-607](#geo-607) | R5 | 完成洞察性能、索引和 R5 验收 | GEO-606 |
-| [GEO-701](#geo-701) | R6 | 定义 GEO 规则集契约和配置 | GEO-601 |
-| [GEO-702](#geo-702) | R6 | 实现 Opportunity 数据模型、identity 和评估器 | GEO-701, GEO-603, GEO-604 |
-| [GEO-703](#geo-703) | R6 | 实现 Opportunity API、读模型和工作台 | GEO-702 |
-| [GEO-704](#geo-704) | R6 | 集成事实修订、内容任务和发布修复行动 | GEO-703 |
-| [GEO-705](#geo-705) | R6 | 实现 RetestPlanner、基线冻结和可比性门禁 | GEO-704, GEO-303 |
-| [GEO-706](#geo-706) | R6 | 实现干预前后比较和机会解决流程 | GEO-705, GEO-605 |
-| [GEO-707](#geo-707) | R6 | 完成机会闭环 E2E、审计和 R6 验收 | GEO-706 |
-| [GEO-801](#geo-801) | R7 | 建立独立 Browser Collector 服务骨架和 Compose profile | GEO-408, GEO-002 |
-| [GEO-802](#geo-802) | R7 | 实现浏览器会话加密引用和撤销流程 | GEO-801 |
-| [GEO-803](#geo-803) | R7 | 建设本地模拟 AI 产品和 Browser Adapter 合同套件 | GEO-801, GEO-402 |
-| [GEO-804](#geo-804) | R7 | 实现第一个合规批准的真实界面 Adapter | GEO-802, GEO-803 |
-| [GEO-805](#geo-805) | R7 | 实现浏览器证据捕获、敏感裁剪和对象存储提交 | GEO-804, GEO-304 |
-| [GEO-806](#geo-806) | R7 | 实现 Browser Profile 健康、频率、kill switch 和管理 UI | GEO-805, GEO-205 |
-| [GEO-807](#geo-807) | R7 | 执行真实平台小规模试点和人工交叉验收 | GEO-806 |
-| [GEO-901](#geo-901) | R8 | 实现 GEO 数据保留、归档和清理任务 | GEO-707 |
-| [GEO-902](#geo-902) | R8 | 完善运行、成本、失败和积压可观察性 | GEO-408, GEO-607, GEO-707 |
-| [GEO-903](#geo-903) | R8 | 完成数据库、OSS、密钥和会话备份恢复演练 | GEO-901, GEO-902 |
-| [GEO-904](#geo-904) | R8 | 执行 GEO 安全与合规专项复核 | GEO-903 |
-| [GEO-905](#geo-905) | R8 | 完成大数据量性能和容量硬化 | GEO-607, GEO-902 |
-| [GEO-906](#geo-906) | R8 | 执行生产渐进上线、最终验收和文档状态更新 | GEO-903, GEO-904, GEO-905 |
+| [GEO-003](#geo-003-codex-提示词) | R0 | 冻结当前 GEO 实现与契约基线 | GEO-001, GEO-002 |
+| [GEO-004](#geo-004-codex-提示词) | R0 | 增加 GEO 渐进启用配置和安全默认值 | GEO-003 |
+| [GEO-005](#geo-005-codex-提示词) | R0 | 建立 GEO 测试夹具和金标目录 | GEO-003 |
+| [GEO-101](#geo-101-codex-提示词) | R1 | 定义 GEO Catalog 公共契约与数据库合同 | GEO-003, GEO-002 |
+| [GEO-102](#geo-102-codex-提示词) | R1 | 实现 GEO Catalog ORM 与 Alembic | GEO-101 |
+| [GEO-103](#geo-103-codex-提示词) | R1 | 实现 GEO Catalog Schema 与领域策略 | GEO-101, GEO-102 |
+| [GEO-104](#geo-104-codex-提示词) | R1 | 实现 GEO Catalog 应用服务和 API | GEO-103 |
+| [GEO-105](#geo-105-codex-提示词) | R1 | 实现监测对象、竞品、别名和域名管理页面 | GEO-104 |
+| [GEO-106](#geo-106-codex-提示词) | R1 | 完成 Catalog 纵向验收和产品引导 | GEO-105 |
+| [GEO-201](#geo-201-codex-提示词) | R1 | 定义并实现 PromptVariant 契约与数据模型 | GEO-003, GEO-101 |
+| [GEO-202](#geo-202-codex-提示词) | R1 | 实现问题变体服务、API 和前端工作区 | GEO-201 |
+| [GEO-203](#geo-203-codex-提示词) | R1 | 定义并实现 EngineSurface 与 CollectionProfile 数据契约 | GEO-004, GEO-101 |
+| [GEO-204](#geo-204-codex-提示词) | R1 | 建立 Collector Registry 和 Profile 资格策略 | GEO-203 |
+| [GEO-205](#geo-205-codex-提示词) | R1 | 实现观测面/Profile 管理 API 和页面 | GEO-204 |
+| [GEO-206](#geo-206-codex-提示词) | R1 | 定义并实现 MonitoringPlan 数据契约 | GEO-202, GEO-205 |
+| [GEO-207](#geo-207-codex-提示词) | R1 | 实现服务端运行矩阵预览和费用覆盖 | GEO-206, GEO-204 |
+| [GEO-208](#geo-208-codex-提示词) | R1 | 实现 Plan 命令、查询、状态机和 API | GEO-207 |
+| [GEO-209](#geo-209-codex-提示词) | R1 | 实现监测计划列表和向导 | GEO-208 |
+| [GEO-301](#geo-301-codex-提示词) | R2 | 定义 Batch/Run 公共契约与数据库模型 | GEO-208, GEO-002 |
+| [GEO-302](#geo-302-codex-提示词) | R2 | 实现 Batch/Run 状态策略与动作投影 | GEO-301 |
+| [GEO-303](#geo-303-codex-提示词) | R2 | 实现批次工厂、计划快照和创建幂等 | GEO-302, GEO-207 |
+| [GEO-304](#geo-304-codex-提示词) | R2 | 定义并实现 AnswerSnapshot、Citation 与证据关联 | GEO-301 |
+| [GEO-305](#geo-305-codex-提示词) | R2 | 实现 MANUAL 草稿和正式提交 | GEO-303, GEO-304 |
+| [GEO-306](#geo-306-codex-提示词) | R2 | 实现 Batch/Run 列表与详情读模型 | GEO-303, GEO-305 |
+| [GEO-307](#geo-307-codex-提示词) | R2 | 实现运行中心、人工录入和详情页面 | GEO-306 |
+| [GEO-308](#geo-308-codex-提示词) | R2 | 完成 R2 并发、不可变和兼容性验收 | GEO-307 |
+| [GEO-401](#geo-401-codex-提示词) | R3 | 定义 GeoCollector 协议和稳定错误模型 | GEO-204, GEO-301 |
+| [GEO-402](#geo-402-codex-提示词) | R3 | 实现 GEO fake provider 和 Collector 合同套件 | GEO-401, GEO-005 |
+| [GEO-403](#geo-403-codex-提示词) | R3 | 实现 API Profile 连接测试和能力验证 | GEO-402, GEO-205 |
+| [GEO-404](#geo-404-codex-提示词) | R3 | 实现 OpenAI-compatible GEO Collector | GEO-401, GEO-403 |
+| [GEO-405](#geo-405-codex-提示词) | R3 | 实现采集 Worker、lease、dispatch 和补投递 | GEO-303, GEO-404, GEO-004 |
+| [GEO-406](#geo-406-codex-提示词) | R3 | 实现 external_call_state 与 at-most-once 恢复 | GEO-405 |
+| [GEO-407](#geo-407-codex-提示词) | R3 | 实现引用、usage、cost、预算和 profile rate limit | GEO-405, GEO-406 |
+| [GEO-408](#geo-408-codex-提示词) | R3 | 完成 API 自动观测 UI 和纵向验收 | GEO-407, GEO-307 |
+| [GEO-501](#geo-501-codex-提示词) | R4 | 定义 AnalysisRevision、Mention、Recommendation、Claim、Review 契约和表 | GEO-304, GEO-005 |
+| [GEO-502](#geo-502-codex-提示词) | R4 | 实现监测对象别名快照和确定性提及识别 | GEO-501, GEO-106 |
+| [GEO-503](#geo-503-codex-提示词) | R4 | 实现推荐分类和可靠位置识别 | GEO-501, GEO-502 |
+| [GEO-504](#geo-504-codex-提示词) | R4 | 实现引用归属和来源类别分析 | GEO-501, GEO-106, GEO-304 |
+| [GEO-505](#geo-505-codex-提示词) | R4 | 实现声明提取、事实版本装配和准确性评估 | GEO-501, GEO-502 |
+| [GEO-506](#geo-506-codex-提示词) | R4 | 实现 Analysis Worker 和 revision 生命周期 | GEO-502, GEO-503, GEO-504, GEO-505, GEO-405 |
+| [GEO-507](#geo-507-codex-提示词) | R4 | 实现人工复核策略、API 和当前结果选择 | GEO-506 |
+| [GEO-508](#geo-508-codex-提示词) | R4 | 实现分析/复核前端并完成 R4 金标验收 | GEO-507 |
+| [GEO-601](#geo-601-codex-提示词) | R5 | 实现 MetricEligibility、样本等级和公式库 | GEO-507 |
+| [GEO-602](#geo-602-codex-提示词) | R5 | 实现 GEO Overview 读模型和 API | GEO-601 |
+| [GEO-603](#geo-603-codex-提示词) | R5 | 实现趋势、竞品 SOV 和问题/平台覆盖 | GEO-601 |
+| [GEO-604](#geo-604-codex-提示词) | R5 | 实现引用、事实风险和数据质量洞察 | GEO-601, GEO-504, GEO-505 |
+| [GEO-605](#geo-605-codex-提示词) | R5 | 实现总览和分析洞察前端 | GEO-602, GEO-603, GEO-604 |
+| [GEO-606](#geo-606-codex-提示词) | R5 | 实现打印报告和安全 CSV 导出 | GEO-605 |
+| [GEO-607](#geo-607-codex-提示词) | R5 | 完成洞察性能、索引和 R5 验收 | GEO-606 |
+| [GEO-701](#geo-701-codex-提示词) | R6 | 定义 GEO 规则集契约和配置 | GEO-601 |
+| [GEO-702](#geo-702-codex-提示词) | R6 | 实现 Opportunity 数据模型、identity 和评估器 | GEO-701, GEO-603, GEO-604 |
+| [GEO-703](#geo-703-codex-提示词) | R6 | 实现 Opportunity API、读模型和工作台 | GEO-702 |
+| [GEO-704](#geo-704-codex-提示词) | R6 | 集成事实修订、内容任务和发布修复行动 | GEO-703 |
+| [GEO-705](#geo-705-codex-提示词) | R6 | 实现 RetestPlanner、基线冻结和可比性门禁 | GEO-704, GEO-303 |
+| [GEO-706](#geo-706-codex-提示词) | R6 | 实现干预前后比较和机会解决流程 | GEO-705, GEO-605 |
+| [GEO-707](#geo-707-codex-提示词) | R6 | 完成机会闭环 E2E、审计和 R6 验收 | GEO-706 |
+| [GEO-801](#geo-801-codex-提示词) | R7 | 建立独立 Browser Collector 服务骨架和 Compose profile | GEO-408, GEO-002 |
+| [GEO-802](#geo-802-codex-提示词) | R7 | 实现浏览器会话加密引用和撤销流程 | GEO-801 |
+| [GEO-803](#geo-803-codex-提示词) | R7 | 建设本地模拟 AI 产品和 Browser Adapter 合同套件 | GEO-801, GEO-402 |
+| [GEO-804](#geo-804-codex-提示词) | R7 | 实现第一个合规批准的真实界面 Adapter | GEO-802, GEO-803 |
+| [GEO-805](#geo-805-codex-提示词) | R7 | 实现浏览器证据捕获、敏感裁剪和对象存储提交 | GEO-804, GEO-304 |
+| [GEO-806](#geo-806-codex-提示词) | R7 | 实现 Browser Profile 健康、频率、kill switch 和管理 UI | GEO-805, GEO-205 |
+| [GEO-807](#geo-807-codex-提示词) | R7 | 执行真实平台小规模试点和人工交叉验收 | GEO-806 |
+| [GEO-901](#geo-901-codex-提示词) | R8 | 实现 GEO 数据保留、归档和清理任务 | GEO-707 |
+| [GEO-902](#geo-902-codex-提示词) | R8 | 完善运行、成本、失败和积压可观察性 | GEO-408, GEO-607, GEO-707 |
+| [GEO-903](#geo-903-codex-提示词) | R8 | 完成数据库、OSS、密钥和会话备份恢复演练 | GEO-901, GEO-902 |
+| [GEO-904](#geo-904-codex-提示词) | R8 | 执行 GEO 安全与合规专项复核 | GEO-903 |
+| [GEO-905](#geo-905-codex-提示词) | R8 | 完成大数据量性能和容量硬化 | GEO-607, GEO-902 |
+| [GEO-906](#geo-906-codex-提示词) | R8 | 执行生产渐进上线、最终验收和文档状态更新 | GEO-903, GEO-904, GEO-905 |
 
 # R0
 
@@ -9999,10 +9999,12 @@ streaming DOM、引用卡片、登录态、selector 变化、挑战页和敏感 
 | 字段 | 内容 |
 |---|---|
 | 标题 | 实现第一个合规批准的真实界面 Adapter |
-| 阶段 | R7 |
+| 阶段 | R7（post-core，deferred） |
 | 依赖 | GEO-802, GEO-803 |
 | 建议分支 | `geo/GEO-804` |
 | 任务状态结束值 | `review`，人工验收后再改 `done` |
+
+> 当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
 
 ## 使用前
 
@@ -10024,12 +10026,17 @@ codex
 
 仓库根目录：`/Users/sc/PycharmProjects/partsignal`
 建议分支：`geo/GEO-804`
-发布阶段：`R7`
+发布阶段：`post-core`（phase R7，deferred；解除延期前不执行）
 依赖任务：GEO-802、GEO-803
 
 ## 本任务目标
 
 temporary chat、submit、stable wait、answer/citation extraction、version metadata。
+
+## 延期恢复门禁
+
+当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md` 和 manifest 中的 deferred_reason/resume_conditions/owner；未解除延期即停止，不进入 in_progress。
 
 ## 开始前必须执行
 
@@ -10161,10 +10168,12 @@ temporary chat、submit、stable wait、answer/citation extraction、version met
 | 字段 | 内容 |
 |---|---|
 | 标题 | 实现浏览器证据捕获、敏感裁剪和对象存储提交 |
-| 阶段 | R7 |
+| 阶段 | R7（post-core，deferred） |
 | 依赖 | GEO-804, GEO-304 |
 | 建议分支 | `geo/GEO-805` |
 | 任务状态结束值 | `review`，人工验收后再改 `done` |
+
+> 当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
 
 ## 使用前
 
@@ -10186,12 +10195,17 @@ codex
 
 仓库根目录：`/Users/sc/PycharmProjects/partsignal`
 建议分支：`geo/GEO-805`
-发布阶段：`R7`
+发布阶段：`post-core`（phase R7，deferred；解除延期前不执行）
 依赖任务：GEO-804、GEO-304
 
 ## 本任务目标
 
 截图、可选安全 DOM 摘要、哈希、敏感区域规则和 AnswerSnapshot 提交。
+
+## 延期恢复门禁
+
+当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md` 和 manifest 中的 deferred_reason/resume_conditions/owner；未解除延期即停止，不进入 in_progress。
 
 ## 开始前必须执行
 
@@ -10326,10 +10340,12 @@ codex
 | 字段 | 内容 |
 |---|---|
 | 标题 | 实现 Browser Profile 健康、频率、kill switch 和管理 UI |
-| 阶段 | R7 |
+| 阶段 | R7（post-core，deferred） |
 | 依赖 | GEO-805, GEO-205 |
 | 建议分支 | `geo/GEO-806` |
 | 任务状态结束值 | `review`，人工验收后再改 `done` |
+
+> 当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
 
 ## 使用前
 
@@ -10351,12 +10367,17 @@ codex
 
 仓库根目录：`/Users/sc/PycharmProjects/partsignal`
 建议分支：`geo/GEO-806`
-发布阶段：`R7`
+发布阶段：`post-core`（phase R7，deferred；解除延期前不执行）
 依赖任务：GEO-805、GEO-205
 
 ## 本任务目标
 
 session health、reauth、max concurrency、rate limit、开关、运维状态。
+
+## 延期恢复门禁
+
+当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md` 和 manifest 中的 deferred_reason/resume_conditions/owner；未解除延期即停止，不进入 in_progress。
 
 ## 开始前必须执行
 
@@ -10495,10 +10516,12 @@ session health、reauth、max concurrency、rate limit、开关、运维状态�
 | 字段 | 内容 |
 |---|---|
 | 标题 | 执行真实平台小规模试点和人工交叉验收 |
-| 阶段 | R7 |
+| 阶段 | R7（post-core，deferred） |
 | 依赖 | GEO-806 |
 | 建议分支 | `geo/GEO-807` |
 | 任务状态结束值 | `review`，人工验收后再改 `done` |
+
+> 当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
 
 ## 使用前
 
@@ -10520,12 +10543,17 @@ codex
 
 仓库根目录：`/Users/sc/PycharmProjects/partsignal`
 建议分支：`geo/GEO-807`
-发布阶段：`R7`
+发布阶段：`post-core`（phase R7，deferred；解除延期前不执行）
 依赖任务：GEO-806
 
 ## 本任务目标
 
 批准账号、低频计划、人工/API/浏览器结果对比、停止和撤销演练。
+
+## 延期恢复门禁
+
+当前状态：deferred，release: post-core。依据 ADR-006，本提示词仅保留恢复后的目标设计；未完成产品重新排期、责任指定、平台批准、staging 人工授权及依赖重验前，不执行本任务，不把延期标 done。
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md` 和 manifest 中的 deferred_reason/resume_conditions/owner；未解除延期即停止，不进入 in_progress。
 
 ## 开始前必须执行
 
@@ -10690,7 +10718,11 @@ codex
 
 ## 本任务目标
 
-raw payload、临时草稿、无引用文件、浏览器临时数据的限批清理和墓碑。
+raw payload、临时草稿、无引用文件的限批清理和墓碑；Browser 临时数据仅在部署 R7 或存在材料时适用，否则记录有依据的 N/A。
+
+## 当前核心范围
+
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md`；核心按 R6→R8 执行，R7 deferred 不作为前置。Browser 清理/会话恢复仅在部署或存在材料时适用，否则附检查依据标 N/A；GEO-904/906 核实开关 false 且无生产会话。不修改已有 MANUAL/API 指标、历史或安全边界。
 
 ## 开始前必须执行
 
@@ -10731,7 +10763,7 @@ raw payload、临时草稿、无引用文件、浏览器临时数据的限批清
    - `contracts/database.md`
 
 必须交付：
-- raw payload、临时草稿、无引用文件、浏览器临时数据的限批清理和墓碑。
+- raw payload、临时草稿、无引用文件的限批清理和墓碑；Browser 临时数据仅在部署 R7 或存在材料时适用，否则记录有依据的 N/A。
 - 相关契约、数据库合同、迁移、测试和文档必须保持一致；只更新本任务实际涉及的层。
 - 开始实施时把 GEO-901 状态更新为 `in_progress`；实现及本地验证完成后更新为 `review`，不得自行标记为 `done`。
 
@@ -10748,7 +10780,7 @@ raw payload、临时草稿、无引用文件、浏览器临时数据的限批清
 - 存储失败保留可重试墓碑，不得静默丢失记录。
 
 验收条件：
-- 不删除指标所需元数据和已引用证据，清理可观察。
+- 不删除指标所需元数据和已引用证据，清理可观察；Browser 延期不豁免实际存在材料的保护/清理。
 
 ## 明确范围外
 
@@ -11028,7 +11060,11 @@ codex
 
 ## 本任务目标
 
-备份清单、恢复脚本/步骤、一致性扫描、隔离恢复证据。
+数据库、OSS、适用密钥的备份清单、恢复步骤、一致性扫描与隔离证据；未部署 R7 且确认无 Browser 材料时，会话恢复 N/A。
+
+## 当前核心范围
+
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md`；核心按 R6→R8 执行，R7 deferred 不作为前置。Browser 清理/会话恢复仅在部署或存在材料时适用，否则附检查依据标 N/A；GEO-904/906 核实开关 false 且无生产会话。不修改已有 MANUAL/API 指标、历史或安全边界。
 
 ## 开始前必须执行
 
@@ -11069,7 +11105,7 @@ codex
    - `test environment`
 
 必须交付：
-- 备份清单、恢复脚本/步骤、一致性扫描、隔离恢复证据。
+- 数据库、OSS、适用密钥的备份清单、恢复步骤、一致性扫描与隔离证据；未部署 R7 且确认无 Browser 材料时，会话恢复 N/A。
 - 相关契约、数据库合同、迁移、测试和文档必须保持一致；只更新本任务实际涉及的层。
 - 开始实施时把 GEO-903 状态更新为 `in_progress`；实现及本地验证完成后更新为 `review`，不得自行标记为 `done`。
 
@@ -11083,11 +11119,11 @@ codex
 - 不为通过测试放宽权限、CSRF、SSRF、TLS、凭据、不可变或审计边界。
 - 不得改变已验收业务公式或借生产硬化名义扩展新产品功能。
 - 恢复演练只能在隔离环境执行，绝不能以生产主库为恢复目标。
-- 数据库、OSS、AI 加密主密钥和 Browser 会话引用必须按一致性集合验证。
+- 数据库、OSS、适用主密钥按一致性集合验证；Browser 会话仅在部署 R7 或存在材料时纳入，未部署且无材料记录有依据的 N/A。
 - 缺失对象必须明确报告，不得伪造完整恢复。
 
 验收条件：
-- 任意 Run Detail 和指标可恢复；缺失对象明确报告。
+- 任意 Run Detail 和指标可恢复；缺失对象明确报告；N/A 附部署及材料检查依据，存在 Browser 材料仍须保护并验证恢复/撤销。
 
 ## 明确范围外
 
@@ -11197,7 +11233,11 @@ codex
 
 ## 本任务目标
 
-权限、CSRF、SSRF、secret、XSS、CSV、prompt injection、browser 会话和外部平台批准检查。
+权限、CSRF、SSRF、secret、XSS、CSV、prompt injection 和实际外部平台批准检查；核心环境验证 Browser false、服务/profile 未启用且无生产会话/会话材料。
+
+## 当前核心范围
+
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md`；核心按 R6→R8 执行，R7 deferred 不作为前置。Browser 清理/会话恢复仅在部署或存在材料时适用，否则附检查依据标 N/A；GEO-904/906 核实开关 false 且无生产会话。不修改已有 MANUAL/API 指标、历史或安全边界。
 
 ## 开始前必须执行
 
@@ -11238,7 +11278,7 @@ codex
    - `configuration`
 
 必须交付：
-- 权限、CSRF、SSRF、secret、XSS、CSV、prompt injection、browser 会话和外部平台批准检查。
+- 权限、CSRF、SSRF、secret、XSS、CSV、prompt injection 和实际外部平台批准检查；核心环境验证 Browser false、服务/profile 未启用且无生产会话/会话材料。
 - 相关契约、数据库合同、迁移、测试和文档必须保持一致；只更新本任务实际涉及的层。
 - 开始实施时把 GEO-904 状态更新为 `in_progress`；实现及本地验证完成后更新为 `review`，不得自行标记为 `done`。
 
@@ -11255,7 +11295,7 @@ codex
 - 未接受的高风险项必须阻断；例外必须有责任人和到期日。
 
 验收条件：
-- 无未接受的高风险项；例外有责任人和到期日。
+- 无未接受的高风险项；例外有责任人和到期日；Browser 关闭及无生产会话有目标环境证据，不能仅凭默认配置判定。
 
 ## 明确范围外
 
@@ -11535,7 +11575,11 @@ codex
 
 ## 本任务目标
 
-expand/deploy/enable、内部试用、监控窗口、回滚演练、文档已实现标记。
+核心范围 expand/deploy/enable、MANUAL 正式闭环、内部试用、监控/回滚和文档验收；R7 延期不阻断核心上线，GEO_BROWSER_COLLECTION_ENABLED 必须保持 false。
+
+## 当前核心范围
+
+读取 `docs/geo-monitoring/05-decisions/ADR-006-defer-browser-collection-and-adopt-manual-first-core.md`；核心按 R6→R8 执行，R7 deferred 不作为前置。Browser 清理/会话恢复仅在部署或存在材料时适用，否则附检查依据标 N/A；GEO-904/906 核实开关 false 且无生产会话。不修改已有 MANUAL/API 指标、历史或安全边界。
 
 ## 开始前必须执行
 
@@ -11577,7 +11621,7 @@ expand/deploy/enable、内部试用、监控窗口、回滚演练、文档已实
    - `acceptance`
 
 必须交付：
-- expand/deploy/enable、内部试用、监控窗口、回滚演练、文档已实现标记。
+- 核心范围 expand/deploy/enable、MANUAL 正式闭环、内部试用、监控/回滚和文档验收；R7 延期不阻断核心上线，GEO_BROWSER_COLLECTION_ENABLED 必须保持 false。
 - 相关契约、数据库合同、迁移、测试和文档必须保持一致；只更新本任务实际涉及的层。
 - 开始实施时把 GEO-906 状态更新为 `in_progress`；实现及本地验证完成后更新为 `review`，不得自行标记为 `done`。
 
@@ -11595,7 +11639,7 @@ expand/deploy/enable、内部试用、监控窗口、回滚演练、文档已实
 - 无法访问生产环境或缺少授权时只完成发布准备、runbook 和阻断清单，不得宣称已上线。
 
 验收条件：
-- 核心版正式可用；未批准 Browser profile 保持关闭；所有任务证据归档。
+- 核心版正式可用；GEO_BROWSER_COLLECTION_ENABLED=false、Browser 服务/profile 未启用且无生产会话；R7 deferred 不阻断，延期项不标已实现，核心与延期证据分别保留。
 
 ## 明确范围外
 

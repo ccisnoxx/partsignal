@@ -47,7 +47,7 @@ def test_detached_logo_gets_seven_day_retention_after_last_reference() -> None:
     now = datetime.now(UTC)
     file = file_record()
     db = Mock(spec=Session)
-    db.scalar.side_effect = [file, 0, 0, 0]
+    db.scalar.side_effect = [file, 0, 0, 0, 0, 0, 0, 0]
     schedule_detached_platform_logo(db, file.id, now=now)
     assert file.cleanup_after == now + timedelta(days=7)
 
@@ -65,15 +65,19 @@ def test_cleanup_skips_referenced_verified_logo_and_clears_wrong_deadline() -> N
 
 
 def test_cleanup_reference_authority_uses_all_current_file_foreign_keys() -> None:
-    """删除权威只查询当前 head 的三类真实文件外键。"""
+    """删除权威只查询当前 head 的真实文件外键，包括原始回答和人工草稿的两项引用。"""
     db = Mock(spec=Session)
     db.scalar.return_value = 0
     assert not file_is_referenced(db, uuid.uuid4())
     queries = [str(call.args[0]) for call in db.scalar.call_args_list]
-    assert len(queries) == 3
+    assert len(queries) == 7
     assert "platform_profiles" in queries[0]
     assert "publication_attachments" in queries[1]
     assert "geo_observation_attachments" in queries[2]
+    assert "geo_answer_snapshots.raw_payload_file_id" in queries[3]
+    assert "geo_answer_snapshots.screenshot_file_id" in queries[4]
+    assert "geo_manual_drafts.raw_payload_file_id" in queries[5]
+    assert "geo_manual_drafts.screenshot_file_id" in queries[6]
     assert all("evidences" not in query for query in queries)
 
 
@@ -83,7 +87,7 @@ def test_cleanup_marks_unreferenced_due_logo_deleting_before_object_delete() -> 
     file = file_record(cleanup_after=now - timedelta(minutes=1))
     db = Mock(spec=Session)
     db.scalars.return_value = [file]
-    db.scalar.side_effect = [0, 0, 0]
+    db.scalar.return_value = 0
     assert _claim_file_cleanup(db, now=now, batch_size=10) == [
         (file.id, file.object_key)
     ]
@@ -102,7 +106,7 @@ def test_cleanup_deletes_object_then_keeps_deleted_database_tombstone(
     file = file_record(status="DELETING")
     claim_db = Mock(spec=Session)
     claim_db.scalars.return_value = [file]
-    claim_db.scalar.side_effect = [0, 0, 0]
+    claim_db.scalar.return_value = 0
     finish_db = Mock(spec=Session)
     finish_db.scalar.return_value = file
     sessions = iter([claim_db, finish_db])
@@ -128,7 +132,7 @@ def test_cleanup_storage_failure_keeps_deleting_for_next_scan(
     file = file_record(status="DELETING")
     claim_db = Mock(spec=Session)
     claim_db.scalars.return_value = [file]
-    claim_db.scalar.side_effect = [0, 0, 0]
+    claim_db.scalar.return_value = 0
 
     class FakeSessionLocal:
         @staticmethod

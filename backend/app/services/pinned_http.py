@@ -8,7 +8,7 @@ import socket
 import ssl
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import quote, urlsplit, urlunsplit
 
 from app.errors import AppError
@@ -63,6 +63,23 @@ class PinnedResponse:
     status_code: int
     headers: dict[str, str]
     body: bytes
+
+
+class PinnedTransportError(AppError):
+    """保留既有错误协议，并明确首次 HTTP 发送边界供采集恢复分类使用。"""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        status_code: int,
+        *,
+        stage: Literal["CONFIGURATION", "CONNECT", "SEND", "RECEIVE"],
+        request_started: bool,
+    ) -> None:
+        super().__init__(code, message, status_code)
+        self.stage = stage
+        self.request_started = request_started
 
 
 class HTTPTransport(Protocol):
@@ -140,7 +157,10 @@ def resolve_endpoint(
     if not local_http and any(not address.is_global for address in parsed_addresses):
         raise AppError("AI_URL_FORBIDDEN", "AI 渠道解析到了非公网地址", 422)
 
-    path_prefix = quote(parsed.path.rstrip("/"), safe="/%:@!$&'()*+,;=-._~")
+    try:
+        path_prefix = quote(parsed.path.rstrip("/"), safe="/%:@!$&'()*+,;=-._~")
+    except UnicodeError:
+        raise AppError("AI_URL_FORBIDDEN", "AI 渠道地址路径无法编码", 422) from None
     return ResolvedEndpoint(
         scheme=parsed.scheme,
         hostname=parsed.hostname,
@@ -202,14 +222,39 @@ class PinnedHTTPTransport:
         headers: dict[str, str],
         timeout_seconds: int,
         body: bytes | None,
+        before_send: Callable[[], None] | None = None,
+        max_response_bytes: int | None = None,
     ) -> PinnedResponse:
         """最多发送一次 HTTP 请求；开始发送后任何失败都不会换地址重试。"""
-        endpoint = resolve_endpoint(
-            base_url,
-            allow_local_http=self._allow_local_http,
-            resolver=self._resolver,
-        )
-        connection = self._connect(endpoint, timeout_seconds)
+        limit = self._max_response_bytes
+        if max_response_bytes is not None:
+            if max_response_bytes <= 0:
+                raise ValueError("响应上限必须大于零")
+            limit = min(limit, max_response_bytes)
+        try:
+            endpoint = resolve_endpoint(
+                base_url,
+                allow_local_http=self._allow_local_http,
+                resolver=self._resolver,
+            )
+        except AppError as error:
+            raise PinnedTransportError(
+                error.code,
+                error.message,
+                error.status_code,
+                stage="CONFIGURATION",
+                request_started=False,
+            ) from None
+        try:
+            connection = self._connect(endpoint, timeout_seconds)
+        except AppError as error:
+            raise PinnedTransportError(
+                error.code,
+                error.message,
+                error.status_code,
+                stage="CONNECT",
+                request_started=False,
+            ) from None
         try:
             request_headers = {
                 "Host": endpoint.host_header,
@@ -219,42 +264,85 @@ class PinnedHTTPTransport:
             if body is not None:
                 request_headers["Content-Type"] = "application/json"
                 request_headers["Content-Length"] = str(len(body))
-            request = [
-                f"{method} {endpoint.request_path(suffix)} HTTP/1.1\r\n".encode("ascii")
-            ]
-            request.extend(
-                f"{name}: {value}\r\n".encode("latin-1")
-                for name, value in request_headers.items()
-            )
-            request.append(b"\r\n")
-            if body is not None:
-                request.append(body)
-            connection.sendall(b"".join(request))
+            try:
+                request = [
+                    f"{method} {endpoint.request_path(suffix)} HTTP/1.1\r\n".encode("ascii")
+                ]
+                request.extend(
+                    f"{name}: {value}\r\n".encode("latin-1")
+                    for name, value in request_headers.items()
+                )
+                request.append(b"\r\n")
+                if body is not None:
+                    request.append(body)
+                wire = b"".join(request)
+            except UnicodeError:
+                raise PinnedTransportError(
+                    "AI_URL_FORBIDDEN", "AI 渠道请求配置无法编码", 422,
+                    stage="CONFIGURATION", request_started=False,
+                ) from None
+            # 必须在 TLS/peer 和全部序列化之后；回调失败原样传播且不会发出字节。
+            if before_send is not None:
+                before_send()
+            return self._exchange(connection, wire, limit)
+        finally:
+            connection.close()
+
+    def _exchange(self, connection: socket.socket, wire: bytes, limit: int) -> PinnedResponse:
+        stage: Literal["SEND", "RECEIVE"] = "SEND"
+        try:
+            # sendall 失败时无法证明未发送任何字节，不能宣称可安全重发。
+            connection.sendall(wire)
+            stage = "RECEIVE"
             response = http.client.HTTPResponse(connection)
             response.begin()
             content_length = response.getheader("content-length")
             if content_length is not None:
                 try:
-                    if int(content_length) > self._max_response_bytes:
+                    if not content_length.isascii() or not content_length.isdecimal():
+                        raise ValueError
+                    if int(content_length) > limit:
                         raise AppError("AI_RESPONSE_TOO_LARGE", "AI 渠道响应超过大小上限", 502)
                 except ValueError as error:
                     raise AppError("AI_RESPONSE_INVALID", "AI 渠道响应长度无效", 502) from error
-            response_body = response.read(self._max_response_bytes + 1)
-            if len(response_body) > self._max_response_bytes:
+            response_body = response.read(limit + 1)
+            if len(response_body) > limit:
                 raise AppError("AI_RESPONSE_TOO_LARGE", "AI 渠道响应超过大小上限", 502)
+            if (
+                content_length is not None
+                and not response.chunked
+                and len(response_body) != int(content_length)
+            ):
+                raise http.client.IncompleteRead(response_body)
             return PinnedResponse(
                 status_code=response.status,
                 headers={name.casefold(): value for name, value in response.getheaders()},
                 body=response_body,
             )
-        except AppError:
-            raise
-        except TimeoutError as error:
-            raise AppError("AI_PROVIDER_TIMEOUT", "AI 渠道请求超时", 504) from error
-        except (OSError, http.client.HTTPException) as error:
-            raise AppError("AI_PROVIDER_UNAVAILABLE", "AI 渠道网络请求失败", 502) from error
-        finally:
-            connection.close()
+        except AppError as error:
+            raise PinnedTransportError(
+                error.code,
+                error.message,
+                error.status_code,
+                stage=stage,
+                request_started=True,
+            ) from None
+        except TimeoutError:
+            raise PinnedTransportError(
+                "AI_PROVIDER_TIMEOUT",
+                "AI 渠道请求超时",
+                504,
+                stage=stage,
+                request_started=True,
+            ) from None
+        except (OSError, http.client.HTTPException):
+            raise PinnedTransportError(
+                "AI_PROVIDER_UNAVAILABLE",
+                "AI 渠道网络请求失败",
+                502,
+                stage=stage,
+                request_started=True,
+            ) from None
 
     def _connect(self, endpoint: ResolvedEndpoint, timeout_seconds: int) -> socket.socket:
         """仅在 HTTP 字节尚未发送前依次尝试本次解析批准的地址。"""

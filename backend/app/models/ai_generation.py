@@ -101,6 +101,7 @@ class AIModel(Base):
     __tablename__ = "ai_models"
     __table_args__ = (
         UniqueConstraint("channel_id", "model_id"),
+        UniqueConstraint("id", "channel_id", name="uq_ai_models_id_channel"),
         CheckConstraint(
             "test_status IN ('UNTESTED', 'PASSED', 'FAILED')",
             name="ck_ai_models_test_status",

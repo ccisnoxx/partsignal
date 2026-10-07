@@ -173,6 +173,7 @@ function getProductDeletionBlockerLabel(blocker: ProductDeletionBlocker) {
     case 'FACT_VERSION': return '事实版本';
     case 'CONTENT_TASK': return '内容任务';
     case 'GEO_OBSERVATION': return 'GEO 观测';
+    case 'GEO_SUBJECT': return 'GEO 监测对象';
     default: throw new Error(`Products API 返回了未知删除阻断类型：${blocker.type}`);
   }
 }

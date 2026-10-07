@@ -151,7 +151,7 @@ class OpenAICompatibleClient:
         timeout_seconds: int,
         model_id: str,
         request_parameters: dict[str, Any],
-    ) -> None:
+    ) -> str:
         """发送最小消息验证模型连接，不套用业务草稿 Schema。"""
         response = self._request(
             "POST",
@@ -173,6 +173,7 @@ class OpenAICompatibleClient:
                 raise TypeError
         except (ValueError, KeyError, IndexError, TypeError) as error:
             raise AppError("AI_RESPONSE_INVALID", "连接测试响应结构无效", 502) from error
+        return content
 
     def complete(
         self,

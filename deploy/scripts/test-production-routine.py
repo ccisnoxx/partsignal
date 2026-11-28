@@ -122,6 +122,10 @@ elif args[0] == 'exec':
     assert args[2:4] == ['python', '-c'], args
     compile(args[4], '<database-probe>', 'exec')
     assert 'SET TRANSACTION READ ONLY' in args[4]
+    if 'ai_channels' in args[4]:
+        print(os.environ.get('FAKE_AI_CONFIGURATION', 'EMPTY'))
+        print('private-database-response-must-not-leak', file=sys.stderr)
+        raise SystemExit(int(os.environ.get('FAKE_AI_PROBE_EXIT', '0')))
     print(json.dumps([os.environ.get('FAKE_DB_REVISION', active['schema_head'])]))
     print('private-database-response-must-not-leak', file=sys.stderr)
     raise SystemExit(int(os.environ.get('FAKE_DB_EXIT', '0')))
@@ -363,16 +367,53 @@ class RoutineTests(unittest.TestCase):
         for call in calls:
             if "run" in call or "up" in call:
                 self.assertIn("never", call)
-        self.rejected("activate", "必须通过真实 AI/OSS Gate", "--public-url", self.public,
-                      PARTSIGNAL_EXTERNAL_SERVICES_GATE="OSS_MET_AI_PENDING")
+        self.rejected("activate", "配置非空，upgrade 必须通过真实 AI/OSS Gate MET", "--public-url", self.public,
+                      PARTSIGNAL_EXTERNAL_SERVICES_GATE="OSS_MET_AI_PENDING", FAKE_AI_CONFIGURATION="PRESENT")
         self.rejected("activate", "public-url 必须")
         self.scenario["maintenance_status"] = 200
         self.rejected("activate", "公网未确认 503", "--public-url", self.public)
         self.scenario.clear()
         result = self.run_cli("activate", "--public-url", self.public)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(self.data.read_state()["phase"], "PRODUCTION_INITIALIZED")
+        state = self.data.read_state()
+        self.assertEqual(state["phase"], "PRODUCTION_INITIALIZED")
+        self.assertNotIn("ai_configuration_handoff", state)
         self.assertIn("冒烟通过".encode(), result.stdout)
+
+    def test_prepare_activate_carries_forward_admin_ui_handoff_when_ai_empty(self):
+        proof = self.next_candidate()
+        result = self.run_cli("prepare", *proof, "--public-url", self.public)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.run_cli(
+            "activate", "--public-url", self.public,
+            PARTSIGNAL_EXTERNAL_SERVICES_GATE="OSS_MET_AI_PENDING",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        state = self.data.read_state()
+        self.assertEqual(state["phase"], "PRODUCTION_INITIALIZED")
+        self.assertEqual(state["ai_configuration_handoff"], {
+            "mode": "admin-ui", "run_id": self.data.run_id,
+            "manifest_sha256": owner.file_sha256(self.data.manifest),
+        })
+        self.assertIn(b"AI_PENDING", result.stdout)
+        self.assertEqual(self.run_cli("check").returncode, 0)
+        restart = self.run_cli("restart", "--public-url", self.public)
+        self.assertEqual(restart.returncode, 0, restart.stdout + restart.stderr)
+        self.assertIn(b"AI_PENDING", restart.stdout)
+
+    def test_upgrade_without_admin_ui_handoff_rejects_oss_only_gate(self):
+        state = self.data.read_state()
+        state.pop("ai_configuration_handoff")
+        state["ai_bootstrap_attempt"] = {
+            "request_id": "production-bootstrap-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "status": "SUCCEEDED",
+        }
+        self.data.write_state(state)
+        proof = self.next_candidate()
+        result = self.run_cli("prepare", *proof, "--public-url", self.public)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.rejected("activate", "必须通过真实 AI/OSS Gate MET", "--public-url", self.public,
+                      PARTSIGNAL_EXTERNAL_SERVICES_GATE="OSS_MET_AI_PENDING")
 
     def test_preparation_failure_remains_failed_and_does_not_fallback(self):
         proof = self.next_candidate()

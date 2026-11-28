@@ -813,6 +813,7 @@ def require_empty_ai_configuration(
     container_id: str,
     *,
     runner: Callable[..., subprocess.CompletedProcess[Any]] = subprocess.run,
+    nonempty_message: str = "Production AI 配置非空，拒绝移交管理界面初始化",
 ) -> None:
     """只读三表是否为空，不读取凭据；避免掩盖未跟踪的部分 bootstrap。"""
     probe = (
@@ -839,7 +840,7 @@ def require_empty_ai_configuration(
         # 数据库或 Settings 异常可能含敏感内容，不能透传捕获的输出。
         raise DataStateError("Production AI 配置只读检查结果无法确认")
     if result.stdout != b"EMPTY\n":
-        raise DataStateError("Production AI 配置非空，拒绝移交管理界面初始化")
+        raise DataStateError(nonempty_message)
 
 
 def defer_ai_configuration(
@@ -887,10 +888,30 @@ def require_activation_safe_ai_configuration(
     require_activation_safe_bootstrap_attempt(state)
 
 
-def reject_upgrade_ai_pending_gate() -> None:
-    """安装移交不改变普通 upgrade 必须完成真实 AI/OSS Gate 的合同。"""
-    if os.getenv("PARTSIGNAL_EXTERNAL_SERVICES_GATE") == ADMIN_UI_EXTERNAL_SERVICES_GATE:
+def require_upgrade_external_services_gate(
+    state: dict[str, Any], candidate: dict[str, Any]
+) -> dict[str, str] | None:
+    """普通 upgrade 要求真实 AI/OSS Gate MET；仍处 admin-ui 交接且 AI 三表为空时可沿用 OSS_MET_AI_PENDING。"""
+    gate = os.getenv("PARTSIGNAL_EXTERNAL_SERVICES_GATE")
+    handoff = ai_configuration_handoff(state)
+    attempt = _attempt_status(state)
+    if gate == ADMIN_UI_EXTERNAL_SERVICES_GATE:
+        if handoff is None:
+            raise DataStateError("Production upgrade 未处于管理界面 AI 移交状态，必须通过真实 AI/OSS Gate MET")
+        if attempt is not None:
+            raise DataStateError("Production AI bootstrap 与配置移交状态冲突")
+        previous = state.get("previous_candidate")
+        if not isinstance(previous, dict) or handoff["manifest_sha256"] != previous.get("manifest_sha256"):
+            raise DataStateError("Production AI 配置移交与升级前已初始化候选不一致")
+        container_id = running_api_container_id(candidate)
+        require_empty_ai_configuration(
+            container_id,
+            nonempty_message="Production AI 配置非空，upgrade 必须通过真实 AI/OSS Gate MET",
+        )
+        return handoff
+    if gate is not None and gate != "MET":
         raise DataStateError("Production upgrade 必须通过真实 AI/OSS Gate MET")
+    return None
 
 
 def bootstrap_ai(
@@ -1373,8 +1394,6 @@ def transition_upgrade(
     source: str, destination: str, candidate: dict[str, str]
 ) -> None:
     """推进与候选绑定的 upgrade 准备或激活阶段。"""
-    if destination == "PRODUCTION_INITIALIZED":
-        reject_upgrade_ai_pending_gate()
     data_root, _ = configured_roots()
     state = read_state(data_root)
     if state.get("phase") != source:
@@ -1388,18 +1407,27 @@ def transition_upgrade(
             require_activation_safe_bootstrap_attempt(state)
         if destination == "UPGRADE_PREPARED":
             verify_recovery_database(candidate)
+    carried_handoff: dict[str, str] | None = None
+    if destination == "PRODUCTION_INITIALIZED":
+        carried_handoff = require_upgrade_external_services_gate(state, candidate)
     state["phase"] = destination
     if destination == "UPGRADE_PREPARED":
         state["upgrade_attempt"] = {**attempt, "status": "PREPARED"}
     else:
         state["upgrade_attempt"] = {**attempt, "status": "INITIALIZED"}
+        if carried_handoff is not None:
+            state["ai_configuration_handoff"] = {
+                **carried_handoff,
+                "manifest_sha256": candidate["manifest_sha256"],
+            }
+        else:
+            state.pop("ai_configuration_handoff", None)
     atomic_write_state(data_root, state)
     print(f"Production 数据阶段已更新为 {destination}。")
 
 
 def verify_upgrade_prepared(candidate: dict[str, str]) -> None:
     """只允许激活本次已准备完成的 upgrade 候选。"""
-    reject_upgrade_ai_pending_gate()
     data_root, _ = configured_roots()
     state = read_state(data_root)
     if state.get("phase") != "UPGRADE_PREPARED":
@@ -1409,6 +1437,7 @@ def verify_upgrade_prepared(candidate: dict[str, str]) -> None:
     if state.get("upgrade_recoveries") and state["upgrade_recoveries"][-1]["candidate"] == candidate:
         if "ai_bootstrap_attempt" in state:
             require_activation_safe_bootstrap_attempt(state)
+    require_upgrade_external_services_gate(state, candidate)
     print("Production upgrade 候选准备阶段校验通过。")
 
 

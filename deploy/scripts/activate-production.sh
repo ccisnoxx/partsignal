@@ -71,10 +71,6 @@ case "$deploy_mode" in
       verify-prepared "$PARTSIGNAL_CUTOVER_RUN_ID" "$PARTSIGNAL_RELEASE_MANIFEST"
     ;;
   upgrade)
-    test "$PARTSIGNAL_EXTERNAL_SERVICES_GATE" = MET || {
-      printf '%s\n' "Production upgrade 必须通过真实 AI/OSS Gate MET" >&2
-      exit 2
-    }
     python3 "$script_dir/prepare-production-data.py" \
       verify-upgrade-prepared "$PARTSIGNAL_RELEASE_MANIFEST"
     ;;

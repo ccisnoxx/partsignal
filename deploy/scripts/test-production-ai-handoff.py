@@ -342,21 +342,103 @@ else:
                      "--model-id", "test", "--request-parameters-json", "{}"]
         self.assertEqual(self.assert_rejected(bootstrap, "已移交管理界面，拒绝 bootstrap"), [])
 
-    def test_upgrade_cannot_consume_oss_only_gate(self):
-        self.handoff()
+    def write_upgrade_prepared(self, *, with_handoff=True, previous_manifest_sha="1" * 64):
+        self.write_prepared()
         state = self.read_state()
+        candidate = state["candidate"]
+        previous = {**candidate, "release_id": "production-20261006-120000-0123456789ab",
+                    "manifest_sha256": previous_manifest_sha}
         state["phase"] = "UPGRADE_PREPARED"
+        state["previous_candidate"] = previous
+        state["upgrade_attempt"] = {
+            "attempt_id": "upa_" + "b" * 32,
+            "candidate": candidate,
+            "status": "PREPARED",
+        }
+        if with_handoff:
+            state["ai_configuration_handoff"] = {
+                "mode": "admin-ui", "run_id": self.run_id,
+                "manifest_sha256": previous_manifest_sha,
+            }
         self.write_state(state)
-        for command in (
+
+    def test_upgrade_carries_forward_admin_ui_handoff_when_ai_remains_empty(self):
+        self.write_upgrade_prepared()
+        result = self.run_command(
+            [str(SCRIPTS / "activate-production.sh")],
+            PARTSIGNAL_DEPLOY_MODE="upgrade",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("真实 AI Gate 尚未通过".encode(), result.stdout)
+        state = self.read_state()
+        self.assertEqual(state["phase"], "PRODUCTION_INITIALIZED")
+        self.assertEqual(state["upgrade_attempt"]["status"], "INITIALIZED")
+        self.assertEqual(state["ai_configuration_handoff"], {
+            "mode": "admin-ui", "run_id": self.run_id,
+            "manifest_sha256": owner.file_sha256(self.manifest),
+        })
+        up = [call for call in self.calls() if "up" in call]
+        self.assertTrue(up)
+        self.assertEqual(up[-1][-2:], ["worker", "scheduler"])
+
+    def test_upgrade_with_met_graduates_out_of_admin_ui_handoff(self):
+        self.write_upgrade_prepared()
+        result = self.run_command(
+            [str(SCRIPTS / "activate-production.sh")],
+            PARTSIGNAL_DEPLOY_MODE="upgrade",
+            PARTSIGNAL_EXTERNAL_SERVICES_GATE="MET",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        state = self.read_state()
+        self.assertEqual(state["phase"], "PRODUCTION_INITIALIZED")
+        self.assertEqual(state["upgrade_attempt"]["status"], "INITIALIZED")
+        self.assertNotIn("ai_configuration_handoff", state)
+
+    def test_upgrade_rejects_oss_only_gate_without_matching_empty_handoff(self):
+        commands = (
             [str(SCRIPTS / "activate-production.sh")],
             self.command("verify-upgrade-prepared"),
             self.command("mark-upgrade-initialized"),
-        ):
-            with self.subTest(command=command):
+        )
+        self.write_upgrade_prepared(with_handoff=False)
+        for command in commands:
+            with self.subTest(case="no-handoff", command=command):
                 self.assertEqual(self.assert_rejected(
-                    command, "upgrade 必须通过真实 AI/OSS Gate MET",
+                    command, "必须通过真实 AI/OSS Gate MET",
                     PARTSIGNAL_DEPLOY_MODE="upgrade",
                 ), [])
+        self.write_upgrade_prepared()
+        state = self.read_state()
+        state["ai_configuration_handoff"]["manifest_sha256"] = "2" * 64
+        self.write_state(state)
+        for command in commands:
+            with self.subTest(case="mismatched-previous", command=command):
+                self.assertEqual(self.assert_rejected(
+                    command, "与升级前已初始化候选不一致",
+                    PARTSIGNAL_DEPLOY_MODE="upgrade",
+                ), [])
+        self.write_upgrade_prepared()
+        state = self.read_state()
+        state["ai_bootstrap_attempt"] = {
+            "request_id": "production-bootstrap-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+            "status": "SUCCEEDED",
+        }
+        self.write_state(state)
+        self.assertEqual(self.assert_rejected(
+            [str(SCRIPTS / "activate-production.sh")], "bootstrap 与配置移交状态冲突",
+            PARTSIGNAL_DEPLOY_MODE="upgrade",
+        ), [])
+        self.write_upgrade_prepared()
+        for changes, message in (
+            ({"HANDOFF_TEST_AI_CONFIGURATION": "PRESENT"}, "配置非空，upgrade 必须通过真实 AI/OSS Gate MET"),
+            ({"HANDOFF_TEST_PROBE_EXIT": "1"}, "结果无法确认"),
+            ({"HANDOFF_TEST_API_CHANGES": json.dumps({"1": "sha256:" + "f" * 64})}, "镜像不是当前 candidate backend"),
+        ):
+            with self.subTest(changes=changes):
+                self.assert_rejected(
+                    [str(SCRIPTS / "activate-production.sh")], message,
+                    PARTSIGNAL_DEPLOY_MODE="upgrade", **changes,
+                )
 
 
 if __name__ == "__main__":

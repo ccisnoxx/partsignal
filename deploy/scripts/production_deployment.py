@@ -215,12 +215,16 @@ def initialized_state(owner: Any) -> dict[str, Any]:
     if state.get("active_frontend") or state.get("current_upgrade_failure_id"):
         raise owner.DataStateError("当前版本存在回滚或失败记录；请使用完整 Runbook")
     attempt = state.get("upgrade_attempt")
+    handoff = owner.ai_configuration_handoff(state)
+    status = owner._attempt_status(state)
     if attempt is not None:
         owner.require_upgrade_attempt(state, current, "INITIALIZED")
+        if handoff is not None and (
+            status is not None or handoff["manifest_sha256"] != current.get("manifest_sha256")
+        ):
+            raise owner.DataStateError("initialized AI 配置移交证明不匹配")
     else:
         owner.verify_phase(owner.require_run_id(state.get("run_id", "")), {"PRODUCTION_INITIALIZED"})
-        handoff = owner.ai_configuration_handoff(state)
-        status = owner._attempt_status(state)
         if handoff is not None:
             if status is not None or handoff["manifest_sha256"] != current.get("manifest_sha256"):
                 raise owner.DataStateError("initialized AI 配置移交证明不匹配")
@@ -459,10 +463,13 @@ def routine(owner: Any, args: Any, publish: Callable[[dict[str, Any]], None], lo
             return owner.exit_code(result.returncode)
         if action == "activate":
             publish({"stage": "routine_activate_smoke"})
-            owner.require_candidate(initialized_state(owner), candidate)
+            initialized = initialized_state(owner)
+            owner.require_candidate(initialized, candidate)
             # Nginx 仍应保持维护；激活后只验证回环。
             args.public_url = None
             smoke(owner, candidate, args)
+            if owner.ai_configuration_handoff(initialized) is not None:
+                print("保留 admin-ui AI_PENDING 交接事实；未声明真实 AI Gate MET。")
     elif action == "restart":
         async_compose = [*compose[:2], "--profile", "production-async", *compose[2:]]
         subprocess.run([*async_compose, "up", "-d", "--wait", "--wait-timeout", "180", "--no-build",

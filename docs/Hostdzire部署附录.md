@@ -174,7 +174,7 @@ python3 ./deploy/scripts/prepare-production-data.py \
 
 owner在同一维护锁内核验run/candidate/manifest、真实运行API identity和AI三表全空，持久化`ai_configuration_handoff`的`mode=admin-ui`、run ID和manifest摘要。任何已有/畸形bootstrap attempt或移交均拒绝，不能把失败或未知结果转换成成功。移交仅记录初始化方式，不保存第二套AI就绪状态；后续配置由PostgreSQL和原管理界面裁决，移交后不再运行Host bootstrap。
 
-真实OSS权限、上传/HEAD、短期读取和CORS均验证后，以`PARTSIGNAL_EXTERNAL_SERVICES_GATE=OSS_MET_AI_PENDING`执行下方同候选activation命令，其余身份/模式参数保持实际值。该值只在合法admin-ui新安装路径有效，upgrade明确拒绝；不能用通用MET掩盖未运行的AI验证。Worker/Scheduler启动不授予模型外发资格；管理员上线后创建配置、测试和手动启用前，AI操作保持真实空态。AI Gate在记录中为待配置，不能宣称完整业务或UAT验收。
+真实OSS权限、上传/HEAD、短期读取和CORS均验证后，以`PARTSIGNAL_EXTERNAL_SERVICES_GATE=OSS_MET_AI_PENDING`执行下方同候选activation命令，其余身份/模式参数保持实际值。该值在合法admin-ui新安装路径有效；在后续`upgrade`路径仅当状态存在绑定`previous_candidate`的合法`admin-ui`移交、无`ai_bootstrap_attempt`且新运行API只读核验PostgreSQL AI三表仍为空时允许沿用，并原子更新移交绑定至新候选manifest，其他任何upgrade均明确拒绝；不能用通用MET掩盖未运行的AI验证。Worker/Scheduler启动不授予模型外发资格；管理员上线后创建配置、测试和手动启用前，AI操作保持真实空态。AI Gate在记录中为待配置，不能宣称完整业务或UAT验收。
 
 未选择admin-ui时，先由真实credential owner在Hostdzire交互式TTY运行一次AI bootstrap。以下参数均为非 secret，必须按 credential owner 提供的受控 provider 配置显式填写；不得从品牌、名称或 URL 猜测协议或 model：
 
@@ -361,7 +361,7 @@ export PARTSIGNAL_IMAGE_DELIVERY_MODE=local
   --source-archive "$source_archive"
 ```
 
-仅在真实 AI/OSS 证据满足既有 upgrade Gate 后设置 `PARTSIGNAL_EXTERNAL_SERVICES_GATE=MET`；未验证/AI 待配置不允许这么设置。随后保持 Nginx 维护，执行 `redeploy-production.sh activate --public-url https://geo.962850.xyz`。激活成功且回环 smoke 通过后，独立执行本附录第 8 节的入口恢复，再运行：
+在外部 Gate 满足后设置 `PARTSIGNAL_EXTERNAL_SERVICES_GATE`：已完成 AI 配置的站点必须在真实 AI/OSS 证据满足后设置为 `MET`（未验证或 AI 待配置不允许写成 `MET`；以 `MET` 升级激活后会自动清除既有 `admin-ui` 交接标记）；若站点仍处于绑定升级前已初始化候选的 `admin-ui` 交接态且 PostgreSQL AI 三表经只读核验仍为空、OSS 边界有效，则显式设置为 `OSS_MET_AI_PENDING` 沿用待配置态。随后保持 Nginx 维护，执行 `redeploy-production.sh activate --public-url https://geo.962850.xyz`。激活成功且回环 smoke 通过后，独立执行本附录第 8 节的入口恢复，再运行：
 
 ```sh
 ./deploy/scripts/redeploy-production.sh smoke --public-url https://geo.962850.xyz

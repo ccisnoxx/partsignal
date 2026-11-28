@@ -96,7 +96,7 @@ GEO-1003 的生产部署、激活和前端回滚脚本在取得维护锁、改�
 
 AI 使用官方 `openai` Python SDK，继续 OpenAI-compatible Chat Completions，`max_retries=0`。Base URL、模型、API Key 与普通/敏感 Header 属于 PostgreSQL 管理员配置，环境文件保存加密主密钥和运行模式。应用保留业务快照、PUBLIC 门禁、严格输出 Schema、状态机、审计与指标；生产 HTTPS 和 URL 输入校验不代表 DNS/IP/peer 固定保证。SDK 不接受非空进程级 `OPENAI_CUSTOM_HEADERS`，受支持 Header 必须通过管理配置；`X-Stainless-Raw-Response` 控制名明确拒绝。往 `.env.production` 添加 `OPENAI_API_KEY`、`OPENAI_BASE_URL` 或 `OPENAI_MODEL` **不会被当前程序读取，也不会完成 AI 配置**。
 
-新安装可以由用户明确选择**上线后在管理界面配置AI**：部署state owner在`PRODUCTION_PREPARED`下通过`defer-ai-configuration RUN_ID MANIFEST`记录同候选的`admin-ui`移交，核验运行API身份、AI三表空集并拒绝任何已有bootstrap attempt。该模式不要求AI输入清单、Key备妥或TTY交接；真实OSS验证仍必需，激活使用明确`OSS_MET_AI_PENDING`，不把AI Gate写成MET。管理员上线后通过既有ADMIN+CSRF入口保存渠道、可选Header和模型，真实测试通过后手动启用；此前无合格模型，AI生成由现有服务守卫拒绝。未显式选择该方式时，以下true-TTY bootstrap输入与原完整Gate仍适用。精确命令见[部署附录第6节](./Hostdzire部署附录.md#6-clean-init-与-fresh-init)。
+新安装可以由用户明确选择**上线后在管理界面配置AI**：部署state owner在`PRODUCTION_PREPARED`下通过`defer-ai-configuration RUN_ID MANIFEST`记录同候选的`admin-ui`移交，核验运行API身份、AI三表空集并拒绝任何已有bootstrap attempt。该模式不要求AI输入清单、Key备妥或TTY交接；真实OSS验证仍必需，激活使用明确`OSS_MET_AI_PENDING`，不把AI Gate写成MET。管理员尚未在管理界面配置任何AI记录前，后续常规`upgrade`在核验上一已初始化候选移交绑定与AI三表空集后可沿用`OSS_MET_AI_PENDING`保留数据升级（并将移交绑定推进到新候选）；AI表非空或以`MET`完成升级后，必须通过真实AI/OSS Gate `MET`。管理员上线后通过既有ADMIN+CSRF入口保存渠道、可选Header和模型，真实测试通过后手动启用；此前无合格模型，AI生成由现有服务守卫拒绝。未显式选择该方式时，以下true-TTY bootstrap输入与原完整Gate仍适用。精确命令见[部署附录第6节](./Hostdzire部署附录.md#6-clean-init-与-fresh-init)。
 
 在本地 `.env.production.ai.json` 填写：
 

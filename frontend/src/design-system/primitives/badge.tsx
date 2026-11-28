@@ -5,23 +5,23 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/shared/lib/utils"
 
 const badgeVariants = cva(
-  "group/badge inline-flex h-5 w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-4xl border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:ring-offset-[length:var(--focus-ring-offset)] focus-visible:ring-offset-background has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3!",
+  "group/badge inline-flex h-[1.4375rem] w-fit shrink-0 items-center justify-center gap-1.5 overflow-hidden rounded-[5px] border border-transparent px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:ring-offset-[length:var(--focus-ring-offset)] focus-visible:ring-offset-background has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 aria-invalid:border-destructive aria-invalid:ring-destructive/20 [&>svg]:pointer-events-none [&>svg]:size-3!",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/80",
+        default: "bg-primary text-primary-foreground [a]:hover:bg-primary/90",
         secondary:
-          "bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
+          "bg-[#f0f3f7] text-text-secondary before:size-1 before:shrink-0 before:rounded-full before:bg-current [a]:hover:bg-[#e5ebf2]",
         destructive:
-          "bg-destructive/10 text-destructive focus-visible:ring-destructive/20 [a]:hover:bg-destructive/20",
+          "bg-danger-surface text-danger before:size-1 before:shrink-0 before:rounded-full before:bg-current focus-visible:ring-destructive/20 [a]:hover:bg-danger/15",
         outline:
-          "border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground",
+          "border-border-default bg-surface-panel text-text-secondary [a]:hover:bg-surface-raised [a]:hover:text-text-primary",
         ghost:
-          "hover:bg-muted hover:text-muted-foreground",
+          "hover:bg-surface-raised hover:text-text-primary",
         link: "text-primary underline-offset-4 hover:underline",
-        success: "bg-success/10 text-success [a]:hover:bg-success/20",
-        warning: "bg-warning/10 text-warning [a]:hover:bg-warning/20",
-        info: "bg-info/10 text-info [a]:hover:bg-info/20",
+        success: "bg-success-surface text-success before:size-1 before:shrink-0 before:rounded-full before:bg-current [a]:hover:bg-success/15",
+        warning: "bg-warning-surface text-warning before:size-1 before:shrink-0 before:rounded-full before:bg-current [a]:hover:bg-warning/15",
+        info: "bg-info-surface text-info before:size-1 before:shrink-0 before:rounded-full before:bg-current [a]:hover:bg-info/15",
       },
     },
     defaultVariants: {

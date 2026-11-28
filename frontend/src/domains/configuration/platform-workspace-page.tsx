@@ -351,10 +351,10 @@ function PlatformWorkspaceHeader({
   const status = platformStatusRegistry[profile.is_active ? 'ENABLED' : 'DISABLED'];
   const readiness = readinessRegistry[profile.readiness_status];
   return (
-    <header className="grid min-w-0 gap-4 rounded-xl border border-border-subtle bg-surface-panel p-4 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start">
+    <header className="grid min-w-0 gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start">
       <PlatformLogoImage logo={profile.logo} name={profile.name} />
       <div className="min-w-0 space-y-2">
-        <p className="type-label text-text-muted">Platform Workspace</p>
+        <p className="type-eyebrow">PLATFORM WORKSPACE</p>
         <h1 className="break-words type-page-title" id="platform-workspace-title">{profile.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.tone}>{status.label}</Badge>

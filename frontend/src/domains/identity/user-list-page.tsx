@@ -420,6 +420,7 @@ function UserListPage({
       <PageHeader
         actions={<Button onClick={() => setCreateOpen(true)} ref={createTrigger} type="button">新增用户</Button>}
         description="管理内部账号、账号类型、启停状态和临时密码。"
+        eyebrow="IDENTITY & ACCESS"
         title="用户管理"
         titleId="user-list-title"
       />
@@ -656,11 +657,16 @@ function UserSummary({ data }: { data?: components['schemas']['UserSummary'] }) 
   return (
     <section aria-label="用户统计" className="space-y-2">
       <p className="text-xs text-text-muted">全局统计，不受当前筛选影响。</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {items.map(([label, value]) => (
-          <div className="rounded-lg border border-border-subtle bg-surface-raised p-3" key={label}>
-            <span className="text-xs text-text-muted">{label}</span>
-            <strong className="mt-1 block text-xl tabular-nums">{value ?? '—'}</strong>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        {items.map(([label, value], index) => (
+          <div
+            className={`rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)] ${
+              index === 0 ? 'border-t-[3px] border-t-primary pt-[14px]' : ''
+            }`}
+            key={label}
+          >
+            <span className="text-xs font-medium text-text-secondary">{label}</span>
+            <strong className="type-kpi mt-2 block text-[24px] text-[#14283f]">{value ?? '—'}</strong>
           </div>
         ))}
       </div>
@@ -676,7 +682,12 @@ function UserFilters({ onChange, search }: { onChange: (changes: Partial<UserSea
         <>
           <UserFilterSelect
             ariaLabel="账号类型"
-            items={[{ value: 'ALL', label: '全部类型' }, { value: 'ADMIN', label: 'ADMIN' }, { value: 'ENGINEER', label: 'ENGINEER' }]}
+            items={[
+              { value: 'ALL', label: '全部类型' },
+              { value: 'ADMIN', label: 'ADMIN' },
+              { value: 'ENGINEER', label: 'ENGINEER' },
+              { value: 'VIEWER', label: 'VIEWER' },
+            ]}
             onChange={(value) => onChange({ accountType: value === 'ALL' ? undefined : value as UserSearch['accountType'] })}
             value={search.accountType ?? 'ALL'}
           />

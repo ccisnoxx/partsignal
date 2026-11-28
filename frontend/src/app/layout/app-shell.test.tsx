@@ -155,10 +155,15 @@ afterEach(() => {
 
 describe('AppShell', () => {
   it('由 match metadata 激活父级导航并生成详情面包屑', async () => {
-    const get = vi.spyOn(api, 'GET').mockResolvedValue({
-      data: productDetail,
-      response: Response.json(productDetail),
-    } as never);
+    const get = vi.spyOn(api, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/products/{product_id}/detail') {
+        return { data: productDetail, response: Response.json(productDetail) } as never;
+      }
+      if (path === '/api/v1/products/{product_id}/materials') {
+        return { data: { items: [] }, response: Response.json({ items: [] }) } as never;
+      }
+      throw new Error(`App Shell 测试收到未声明的 GET ${path}`);
+    });
     renderRoute(`/products/${productId}`);
 
     expect(await screen.findByRole('heading', { name: productDetail.product.part_number })).toBeInTheDocument();
@@ -167,8 +172,10 @@ describe('AppShell', () => {
     const breadcrumb = screen.getByRole('navigation', { name: '面包屑' });
     expect(breadcrumb).toHaveTextContent('产品');
     expect(breadcrumb).toHaveTextContent('产品详情');
-    expect(get).toHaveBeenCalledOnce();
     expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/detail', {
+      params: { path: { product_id: productId } },
+    });
+    expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/materials', {
       params: { path: { product_id: productId } },
     });
   });
@@ -236,8 +243,8 @@ describe('AppShell', () => {
     const user = userEvent.setup();
     const productLink = await screen.findByRole('link', { name: '产品资料' });
     await user.click(productLink);
-    await screen.findByRole('heading', { name: '产品事实' });
-    const tableRegion = await screen.findByRole('region', { name: '产品事实列表' });
+    await screen.findByRole('heading', { name: '产品资料' });
+    const tableRegion = await screen.findByRole('region', { name: '产品资料列表' });
 
     const main = screen.getByRole('main');
     await waitFor(() => expect(main).toHaveFocus());

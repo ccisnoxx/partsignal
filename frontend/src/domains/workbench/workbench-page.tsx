@@ -61,6 +61,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
       <PageHeader
         actions={<WorkbenchOperationsMetricsButton />}
         description="集中处理分配给我的事项、今日到期、已超时及跨产品事实、内容、发布与 GEO 的运营队列。"
+        eyebrow="OPERATIONS WORKBENCH"
         meta={<span>聚合生成于 {formatWorkbenchDateTime(data.generated_at)}</span>}
         title="运营工作台"
         titleId="workbench-title"
@@ -78,20 +79,20 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
             return (
               <article
                 className={cn(
-                  'flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border bg-surface-panel p-4 shadow-[var(--shadow-panel)] transition-colors',
+                  'flex min-w-0 flex-col justify-between gap-2.5 rounded-[var(--radius-panel)] border bg-surface-panel p-4 shadow-[var(--shadow-panel)] transition-colors',
                   active
-                    ? 'border-info-border bg-gradient-to-b from-surface-panel to-info-surface/40'
+                    ? 'border-border-subtle border-t-[3px] border-t-primary pt-[14px]'
                     : 'border-border-subtle',
                 )}
                 data-workbench-count={card.key}
                 key={card.key}
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <p className="text-xs font-medium text-text-secondary">{card.label}</p>
                   <p
                     className={cn(
-                      'font-mono text-2xl font-semibold tabular-nums',
-                      active ? 'text-text-primary' : 'text-text-muted',
+                      'type-kpi text-[26px]',
+                      active ? 'text-[#14283f]' : 'text-text-muted',
                     )}
                   >
                     {card.value}

@@ -73,12 +73,18 @@ const productTableFeatures = tableFeatures({
 });
 
 type ProductsListPageProps = {
+  canOperate?: boolean;
   csrfToken: string | null;
   onSearchChange: (search: ProductsSearch) => void;
   search: ProductsSearch;
 };
 
-function ProductsListPage({ csrfToken, onSearchChange, search }: ProductsListPageProps) {
+function ProductsListPage({
+  canOperate = true,
+  csrfToken,
+  onSearchChange,
+  search,
+}: ProductsListPageProps) {
   const queryClient = useQueryClient();
   const products = useQuery(productsListQueryOptions(search));
   const [conditionsProductId, setConditionsProductId] = useState<string | null>(null);
@@ -162,9 +168,10 @@ function ProductsListPage({ csrfToken, onSearchChange, search }: ProductsListPag
   return (
     <section className="space-y-4" aria-labelledby="products-list-title">
       <PageHeader
-        actions={<Link className={buttonVariants()} to="/products/new">新建产品</Link>}
-        description="查看产品当前事实状态，并进入服务端指定的下一项工作。"
-        title="产品事实"
+        actions={canOperate ? <Link className={buttonVariants()} to="/products/new">新建产品</Link> : undefined}
+        description="集中管理产品事实版本、规格书附件与复核周期，进入服务端指定的下一项工作。"
+        eyebrow="PRODUCT CATALOG"
+        title="产品资料"
         titleId="products-list-title"
       />
 
@@ -185,7 +192,7 @@ function ProductsListPage({ csrfToken, onSearchChange, search }: ProductsListPag
         />
       </TableToolbar>
 
-      <TableShell data-responsive-layout="tablet" regionLabel="产品事实列表">
+      <TableShell data-responsive-layout="tablet" regionLabel="产品资料列表">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>
@@ -258,6 +265,10 @@ function ProductsListPage({ csrfToken, onSearchChange, search }: ProductsListPag
           totalItems={total}
         />
       )}
+
+      <InlineBanner tone="neutral">
+        外发边界：仅标记为 PUBLIC 的产品事实允许外发给外部 AI 或一键复制提示词；产品规格书附件可在各产品详情页挂接与下载。
+      </InlineBanner>
 
       <ProductDeletionConditionsDialog
         open={conditionsOpen}

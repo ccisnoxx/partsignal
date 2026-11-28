@@ -112,6 +112,7 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
           </>
         }
         description="回答级批次、API 自动采集、人工录入与不可变采集证据。"
+        eyebrow="RUN CENTER"
         title="运行中心"
         titleId="runs-title"
       />

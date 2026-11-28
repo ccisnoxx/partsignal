@@ -1,4 +1,5 @@
 import type { components } from '@/shared/api/generated/schema';
+import { ArticleRequestError } from './articles.api';
 
 export type ArticleOriginType = components['schemas']['ArticleOriginType'];
 export type ArticleStatus = components['schemas']['ArticleStatus'];
@@ -11,11 +12,25 @@ export const originLabels: Record<ArticleOriginType, string> = {
   OTHER: '其他来源',
 };
 
+export const originTones: Record<ArticleOriginType, 'info' | 'secondary' | 'outline'> = {
+  EXTERNAL_AI: 'info',
+  HUMAN: 'secondary',
+  SYSTEM_AI: 'info',
+  OTHER: 'outline',
+};
+
 export const articleStatusLabels: Record<ArticleStatus, string> = {
   DRAFT: '草稿',
   READY: '可发布',
   PUBLISHED: '已发布',
   ARCHIVED: '已归档',
+};
+
+export const articleStatusTones: Record<ArticleStatus, 'secondary' | 'info' | 'success' | 'outline'> = {
+  DRAFT: 'secondary',
+  READY: 'info',
+  PUBLISHED: 'success',
+  ARCHIVED: 'outline',
 };
 
 export const verificationStatusMeta: Record<
@@ -32,4 +47,19 @@ export function splitKeywords(raw: string): string[] {
     .split(/[,，\n]+/)
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+export function isArticleRevisionConflict(error: unknown): boolean {
+  if (!(error instanceof ArticleRequestError)) return false;
+  return error.status === 409 && (
+    error.code === 'REVISION_CONFLICT'
+    || /revision|冲突|并发/i.test(error.message)
+  );
+}
+
+export function createArticleIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `article-draft-${crypto.randomUUID()}`;
+  }
+  return `article-draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }

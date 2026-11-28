@@ -192,6 +192,7 @@ function GeoObservationDetailSession({ csrfToken, observationId, onDeleted }: Ge
     <article aria-labelledby="geo-observation-detail-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-2">
+          <p className="type-eyebrow">LEGACY OBSERVATION DETAIL</p>
           <div className="flex flex-wrap gap-2">
             <Badge variant="outline">{view.kindLabel}</Badge>
             <Badge variant="info">只读记录</Badge>
@@ -202,7 +203,7 @@ function GeoObservationDetailSession({ csrfToken, observationId, onDeleted }: Ge
           <h1 ref={titleRef} tabIndex={-1} className="break-words type-page-title" id="geo-observation-detail-title">
             {view.queryText}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             {detail.data.product.label} · {view.platform}
           </p>
         </div>

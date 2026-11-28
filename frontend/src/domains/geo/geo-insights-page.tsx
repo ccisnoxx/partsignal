@@ -106,6 +106,7 @@ function GeoInsightsSession({
       <PageHeader
         actions={<a className={buttonVariants({ size: 'sm', variant: 'outline' })} href={geoInsightPrintHref(search)}>打印报告</a>}
         description="基于当前链尾人工观测与逐篇发布内容关系，定位值得跟进的内容与问题。"
+        eyebrow="ARTICLE INSIGHTS"
         meta={<span>当前周期 {data.period.current.date_from} 至 {data.period.current.date_to} · 生成于 {formatInsightGeneratedAt(data.generated_at)}</span>}
         title="GEO 洞察"
         titleId="geo-insights-title"

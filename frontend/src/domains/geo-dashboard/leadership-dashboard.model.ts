@@ -81,6 +81,9 @@ export const linkStatusLabels: Record<string, string> = {
 };
 
 export const verificationStatusLabels: Record<string, string> = {
+  UNVERIFIED: '已人工登记（未核验）',
+  VERIFIED: '已核验通过',
+  ISSUE_OPEN: '存在待处理问题',
   MANUAL_RECORDED: '人工登记',
   AUTO_VERIFIED: '系统核验通过',
   MANUAL_VERIFIED: '人工复核通过',

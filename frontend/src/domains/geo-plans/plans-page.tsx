@@ -68,6 +68,7 @@ function PlansPage({ search, csrfToken, onSearchChange }: { search: PlanSearch; 
         </Button>
       }
       description="组合监测对象、问题变体和采集配置，预览运行矩阵并管理计划状态。"
+      eyebrow="MONITORING PLANS"
       title="监测计划"
       titleId="plans-title"
     />

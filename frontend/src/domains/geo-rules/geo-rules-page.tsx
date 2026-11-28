@@ -22,6 +22,7 @@ function GeoRulesPage({ csrfToken }: { csrfToken: string | null }) {
   return <section aria-labelledby="geo-rules-title" className="min-w-0 space-y-5">
     <PageHeader
       description="维护当前规则集的样本、阈值、去重窗口和复测恢复条件。保存仅影响未来评估，历史快照保持不变。"
+      eyebrow="GEO RULES"
       title="GEO 规则与阈值"
       titleId="geo-rules-title"
     />

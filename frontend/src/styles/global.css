@@ -39,6 +39,10 @@
   --color-info-surface: var(--info-surface);
   --color-info-border: var(--info-border);
 
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+
   --color-background: var(--surface-app);
   --color-foreground: var(--text-primary);
   --color-card: var(--surface-panel);
@@ -67,73 +71,77 @@
 :root {
   color-scheme: light;
 
-  --surface-app: oklch(0.976 0.005 264);
-  --surface-panel: oklch(1 0 0);
-  --surface-raised: oklch(0.966 0.007 264);
-  --surface-overlay: oklch(1 0 0);
-  --surface-selected: oklch(0.945 0.028 255);
-  --overlay-scrim: oklch(0.2 0.02 264 / 22%);
+  --surface-app: #f5f7fa;
+  --surface-panel: #ffffff;
+  --surface-raised: #f7f9fc;
+  --surface-overlay: #ffffff;
+  --surface-selected: #edf3ff;
+  --overlay-scrim: rgba(21, 37, 57, 0.32);
 
-  --text-primary: oklch(0.205 0.025 264);
-  --text-secondary: oklch(0.40 0.025 264);
-  --text-tertiary: oklch(0.49 0.02 264);
-  --text-muted: oklch(0.52 0.02 264);
-  --text-disabled: oklch(0.66 0.015 264);
-  --text-danger: oklch(0.49 0.2 27);
+  --text-primary: #172b42;
+  --text-secondary: #475b72;
+  --text-tertiary: #63758b;
+  --text-muted: #5f7187;
+  --text-disabled: #9baec4;
+  --text-danger: #bb3b46;
 
-  --border-subtle: oklch(0.915 0.009 264);
-  --border-default: oklch(0.855 0.013 264);
-  --border-strong: oklch(0.69 0.02 264);
-  --border-focus: oklch(0.56 0.19 255);
+  --border-subtle: #e7ecf2;
+  --border-default: #d6dfeb;
+  --border-strong: #9baec4;
+  --border-focus: #315de8;
 
-  --success: oklch(0.45 0.13 150);
-  --success-surface: oklch(0.965 0.022 150);
-  --success-border: oklch(0.84 0.06 150);
-  --warning: oklch(0.50 0.13 70);
-  --warning-surface: oklch(0.97 0.028 80);
-  --warning-border: oklch(0.85 0.075 75);
-  --danger: oklch(0.49 0.2 27);
-  --danger-surface: oklch(0.968 0.02 25);
-  --danger-border: oklch(0.84 0.075 25);
-  --info: oklch(0.48 0.15 248);
-  --info-surface: oklch(0.965 0.022 250);
-  --info-border: oklch(0.84 0.065 250);
+  --success: #087760;
+  --success-surface: #e9f6f0;
+  --success-border: #bfe3d5;
+  --warning: #9b620a;
+  --warning-surface: #fff5df;
+  --warning-border: #edd5a0;
+  --danger: #bb3b46;
+  --danger-surface: #fff0f1;
+  --danger-border: #f0c9ce;
+  --info: #2458d6;
+  --info-surface: #eef3ff;
+  --info-border: #c7d7fa;
 
-  --interaction-primary: oklch(0.50 0.20 255);
-  --interaction-primary-hover: oklch(0.44 0.19 255);
-  --interaction-primary-active: oklch(0.39 0.17 255);
-  --interaction-primary-foreground: oklch(0.99 0 0);
+  --chart-1: #2458d6;
+  --chart-2: #0c8b77;
+  --chart-3: #d59b39;
 
-  --shadow-panel: 0 1px 2px oklch(0.2 0.02 264 / 5%), 0 1px 1px oklch(0.2 0.02 264 / 3%);
-  --shadow-raised: 0 4px 12px -4px oklch(0.2 0.02 264 / 9%), 0 1px 3px oklch(0.2 0.02 264 / 5%);
+  --interaction-primary: #2458d6;
+  --interaction-primary-hover: #1b46b0;
+  --interaction-primary-active: #15388f;
+  --interaction-primary-foreground: #ffffff;
+
+  --shadow-panel: 0 2px 5px rgba(25, 48, 80, 0.025);
+  --shadow-raised: 0 14px 45px rgba(25, 48, 80, 0.12);
 
   --radius-control: 0.5rem;
-  --radius-panel: 0.625rem;
-  --radius-overlay: 0.75rem;
+  --radius-panel: 0.75rem;
+  --radius-overlay: 1rem;
   --focus-ring-width: 0.1875rem;
-  --focus-ring-offset: 0.125rem;
+  --focus-ring-offset: 0.1875rem;
 
-  --font-family-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --type-display-size: 1.875rem;
-  --type-display-line-height: 2.25rem;
-  --type-display-weight: 600;
-  --type-page-title-size: 1.5rem;
-  --type-page-title-line-height: 2rem;
-  --type-page-title-weight: 600;
-  --type-section-title-size: 1rem;
-  --type-section-title-line-height: 1.5rem;
+  --font-family-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "DejaVu Sans Mono", monospace;
+  --type-display-size: 2rem;
+  --type-display-line-height: 2.4rem;
+  --type-display-weight: 700;
+  --type-page-title-size: 1.6875rem;
+  --type-page-title-line-height: 2.35rem;
+  --type-page-title-weight: 700;
+  --type-section-title-size: 0.875rem;
+  --type-section-title-line-height: 1.35rem;
   --type-section-title-weight: 600;
   --type-body-size: 0.875rem;
-  --type-body-line-height: 1.375rem;
+  --type-body-line-height: 1.45rem;
   --type-body-weight: 400;
   --type-body-sm-size: 0.75rem;
-  --type-body-sm-line-height: 1.125rem;
+  --type-body-sm-line-height: 1.2rem;
   --type-body-sm-weight: 400;
   --type-label-size: 0.75rem;
-  --type-label-line-height: 1rem;
+  --type-label-line-height: 1.125rem;
   --type-label-weight: 500;
-  --type-mono-size: 0.8125rem;
+  --type-mono-size: 0.75rem;
   --type-mono-line-height: 1.25rem;
   --type-mono-weight: 400;
 }
@@ -142,18 +150,38 @@
   font-size: var(--type-display-size);
   line-height: var(--type-display-line-height);
   font-weight: var(--type-display-weight);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-kpi {
+  font-size: clamp(1.625rem, 2.2vw, 2rem);
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility type-eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 @utility type-page-title {
   font-size: var(--type-page-title-size);
   line-height: var(--type-page-title-line-height);
   font-weight: var(--type-page-title-weight);
+  letter-spacing: -0.025em;
 }
 
 @utility type-section-title {
   font-size: var(--type-section-title-size);
   line-height: var(--type-section-title-line-height);
   font-weight: var(--type-section-title-weight);
+  letter-spacing: -0.005em;
 }
 
 @utility type-body {
@@ -232,29 +260,32 @@
     width: 100%;
     min-width: 52rem;
     border-collapse: collapse;
-    font-size: var(--type-body-sm-size);
-    line-height: var(--type-body-sm-line-height);
+    font-size: 0.8125rem;
+    line-height: 1.5;
   }
 
   .ps-table th,
   .ps-table td {
     min-width: 0;
     border-bottom: 1px solid var(--border-subtle);
-    padding: 0.625rem 0.75rem;
+    padding: 0.875rem 1rem;
     text-align: left;
     vertical-align: middle;
   }
 
   .ps-table th {
-    height: 2.625rem;
+    height: 2.5rem;
+    padding-top: 0.625rem;
+    padding-bottom: 0.625rem;
     background: var(--surface-raised);
-    color: var(--text-secondary);
-    font-weight: 600;
+    color: var(--text-tertiary);
+    font-size: 0.6875rem;
+    font-weight: 500;
     white-space: nowrap;
   }
 
   .ps-table td {
-    height: 3.125rem;
+    min-height: 3.125rem;
   }
 
   .ps-table tbody tr:last-child td {
@@ -263,7 +294,7 @@
 
   .ps-table tbody tr:hover td,
   .ps-table tbody tr:focus-within td {
-    background: color-mix(in oklch, var(--surface-selected) 52%, var(--surface-panel));
+    background: #fafcff;
   }
 
   .ps-table [data-column-role='primary'] {
@@ -301,7 +332,7 @@
 
   .ps-table tbody tr:hover td[data-column-role='actions'],
   .ps-table tbody tr:focus-within td[data-column-role='actions'] {
-    background: color-mix(in oklch, var(--surface-selected) 52%, var(--surface-panel));
+    background: #fafcff;
   }
 
   .ps-table th[data-column-role='actions'] {

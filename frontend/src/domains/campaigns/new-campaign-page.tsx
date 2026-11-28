@@ -56,6 +56,7 @@ function NewCampaignPage({
     <section className="max-w-4xl space-y-6" aria-labelledby="new-campaign-title">
       <PageHeader
         description="创建草稿态内容活动，规划目标产品、问题主题、平台与 GEO 监测计划。"
+        eyebrow="CONTENT CAMPAIGNS"
         title="新建内容活动"
         titleId="new-campaign-title"
       />

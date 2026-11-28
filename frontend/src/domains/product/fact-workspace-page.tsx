@@ -408,11 +408,11 @@ function FactWorkspaceEditor({
     <article className="min-w-0 space-y-4" aria-labelledby="fact-workspace-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">产品事实工作台</p>
+          <p className="type-eyebrow">FACT WORKSPACE</p>
           <h1 className="break-words font-mono type-page-title" id="fact-workspace-title">
             {workspace.product.part_number}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             {workspace.product.brand} · {workspace.product.category}
           </p>
         </div>
@@ -425,7 +425,7 @@ function FactWorkspaceEditor({
 
       {workspace.facts_freshness === 'OVERDUE' && (
         <div
-          className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-text-primary"
+          className="rounded-[var(--radius-panel)] border border-warning-border bg-warning-surface px-4 py-3 text-[13px] text-warning"
           role="status"
         >
           产品事实已超过计划复核时间（{workspace.next_review_at ? formatExactProductTime(workspace.next_review_at) : '—'}）。请核对外部最新资料；若确认无变更，可执行“确认无变更并延期复核”。

@@ -381,7 +381,7 @@ function LoadedAIChannelWorkspace({
       )}
 
       <FormProvider {...form}>
-        <form className="overflow-hidden rounded-xl border border-border-subtle bg-surface-panel" noValidate onSubmit={form.handleSubmit(submit)}>
+        <form className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]" noValidate onSubmit={form.handleSubmit(submit)}>
           <Tabs
             onValueChange={(value) => {
               if (!isAIChannelWorkspaceTab(value)) throw new Error(`AI Channel Workspace 收到未知 Tab：${value}`);
@@ -594,9 +594,9 @@ function AIChannelWorkspaceHeader({
   const capabilities = resolveAIChannelWorkspaceActions(channel);
   const status = channelStatusRegistry[channel.is_enabled ? 'ENABLED' : 'DISABLED'];
   return (
-    <header className="grid min-w-0 gap-4 rounded-xl border border-border-subtle bg-surface-panel p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
+    <header className="grid min-w-0 gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
       <div className="min-w-0 space-y-2">
-        <p className="type-label text-text-muted">AI Channel Workspace</p>
+        <p className="type-eyebrow">AI CHANNEL WORKSPACE</p>
         <h1 className="break-words type-page-title" id="ai-channel-workspace-title">{channel.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.tone}>{status.label}</Badge>

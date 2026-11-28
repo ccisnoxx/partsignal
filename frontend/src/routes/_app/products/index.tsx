@@ -34,8 +34,10 @@ function ProductsRoute() {
   const search = Route.useSearch();
   const { auth } = Route.useRouteContext();
   const navigate = Route.useNavigate();
+  const canOperate = auth.user?.account_type === 'ADMIN' || auth.user?.account_type === 'ENGINEER';
   return (
     <ProductsListPage
+      canOperate={canOperate}
       csrfToken={auth.csrfToken}
       onSearchChange={(nextSearch) => void navigate({ search: nextSearch })}
       search={search}

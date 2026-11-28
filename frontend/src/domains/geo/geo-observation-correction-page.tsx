@@ -22,6 +22,7 @@ import {
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
 import { ErrorSummary, type ErrorSummaryItem } from '@/design-system/forms/form-layout';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
@@ -379,16 +380,32 @@ function CorrectionFormPage({
 
   return (
     <section aria-labelledby="geo-correction-title" className="min-w-0 space-y-4">
-      <header className="space-y-2">
-        <div className="flex flex-wrap gap-2">
-          <Badge variant="warning">追加式 Correction</Badge>
-          <Badge variant="outline">历史只读</Badge>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-2">
+          <p className="type-eyebrow">LEGACY CORRECTION · FROZEN</p>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant="warning">追加式 Correction</Badge>
+            <Badge variant="outline">历史只读</Badge>
+          </div>
+          <h1 className="type-page-title" id="geo-correction-title">更正 GEO Observation</h1>
+          <p className="max-w-3xl text-[13px] text-text-secondary">
+            本页会追加一条新的 Correction，不会编辑或覆盖原 Observation、历史事实或历史证据；旧版写入接口已冻结（HTTP 410），新人工监测请前往「今日监测」。
+          </p>
         </div>
-        <h1 className="type-page-title" id="geo-correction-title">更正 GEO Observation</h1>
-        <p className="max-w-3xl text-text-secondary">
-          本页会追加一条新的 Correction，不会编辑或覆盖原 Observation、历史事实或历史证据。
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <a className={buttonVariants({ size: 'sm' })} href="/geo/today">前往今日监测</a>
+          <a className={buttonVariants({ size: 'sm', variant: 'outline' })} href="/geo/observations?page=1&pageSize=20">返回历史观测列表</a>
+        </div>
       </header>
+
+      <InlineBanner
+        actions={<a className={buttonVariants({ size: 'sm', variant: 'outline' })} href="/geo/today">切换到今日监测</a>}
+        role="status"
+        title="旧版观测更正写入已冻结（HTTP 410）"
+        tone="warning"
+      >
+        旧版 <code>MANUAL_ARTICLE_SEARCH</code> 更正链已冻结为只读归档，服务端拒绝追加新更正（<code>LEGACY_OBSERVATION_ENTRY_FROZEN</code>）；新监测请统一使用「今日监测」。
+      </InlineBanner>
 
       <FormProvider {...form}>
         <form className="min-w-0 space-y-4" noValidate onSubmit={handleSubmit} ref={formElement}>

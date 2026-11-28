@@ -168,14 +168,20 @@ function renderDetailComponent(onDeleted: () => Promise<void>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('ProductDetailPage', () => {
-  it('单次 detail GET 按批准顺序展示全部 compact summary、Activity 和服务端动作', async () => {
-    const get = vi.spyOn(api, 'GET').mockResolvedValue(detailResponse(detail));
+  it('按批准顺序展示全部 compact summary、产品手册附件、Activity 和服务端动作', async () => {
+    const get = vi.spyOn(api, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/products/{product_id}/detail') return detailResponse(detail);
+      if (path === '/api/v1/products/{product_id}/materials') {
+        return { data: { items: [] }, response: Response.json({ items: [] }) } as never;
+      }
+      throw new Error(`未声明的 GET ${path}`);
+    });
     renderDetail();
 
     expect(await screen.findByRole('heading', { name: 'PS-001', level: 1 })).toBeInTheDocument();
     const detailArticle = screen.getByRole('article', { name: 'PS-001' });
     expect(within(detailArticle).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      '摘要', '基本信息', '事实', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
+      '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
     ]);
     expect(screen.getByText('下一步')).toBeInTheDocument();
     expect(screen.getByText('其他操作')).toBeInTheDocument();
@@ -190,8 +196,10 @@ describe('ProductDetailPage', () => {
     expect(screen.getAllByText('暂无').length).toBeGreaterThan(0);
     expect(screen.getByText('创建 GEO 观测')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '创建内容' })).toHaveAttribute('href', `/content/tasks/new?productId=${productId}`);
-    expect(get).toHaveBeenCalledOnce();
     expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/detail', {
+      params: { path: { product_id: productId } },
+    });
+    expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/materials', {
       params: { path: { product_id: productId } },
     });
 
@@ -225,17 +233,113 @@ describe('ProductDetailPage', () => {
       geo: { observation_count: 0, article_result_count: 0, discovery_rate: null, mention_rate: null, accuracy_rate: null },
       activity: [],
     } satisfies ProductDetail;
-    const get = vi.spyOn(api, 'GET')
-      .mockResolvedValueOnce({
-        error: { error: { code: 'DETAIL_UNAVAILABLE', message: '详情服务暂不可用', details: {}, request_id: 'req-error' } },
-        response: Response.json({}, { status: 503 }),
-      } as never)
-      .mockResolvedValueOnce(detailResponse(empty));
+    let detailAttempts = 0;
+    const get = vi.spyOn(api, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/products/{product_id}/detail') {
+        detailAttempts += 1;
+        if (detailAttempts === 1) {
+          return {
+            error: { error: { code: 'DETAIL_UNAVAILABLE', message: '详情服务暂不可用', details: {}, request_id: 'req-error' } },
+            response: Response.json({}, { status: 503 }),
+          } as never;
+        }
+        return detailResponse(empty);
+      }
+      if (path === '/api/v1/products/{product_id}/materials') {
+        return { data: { items: [] }, response: Response.json({ items: [] }) } as never;
+      }
+      throw new Error(`未声明的 GET ${path}`);
+    });
     renderDetail();
     expect(await screen.findByRole('heading', { name: '产品详情加载失败' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
     expect(await screen.findByText('暂无 Activity')).toBeInTheDocument();
-    expect(get).toHaveBeenCalledTimes(2);
+    expect(detailAttempts).toBe(2);
+    expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/materials', {
+      params: { path: { product_id: productId } },
+    });
+  });
+
+  it('产品手册附件支持列表展示、移除以及 VIEWER 只读边界，并接入 PUBLIC 提示词复制包', async () => {
+    const fileId = '00000000-0000-4000-8000-000000000088';
+    vi.spyOn(api, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/products/{product_id}/detail') return detailResponse(detail);
+      if (path === '/api/v1/products/{product_id}/materials') {
+        return {
+          data: {
+            items: [{
+              product_id: productId,
+              file_id: fileId,
+              display_label: 'PS-001 规格书 Rev 2',
+              original_filename: 'ps-001-datasheet.pdf',
+              content_type: 'application/pdf',
+              size: 2048,
+              created_by: admin.id,
+              created_at: '2026-08-09T02:00:00Z',
+            }],
+          },
+          response: Response.json({ items: [] }),
+        } as never;
+      }
+      throw new Error(`未声明的 GET ${path}`);
+    });
+    const del = vi.spyOn(api, 'DELETE').mockResolvedValue({
+      response: new Response(null, { status: 204 }),
+    } as never);
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {
+        product_id: productId,
+        product_label: 'PartSignal PS-001',
+        facts_classification: 'PUBLIC',
+        prompt_template_name: null,
+        prompt_version_number: null,
+        system_prompt: 'sys',
+        user_prompt: 'usr',
+        combined_copy_text: '# PUBLIC 脱敏资料\nPartSignal PS-001',
+      },
+      response: Response.json({}),
+    } as never);
+
+    const queryClient = createAuthenticatedTestQueryClient(auth);
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <ProductDetailPage canOperate={false} csrfToken={auth.csrfToken} onDeleted={vi.fn()} productId={productId} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('PS-001 规格书 Rev 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '下载' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '移除' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '复制公开资料与提示词' })).not.toBeInTheDocument();
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <ProductDetailPage canOperate csrfToken={auth.csrfToken} onDeleted={vi.fn()} productId={productId} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: '移除' }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith('/api/v1/products/{product_id}/materials/{file_id}', {
+      params: {
+        path: { product_id: productId, file_id: fileId },
+        header: { 'X-CSRF-Token': auth.csrfToken },
+      },
+    }));
+
+    await userEvent.click(screen.getByRole('button', { name: '复制公开资料与提示词' }));
+    const copyDialog = await screen.findByRole('dialog', { name: '复制公开产品资料与提示词' });
+    await userEvent.click(within(copyDialog).getByRole('button', { name: '生成并复制' }));
+    expect(await within(copyDialog).findByDisplayValue(/PUBLIC 脱敏资料/)).toBeInTheDocument();
+    expect(post).toHaveBeenCalledWith('/api/v1/products/{product_id}/prompt-copy-bundle', expect.objectContaining({
+      params: {
+        path: { product_id: productId },
+        header: { 'X-CSRF-Token': auth.csrfToken },
+      },
+    }));
   });
 
   it('UPDATE Dialog 只提交四字段与 expected_revision，并刷新 canonical detail', async () => {

@@ -288,6 +288,7 @@ function PlatformListPage({
           </a>
         ) : undefined}
         description="查看平台配置与可用发布账号，并从服务端指定的动作继续管理。"
+        eyebrow="PLATFORM SETTINGS"
         title="平台与账号"
         titleId="platform-list-title"
       />
@@ -500,16 +501,21 @@ function PlatformSummary({ summary }: { summary: PlatformProfileList['summary'] 
     { label: '配置完整', value: summary.readiness_complete_total },
   ];
   return (
-    <div aria-label="全部平台摘要" className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" role="region">
-      {items.map((item) => (
-        <dl className="rounded-lg border border-border-subtle bg-surface-panel p-3" key={item.label}>
-          <dt className="text-sm text-text-secondary">{item.label}</dt>
-          <dd className="mt-1 text-2xl font-semibold tabular-nums">{item.value}</dd>
+    <div aria-label="全部平台摘要" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="region">
+      {items.map((item, index) => (
+        <dl
+          className={`rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] ${
+            index === 0 ? 'border-t-[3px] border-t-primary pt-[18px]' : ''
+          }`}
+          key={item.label}
+        >
+          <dt className="text-xs font-medium text-text-secondary">{item.label}</dt>
+          <dd className="type-kpi mt-2.5 text-[#14283f]">{item.value}</dd>
         </dl>
       ))}
-      <dl className="rounded-lg border border-border-subtle bg-surface-panel p-3">
-        <dt className="text-sm text-text-secondary">待补配置</dt>
-        <dd className="mt-1 text-sm font-medium">
+      <dl className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+        <dt className="text-xs font-medium text-text-secondary">待补配置</dt>
+        <dd className="mt-2.5 text-sm font-semibold text-text-primary tabular-nums">
           缺 Prompt {summary.missing_prompt_total} · 缺账号 {summary.missing_account_total}
         </dd>
       </dl>

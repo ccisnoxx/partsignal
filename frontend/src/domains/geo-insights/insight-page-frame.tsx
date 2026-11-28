@@ -50,6 +50,7 @@ export function InsightPageFrame({
           </Button>
         }
         description="回答级监测结果。各维度独立展示，无统一 GEO 分数。"
+        eyebrow="GEO ANALYTICS"
         title={title}
         titleId="insights-page-title"
         titleRef={headerRef}

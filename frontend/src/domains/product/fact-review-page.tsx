@@ -239,11 +239,11 @@ function FactReviewWorkspaceView({
     <article className="min-w-0 space-y-4" aria-labelledby="fact-review-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">事实审核工作台</p>
+          <p className="type-eyebrow">FACT REVIEW</p>
           <h1 className="break-words font-mono type-page-title" id="fact-review-title">
             {workspace.product.part_number}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             {workspace.product.brand} · {workspace.product.category} · FactVersion v{target.fact_version.version}
           </p>
         </div>

@@ -54,6 +54,7 @@ export function OpportunitiesPage({ search, csrfToken, onSearchChange, isAdmin =
         </>
       }
       description="追溯历史证据、比较复测结果，并依据服务端动作显式处理机会。"
+      eyebrow="GEO OPPORTUNITIES"
       meta={data ? <span>列表快照截止：{formatTime(data.as_of)}</span> : undefined}
       title="GEO 机会工作台"
       titleId="opportunities-title"

@@ -233,6 +233,7 @@ function CampaignDetailPage({ campaignId, csrfToken, onDeleted }: CampaignDetail
           </div>
         }
         description={`负责人：${campaign.owner.display_name}（${campaign.owner.username}） · 建议下一步：${campaignPrimaryTaskLabels[campaign.primary_task]}`}
+        eyebrow="CAMPAIGN WORKSPACE"
         title={campaign.name}
         titleId="campaign-detail-title"
       />

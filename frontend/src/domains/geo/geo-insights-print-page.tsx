@@ -37,11 +37,12 @@ function GeoInsightsPrintPage({ onSearchChange, search }: GeoInsightsPrintPagePr
   const data = insights.data;
   return (
     <article className="geo-insights-print-page min-w-0 space-y-8" aria-labelledby="geo-insights-print-title">
-      <header className="geo-insights-print-header space-y-5 border-b border-border-strong pb-5">
+      <header className="geo-insights-print-header space-y-5 border-b-[2px] border-[#19385c] pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
+            <p className="type-eyebrow">GEO OBSERVATORY · PRINT REPORT</p>
             <h1 className="type-page-title" id="geo-insights-print-title">GEO 洞察打印报告</h1>
-            <p className="text-text-secondary">当前链尾人工观测与逐篇发布内容关系</p>
+            <p className="text-[13px] text-text-secondary">当前链尾人工观测与逐篇发布内容关系</p>
           </div>
           <div className="geo-insights-print-controls flex flex-wrap gap-2">
             <Button onClick={() => window.print()} type="button">打印</Button>

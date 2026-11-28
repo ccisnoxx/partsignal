@@ -350,14 +350,15 @@ function PublicationWorkspacePage({
     <section className="min-w-0 space-y-5" aria-labelledby="publication-workspace-title">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
+          <p className="type-eyebrow">PUBLICATION WORKSPACE</p>
           <h1 className="type-page-title break-words" id="publication-workspace-title">{context.content.title}</h1>
-          <p className="break-all text-sm text-text-secondary">工作 ID：{work.id}</p>
+          <p className="break-all text-[13px] text-text-secondary">工作 ID：{work.id}</p>
         </div>
         <Badge variant={stage.tone}>{stage.label}</Badge>
       </header>
-      {query.error && <p className="rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning" role="alert">后台刷新失败，当前工作台仍保留：{errorMessage(query.error)}</p>}
-      {notice && <p className="rounded-lg border border-success/30 bg-success/5 p-3 text-sm text-success" role="status">{notice}</p>}
-      {readError && <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">{readError}</p>}
+      {query.error && <p className="rounded-[var(--radius-panel)] border border-warning-border bg-warning-surface px-4 py-3 text-[13px] text-warning" role="alert">后台刷新失败，当前工作台仍保留：{errorMessage(query.error)}</p>}
+      {notice && <p className="rounded-[var(--radius-panel)] border border-success-border bg-success-surface px-4 py-3 text-[13px] text-success" role="status">{notice}</p>}
+      {readError && <p className="rounded-[var(--radius-panel)] border border-danger-border bg-danger-surface px-4 py-3 text-[13px] text-danger" role="alert">{readError}</p>}
       <WorkspaceShell
         ariaLabel="发布工作台"
         context={{ label: '工作上下文', content: contextPane }}

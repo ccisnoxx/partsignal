@@ -8,6 +8,7 @@ import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { TableShell } from '@/design-system/data-table/table-shell';
 import { TableSkeleton } from '@/design-system/data-table/table-skeleton';
 import type { ColumnRole } from '@/design-system/data-table/types';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Button } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
@@ -162,16 +163,20 @@ function SystemAuditPage({ onSearchChange, search }: SystemAuditPageProps) {
           </Button>
         }
         description="查询追加式业务审计，并按需查看服务端安全投影的单条详情。"
+        eyebrow="SYSTEM AUDIT"
         title="系统审计"
         titleId="system-audit-title"
         titleRef={heading}
         titleTabIndex={-1}
       />
+      <InlineBanner tone="neutral">
+        审计脱敏边界：仅显示可安全呈现的字段，API Key、密码和敏感凭据绝不进入审计详情。
+      </InlineBanner>
       {desktop ? (
         <div className={`grid min-w-0 items-start gap-4${search.logId ? ' grid-cols-[minmax(0,1fr)_28rem]' : ''}`}>
           {list}
           {search.logId && (
-            <aside aria-label="审计详情" className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-xl border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]">
+            <aside aria-label="审计详情" className="sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
               <div className="mb-4 flex items-start justify-between gap-3 border-b border-border-subtle pb-3">
                 <div><h2 className="type-section-title">审计详情</h2><p className="text-xs text-text-muted">只展示已登记的安全字段。</p></div>
                 <Button aria-label="关闭审计详情" onClick={() => void onSearchChange({ ...search, logId: undefined })} size="sm" variant="ghost">关闭</Button>
@@ -289,7 +294,7 @@ function AuditFilters({ actions, onChange, search, targetTypes }: {
   }
 
   return (
-    <div className="space-y-2 rounded-xl border border-border-subtle bg-surface-panel p-3">
+    <div className="space-y-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]">
       <FilterBar
         filters={(
           <>

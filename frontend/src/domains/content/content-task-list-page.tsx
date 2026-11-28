@@ -136,6 +136,7 @@ function ContentTaskListPage({
         )}
         badges={search.archiveStatus === 'ARCHIVED' ? <Badge variant="secondary">已归档视图</Badge> : undefined}
         description="查看服务端聚合的当前阶段，并进入每个任务唯一的下一项主要工作。"
+        eyebrow="ADVANCED CONTENT WORKFLOW"
         title="内容任务"
         titleId="content-task-list-title"
       />

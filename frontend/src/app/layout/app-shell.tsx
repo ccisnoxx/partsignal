@@ -46,6 +46,7 @@ import {
 } from '@/design-system/primitives/sheet';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/design-system/primitives/tooltip';
+import { BrandMark } from '@/design-system/workspace/panel';
 import { cn } from '@/shared/lib/utils';
 
 const SIDEBAR_STORAGE_KEY = 'partsignal:sidebar-collapsed';
@@ -96,12 +97,14 @@ function AppShell({ auth, children }: AppShellProps) {
   if (layout === 'print') {
     return (
       <main
-        className="geo-insights-print-shell min-h-screen bg-surface-panel p-3 text-text-primary outline-none sm:p-5"
+        className="geo-insights-print-shell min-h-screen bg-surface-app px-4 py-6 text-text-primary outline-none sm:px-6 md:py-8 print:bg-surface-panel print:p-0"
         id="main-content"
         ref={mainRef}
         tabIndex={-1}
       >
-        <div className="mx-auto max-w-[70rem]">{children}</div>
+        <div className="mx-auto max-w-[70rem] rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-6 shadow-[var(--shadow-panel)] sm:px-12 sm:py-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none">
+          {children}
+        </div>
       </main>
     );
   }
@@ -112,11 +115,11 @@ function AppShell({ auth, children }: AppShellProps) {
         'min-h-screen bg-surface-app text-text-primary lg:grid lg:transition-[grid-template-columns] lg:duration-150',
         sidebarCollapsed
           ? 'lg:grid-cols-[4rem_minmax(0,1fr)]'
-          : 'lg:grid-cols-[15rem_minmax(0,1fr)]',
+          : 'lg:grid-cols-[12.5rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]',
       )}
     >
       <a
-        className="fixed top-2 left-2 z-[70] -translate-y-20 rounded-md bg-primary px-3 py-2 text-primary-foreground shadow-md transition-transform focus:translate-y-0 focus:outline-none focus:ring-3 focus:ring-ring/50"
+        className="fixed top-2 left-2 z-[70] -translate-y-20 rounded-[var(--radius-control)] bg-primary px-3 py-2 text-primary-foreground shadow-[var(--shadow-raised)] transition-transform focus:translate-y-0 focus:outline-none focus:ring-3 focus:ring-ring/50"
         href="#main-content"
       >
         跳到主内容
@@ -127,6 +130,11 @@ function AppShell({ auth, children }: AppShellProps) {
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
       >
         <Brand collapsed={sidebarCollapsed} />
+        {!sidebarCollapsed && (
+          <div className="mx-3.5 mt-1 mb-3 flex items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-[#f8faff] px-3 py-2 text-xs text-text-secondary">
+            <span className="truncate font-medium text-text-primary">GEO 内容运营空间</span>
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <Navigation
             accountType={auth.user?.account_type ?? (auth.isAdmin ? 'ADMIN' : 'ENGINEER')}
@@ -134,7 +142,27 @@ function AppShell({ auth, children }: AppShellProps) {
             collapsed={sidebarCollapsed}
           />
         </div>
-        <div className="shrink-0 border-t border-border-subtle p-2">
+        <div className="shrink-0 space-y-2 border-t border-border-subtle p-3">
+          {!sidebarCollapsed && auth.user && (
+            <div className="flex items-center gap-2.5 px-1 py-0.5">
+              <span
+                aria-hidden="true"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e7edf9] text-xs font-semibold text-[#3b5684]"
+              >
+                {auth.user.display_name.slice(0, 1) || <UserRoundIcon className="size-3.5" />}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-text-primary">{auth.user.display_name}</p>
+                <p className="truncate text-[11px] text-text-muted">
+                  {auth.user.account_type === 'ADMIN'
+                    ? '管理员'
+                    : auth.user.account_type === 'VIEWER'
+                      ? '只读查看'
+                      : '运营 / 工程人员'}
+                </p>
+              </div>
+            </div>
+          )}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -163,23 +191,32 @@ function AppShell({ auth, children }: AppShellProps) {
               {sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
             </TooltipContent>
           </Tooltip>
+          {!sidebarCollapsed && (
+            <p className="px-1 text-[10px] tracking-wide text-text-tertiary">
+              PUBLIC DATA · HUMAN REVIEW
+            </p>
+          )}
         </div>
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border-subtle bg-surface-panel/95 px-3 backdrop-blur-sm md:px-5 lg:px-6">
+        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border-subtle bg-surface-panel/92 px-4 backdrop-blur-sm md:h-[4.25rem] md:px-6 lg:px-8">
           <MobileNavigation
             accountType={auth.user?.account_type ?? (auth.isAdmin ? 'ADMIN' : 'ENGINEER')}
             activeNavId={activeNavId}
             open={mobileNavigationOpen}
             onOpenChange={setMobileNavigationOpen}
           />
-          <span className="font-heading text-sm font-semibold tracking-tight text-text-primary lg:hidden">
+          <span className="flex items-center gap-2 font-heading text-sm font-bold tracking-tight text-text-primary lg:hidden">
+            <BrandMark className="h-6 w-6 rounded-[7px]" />
             PartSignal
           </span>
           <div className="min-w-0 flex-1">
             <Breadcrumbs items={breadcrumbs} />
           </div>
+          {auth.user?.account_type === 'VIEWER' && (
+            <Badge className="hidden sm:inline-flex" variant="secondary">领导只读视角</Badge>
+          )}
           <AccountMenu auth={auth} />
         </header>
 
@@ -187,9 +224,9 @@ function AppShell({ auth, children }: AppShellProps) {
           id="main-content"
           ref={mainRef}
           tabIndex={-1}
-          className="min-w-0 flex-1 p-3 outline-none md:p-5 lg:p-6"
+          className="min-w-0 flex-1 px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7"
         >
-          <div className="mx-auto min-w-0 max-w-[96rem]">{children}</div>
+          <div className="mx-auto min-w-0 max-w-[104rem]">{children}</div>
         </main>
       </div>
     </div>
@@ -200,23 +237,15 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className={cn(
-        'flex h-14 shrink-0 items-center border-b border-border-subtle',
-        collapsed ? 'justify-center px-2' : 'gap-2.5 px-4',
+        'flex h-[4.5rem] shrink-0 items-center',
+        collapsed ? 'justify-center px-2' : 'gap-2.5 px-5',
       )}
     >
-      <span
-        aria-hidden="true"
-        className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold tracking-tight text-primary-foreground shadow-xs"
-      >
-        PS
-      </span>
+      <BrandMark />
       {!collapsed && (
-        <div className="min-w-0">
-          <span className="block truncate font-heading text-sm font-semibold tracking-tight text-text-primary">
-            PartSignal
-          </span>
-          <span className="block truncate text-[11px] text-text-tertiary">GEO 运营工作台</span>
-        </div>
+        <span className="truncate font-heading text-[19px] font-bold tracking-[-0.025em] text-text-primary">
+          PartSignal
+        </span>
       )}
     </div>
   );
@@ -320,10 +349,10 @@ function NavListItem({
 }) {
   const Icon = item.icon;
   const linkClass = cn(
-    'relative flex min-h-9 items-center rounded-lg text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
-    collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5',
+    'relative flex min-h-[2.5rem] items-center rounded-[var(--radius-control)] text-[13px] font-medium outline-none transition-colors focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
+    collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-2',
     active
-      ? 'bg-surface-selected text-primary'
+      ? 'bg-surface-selected font-semibold text-primary'
       : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary',
   );
 
@@ -338,10 +367,10 @@ function NavListItem({
       {active && !collapsed && (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-r-full bg-primary"
+          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-[3px] bg-primary"
         />
       )}
-      <Icon aria-hidden="true" className={cn('size-4 shrink-0', active && 'text-primary')} />
+      <Icon aria-hidden="true" className={cn('size-[17px] shrink-0', active && 'text-primary')} />
       {collapsed ? (
         <span className="sr-only">{item.label}</span>
       ) : (

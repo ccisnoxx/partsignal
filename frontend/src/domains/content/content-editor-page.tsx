@@ -475,7 +475,7 @@ function ContentEditorWorkspace({
       <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="type-label text-text-muted">Content Editor</p>
+            <p className="type-eyebrow">CONTENT EDITOR</p>
             {readOnly && <Badge variant="secondary">只读</Badge>}
             {mode === 'revision' && <Badge variant="warning">新人工修订</Badge>}
             {mode === 'manual' && <Badge variant="info">人工首稿</Badge>}
@@ -488,7 +488,7 @@ function ContentEditorWorkspace({
           >
             {context.task.identifier}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             {context.product.brand} · {context.product.part_number} · {context.platform.name}
           </p>
         </div>

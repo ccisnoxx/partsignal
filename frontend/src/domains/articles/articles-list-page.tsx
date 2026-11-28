@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { CopyIcon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
@@ -15,17 +17,23 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import { Textarea } from '@/design-system/primitives/textarea';
+import { MetricCard, MetricGrid, Panel } from '@/design-system/workspace/panel';
 import { api } from '@/shared/api/client';
+import { ArticleGenerateDialog } from './article-generate-dialog';
 import {
   articleKeys,
   articlesListQueryOptions,
   buildProductPromptCopyBundle,
   createArticle,
+  type ArticleDetail,
   type ArticlesFilterParams,
 } from './articles.api';
 import {
   articleStatusLabels,
+  articleStatusTones,
   originLabels,
+  originTones,
   splitKeywords,
   type ArticleOriginType,
   type ArticleStatus,
@@ -34,13 +42,30 @@ import {
 type Props = {
   csrfToken: string | null;
   canOperate: boolean;
+  isAdmin?: boolean;
+  onArticleCreated?: (articleId: string) => void;
 };
 
-export function ArticlesListPage({ csrfToken, canOperate }: Props) {
+const statusTabs: { value: '' | ArticleStatus; label: string }[] = [
+  { value: '', label: '全部文章' },
+  { value: 'DRAFT', label: '草稿' },
+  { value: 'READY', label: '可发布' },
+  { value: 'PUBLISHED', label: '已发布' },
+  { value: 'ARCHIVED', label: '已归档' },
+];
+
+export function ArticlesListPage({
+  csrfToken,
+  canOperate,
+  isAdmin = false,
+  onArticleCreated,
+}: Props) {
   const queryClient = useQueryClient();
   const [filters, setFilters] = useState<ArticlesFilterParams>({ page: 1, page_size: 20 });
   const [pasteOpen, setPasteOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [createdBanner, setCreatedBanner] = useState<ArticleDetail | null>(null);
 
   const listQuery = useQuery(articlesListQueryOptions(filters));
   const productsQuery = useQuery({
@@ -63,6 +88,7 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
 
   const [copyProductId, setCopyProductId] = useState('');
   const [copyGoal, setCopyGoal] = useState('');
+  const [copyAudience, setCopyAudience] = useState('');
   const [copyQuestion, setCopyQuestion] = useState('');
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [copyError, setCopyError] = useState<string | null>(null);
@@ -72,6 +98,8 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少会话 CSRF 令牌');
       if (!productId) throw new Error('请选择关联产品');
+      if (!title.trim()) throw new Error('请填写文章标题');
+      if (!bodyMarkdown.trim()) throw new Error('请粘贴或填写正文 Markdown');
       return createArticle(
         {
           product_id: productId,
@@ -87,7 +115,7 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
         csrfToken,
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
       setPasteOpen(false);
       setTitle('');
@@ -96,6 +124,7 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
       setKeywordsText('');
       setExternalModelName('');
       setFormError(null);
+      setCreatedBanner(created);
     },
     onError: (err) => setFormError(err instanceof Error ? err.message : '录入失败'),
   });
@@ -106,7 +135,11 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
       if (!copyProductId) throw new Error('请选择产品');
       return buildProductPromptCopyBundle(
         copyProductId,
-        { writing_goal: copyGoal, target_audience: '', target_question: copyQuestion },
+        {
+          writing_goal: copyGoal.trim(),
+          target_audience: copyAudience.trim(),
+          target_question: copyQuestion.trim(),
+        },
         csrfToken,
       );
     },
@@ -128,19 +161,55 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
 
   const products = productsQuery.data ?? [];
   const items = listQuery.data?.items ?? [];
+  const total = listQuery.data?.total ?? 0;
+  const page = filters.page ?? 1;
+  const pageSize = filters.page_size ?? 20;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  const pagePublishedCount = items.filter((item) => item.status === 'PUBLISHED').length;
+  const pageReadyCount = items.filter((item) => item.status === 'READY').length;
+  const pagePubUrlSum = items.reduce((acc, item) => acc + item.publication_count, 0);
+  const pageVerifiedSum = items.reduce((acc, item) => acc + item.verified_publication_count, 0);
+  const pageSystemAiCount = items.filter((item) => item.origin_type === 'SYSTEM_AI').length;
+  const pageExternalAiCount = items.filter((item) => item.origin_type === 'EXTERNAL_AI').length;
 
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="CONTENT LIBRARY"
         title="文章与发布"
         description="统一管理外部粘贴文章与系统 AI 草稿；一篇文章可登记多个平台发布 URL，并明确区分已人工登记与已核验通过。"
         actions={
           canOperate ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => { setCopyError(null); setCopyStatus(null); setCopyOpen(true); }}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setCopyError(null);
+                  setCopyStatus(null);
+                  setCopyOpen(true);
+                }}
+              >
+                <CopyIcon aria-hidden="true" className="size-4" />
                 一键复制提示词与产品资料
               </Button>
-              <Button onClick={() => { setFormError(null); setPasteOpen(true); }}>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setGenerateOpen(true)}
+              >
+                <SparklesIcon aria-hidden="true" className="size-4" />
+                系统 AI 生成草稿
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  setFormError(null);
+                  setPasteOpen(true);
+                }}
+              >
+                <PlusIcon aria-hidden="true" className="size-4" />
                 粘贴 / 录入文章
               </Button>
             </div>
@@ -148,111 +217,250 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
         }
       />
 
-      <section className="flex flex-wrap items-center gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
-        <Input
-          aria-label="搜索文章标题"
-          className="max-w-xs"
-          placeholder="搜索标题或摘要…"
-          value={filters.q ?? ''}
-          onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
-        />
-        <select
-          aria-label="按来源筛选"
-          className="h-9 rounded-md border border-border-default bg-surface-panel px-3 text-sm"
-          value={filters.origin_type ?? ''}
-          onChange={(e) => setFilters((prev) => ({
-            ...prev,
-            origin_type: (e.target.value || undefined) as ArticleOriginType | undefined,
-            page: 1,
-          }))}
+      {createdBanner && (
+        <InlineBanner
+          actions={(
+            <div className="flex items-center gap-2">
+              <Link
+                className="text-xs font-medium text-primary hover:underline"
+                params={{ articleId: createdBanner.id }}
+                to="/articles/$articleId"
+              >
+                打开文章详情
+              </Link>
+              <Button size="xs" type="button" variant="ghost" onClick={() => setCreatedBanner(null)}>
+                关闭
+              </Button>
+            </div>
+          )}
+          role="status"
+          tone="success"
         >
-          <option value="">全部来源</option>
-          {(Object.entries(originLabels) as [ArticleOriginType, string][]).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-        <select
-          aria-label="按状态筛选"
-          className="h-9 rounded-md border border-border-default bg-surface-panel px-3 text-sm"
-          value={filters.status ?? ''}
-          onChange={(e) => setFilters((prev) => ({
-            ...prev,
-            status: (e.target.value || undefined) as ArticleStatus | undefined,
-            page: 1,
-          }))}
-        >
-          <option value="">全部状态</option>
-          {(Object.entries(articleStatusLabels) as [ArticleStatus, string][]).map(([k, v]) => (
-            <option key={k} value={k}>{v}</option>
-          ))}
-        </select>
-      </section>
-
-      {listQuery.isError && (
-        <InlineBanner role="alert" tone="danger">
-          {listQuery.error instanceof Error ? listQuery.error.message : '加载文章列表失败'}
+          已保存文章草稿「{createdBanner.title}」（{originLabels[createdBanner.origin_type]}，当前版本 v{createdBanner.current_revision}）。
         </InlineBanner>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-border-subtle bg-surface-panel">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-border-subtle bg-surface-muted/40 text-xs text-text-secondary">
-            <tr>
-              <th className="px-4 py-3">文章标题</th>
-              <th className="px-4 py-3">关联产品</th>
-              <th className="px-4 py-3">来源</th>
-              <th className="px-4 py-3">状态</th>
-              <th className="px-4 py-3">发布 URL 数</th>
-              <th className="px-4 py-3">维护人</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-subtle">
-            {listQuery.isLoading ? (
-              <tr><td className="px-4 py-8 text-center text-text-muted" colSpan={6}>正在加载文章台账…</td></tr>
-            ) : items.length === 0 ? (
-              <tr><td className="px-4 py-8 text-center text-text-muted" colSpan={6}>暂无文章记录，可直接粘贴外部 AI 或人工编写的稿件。</td></tr>
-            ) : items.map((art) => (
-              <tr key={art.id} className="hover:bg-surface-muted/30">
-                <td className="px-4 py-3 font-medium">
-                  <Link className="text-primary hover:underline" to="/articles/$articleId" params={{ articleId: art.id }}>
-                    {art.title}
-                  </Link>
-                  {art.summary && <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">{art.summary}</p>}
-                </td>
-                <td className="px-4 py-3 text-text-secondary">{art.product_label}</td>
-                <td className="px-4 py-3">
-                  <Badge variant="secondary">{originLabels[art.origin_type]}</Badge>
-                  {art.external_model_name && (
-                    <span className="ml-1.5 text-xs text-text-muted">{art.external_model_name}</span>
-                  )}
-                </td>
-                <td className="px-4 py-3"><Badge variant="secondary">{articleStatusLabels[art.status]}</Badge></td>
-                <td className="px-4 py-3 tabular-nums">
-                  {art.publication_count} 条
-                  {art.verified_publication_count > 0 && (
-                    <span className="ml-1 text-xs text-text-muted">（已核验 {art.verified_publication_count}）</span>
-                  )}
-                </td>
-                <td className="px-4 py-3 text-text-secondary">{art.owner_name || '—'}</td>
-              </tr>
+      <MetricGrid columns={4}>
+        <MetricCard
+          featured
+          label="筛选结果文章数"
+          subline={`第 ${page} / ${pageCount} 页 · 每页 ${pageSize} 条`}
+          value={total}
+        />
+        <MetricCard
+          label="当前页已发布"
+          subline={`可发布 ${pageReadyCount} 篇 · 本页共 ${items.length} 篇`}
+          value={pagePublishedCount}
+        />
+        <MetricCard
+          label="当前页登记 URL"
+          subline={`已核验通过 ${pageVerifiedSum} 条（登记 ≠ 核验）`}
+          value={pagePubUrlSum}
+        />
+        <MetricCard
+          label="当前页来源构成"
+          subline={`外部 AI ${pageExternalAiCount} · 系统 AI ${pageSystemAiCount}`}
+          value={`${items.length} 篇`}
+        />
+      </MetricGrid>
+
+      <Panel flush>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 pt-3 sm:px-6">
+          <div aria-label="按文章状态切换" className="flex flex-wrap gap-5" role="tablist">
+            {statusTabs.map((tab) => {
+              const active = (filters.status ?? '') === tab.value;
+              return (
+                <button
+                  key={tab.value || 'ALL'}
+                  aria-selected={active}
+                  className={`relative pb-3 text-[13px] font-medium transition-colors ${
+                    active
+                      ? 'text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
+                      : 'text-text-muted hover:text-text-primary'
+                  }`}
+                  role="tab"
+                  type="button"
+                  onClick={() => setFilters((prev) => ({
+                    ...prev,
+                    status: (tab.value || undefined) as ArticleStatus | undefined,
+                    page: 1,
+                  }))}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="pb-2.5 text-xs text-text-muted tabular-nums">
+            共 {total} 篇匹配文章
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle bg-surface-raised/60 px-5 py-3.5 sm:px-6">
+          <Input
+            aria-label="搜索文章标题"
+            className="w-full sm:max-w-xs"
+            placeholder="搜索标题或摘要…"
+            value={filters.q ?? ''}
+            onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
+          />
+          <select
+            aria-label="按产品筛选"
+            className="h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+            value={filters.product_id ?? ''}
+            onChange={(e) => setFilters((prev) => ({
+              ...prev,
+              product_id: e.target.value || undefined,
+              page: 1,
+            }))}
+          >
+            <option value="">全部产品</option>
+            {products.map((product) => (
+              <option key={product.id} value={product.id}>
+                {product.brand} {product.part_number}
+              </option>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </select>
+          <select
+            aria-label="按来源筛选"
+            className="h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+            value={filters.origin_type ?? ''}
+            onChange={(e) => setFilters((prev) => ({
+              ...prev,
+              origin_type: (e.target.value || undefined) as ArticleOriginType | undefined,
+              page: 1,
+            }))}
+          >
+            <option value="">全部来源</option>
+            {(Object.entries(originLabels) as [ArticleOriginType, string][]).map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+          {(filters.q || filters.origin_type || filters.status || filters.product_id) && (
+            <Button
+              size="sm"
+              type="button"
+              variant="ghost"
+              onClick={() => setFilters({ page: 1, page_size: pageSize })}
+            >
+              重置筛选
+            </Button>
+          )}
+        </div>
+
+        {listQuery.isError && (
+          <div className="p-5">
+            <InlineBanner role="alert" tone="danger">
+              {listQuery.error instanceof Error ? listQuery.error.message : '加载文章列表失败'}
+            </InlineBanner>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="ps-table w-full text-left">
+            <thead>
+              <tr>
+                <th>文章标题</th>
+                <th>关联产品</th>
+                <th>来源</th>
+                <th>状态</th>
+                <th>发布 URL 数</th>
+                <th>维护人</th>
+                <th>更新时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              {listQuery.isLoading ? (
+                <tr>
+                  <td className="py-10 text-center text-text-muted" colSpan={7}>
+                    正在加载文章台账…
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td className="py-10 text-center text-text-muted" colSpan={7}>
+                    暂无文章记录，可直接粘贴外部 AI / 人工稿件，或使用系统 AI 生成草稿。
+                  </td>
+                </tr>
+              ) : items.map((art) => (
+                <tr key={art.id}>
+                  <td className="max-w-md">
+                    <Link
+                      className="font-medium text-text-primary hover:text-primary hover:underline"
+                      params={{ articleId: art.id }}
+                      to="/articles/$articleId"
+                    >
+                      {art.title}
+                    </Link>
+                    {art.summary && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-text-muted">{art.summary}</p>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap text-text-secondary">{art.product_label}</td>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={originTones[art.origin_type]}>{originLabels[art.origin_type]}</Badge>
+                      {art.external_model_name && (
+                        <span className="text-xs text-text-muted">{art.external_model_name}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <Badge variant={articleStatusTones[art.status]}>
+                      {articleStatusLabels[art.status]}
+                    </Badge>
+                  </td>
+                  <td className="whitespace-nowrap tabular-nums">
+                    <span className="font-medium text-text-primary">{art.publication_count} 条</span>
+                    {art.verified_publication_count > 0 && (
+                      <span className="ml-1.5 text-xs text-success">
+                        已核验 {art.verified_publication_count}
+                      </span>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap text-text-secondary">{art.owner_name || '—'}</td>
+                  <td className="whitespace-nowrap text-xs text-text-muted tabular-nums">
+                    {new Date(art.updated_at).toLocaleDateString('zh-CN')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {!listQuery.isLoading && !listQuery.isError && total > 0 && (
+          <div className="border-t border-border-subtle px-5 py-3 sm:px-6">
+            <TablePagination
+              onPageIndexChange={(idx) => setFilters((prev) => ({ ...prev, page: idx + 1 }))}
+              onPageSizeChange={(nextSize) => setFilters((prev) => ({ ...prev, page: 1, page_size: nextSize }))}
+              pageCount={pageCount}
+              pageIndex={page - 1}
+              pageSize={pageSize}
+              totalItems={total}
+            />
+          </div>
+        )}
+      </Panel>
+
+      <InlineBanner tone="neutral">
+        轻量文章台账支持外部成稿免前置审批直录与一稿多平台 URL 登记；系统绝不为外部粘贴稿件伪造 AI 生成作业，也绝不把“已登记 URL”等同于“已核验通过”。
+      </InlineBanner>
 
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>粘贴 / 录入文章</DialogTitle>
-            <DialogDescription>无需前置事实审批或 Brief，直接录入外部 AI 或人工稿件；系统绝不伪造生成作业。</DialogDescription>
+            <DialogDescription>
+              无需前置事实审批或 Brief，直接录入外部 AI 或人工稿件；系统绝不伪造生成作业。
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {formError && <InlineBanner role="alert" tone="danger">{formError}</InlineBanner>}
-            <label className="block space-y-1 text-sm">
-              <span>关联产品 *</span>
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">关联产品 *</span>
               <select
                 aria-label="关联产品"
-                className="h-9 w-full rounded-md border border-border-default bg-surface-panel px-3 text-sm"
+                className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
                 value={productId}
                 onChange={(e) => setProductId(e.target.value)}
               >
@@ -263,11 +471,11 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
               </select>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1 text-sm">
-                <span>文章来源</span>
+              <label className="block space-y-1.5 text-[13px]">
+                <span className="font-medium text-text-primary">文章来源</span>
                 <select
                   aria-label="文章来源"
-                  className="h-9 w-full rounded-md border border-border-default bg-surface-panel px-3 text-sm"
+                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
                   value={originType}
                   onChange={(e) => setOriginType(e.target.value as ArticleOriginType)}
                 >
@@ -277,38 +485,54 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
                 </select>
               </label>
               {originType === 'EXTERNAL_AI' && (
-                <label className="block space-y-1 text-sm">
-                  <span>外部模型名称（可选）</span>
-                  <Input value={externalModelName} onChange={(e) => setExternalModelName(e.target.value)} placeholder="例如 DeepSeek / Kimi / Claude" />
+                <label className="block space-y-1.5 text-[13px]">
+                  <span className="font-medium text-text-primary">外部模型名称（可选）</span>
+                  <Input
+                    placeholder="例如 DeepSeek / Kimi / Claude"
+                    value={externalModelName}
+                    onChange={(e) => setExternalModelName(e.target.value)}
+                  />
                 </label>
               )}
             </div>
-            <label className="block space-y-1 text-sm">
-              <span>文章标题 *</span>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="输入完整标题" />
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">文章标题 *</span>
+              <Input
+                placeholder="输入完整标题"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
             </label>
-            <label className="block space-y-1 text-sm">
-              <span>摘要（可选）</span>
-              <Input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="一句话概述核心观点" />
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">摘要（可选）</span>
+              <Input
+                placeholder="一句话概述核心观点"
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+              />
             </label>
-            <label className="block space-y-1 text-sm">
-              <span>目标关键词（逗号分隔，可选）</span>
-              <Input value={keywordsText} onChange={(e) => setKeywordsText(e.target.value)} placeholder="例如 低功耗运放, 工业控制" />
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">目标关键词（逗号分隔，可选）</span>
+              <Input
+                placeholder="例如 低功耗运放, 工业控制"
+                value={keywordsText}
+                onChange={(e) => setKeywordsText(e.target.value)}
+              />
             </label>
-            <label className="block space-y-1 text-sm">
-              <span>正文（Markdown） *</span>
-              <textarea
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">正文（Markdown） *</span>
+              <Textarea
                 aria-label="正文（Markdown）"
-                className="min-h-40 w-full rounded-md border border-border-default bg-surface-panel p-2.5 font-mono text-sm"
+                className="min-h-44 font-mono text-[13px]"
+                placeholder="直接粘贴文章正文 Markdown…"
                 value={bodyMarkdown}
                 onChange={(e) => setBodyMarkdown(e.target.value)}
-                placeholder="直接粘贴文章正文 Markdown…"
               />
             </label>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPasteOpen(false)}>取消</Button>
-            <Button disabled={createMutation.isPending} onClick={() => createMutation.mutate()}>
+            <Button type="button" variant="outline" onClick={() => setPasteOpen(false)}>取消</Button>
+            <Button disabled={createMutation.isPending} type="button" onClick={() => createMutation.mutate()}>
               {createMutation.isPending ? '保存中…' : '保存文章'}
             </Button>
           </DialogFooter>
@@ -316,19 +540,21 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
       </Dialog>
 
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>一键复制提示词与产品资料</DialogTitle>
-            <DialogDescription>仅组合已标为 PUBLIC 的产品资料并自动剥离内部溯源字段，可粘贴到您常用的外部 AI。</DialogDescription>
+            <DialogDescription>
+              仅组合已标为 PUBLIC 的产品资料并自动剥离内部溯源字段，可粘贴到您常用的外部 AI。
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             {copyError && <InlineBanner role="alert" tone="danger">{copyError}</InlineBanner>}
             {copyStatus && <InlineBanner role="status" tone="info">{copyStatus}</InlineBanner>}
-            <label className="block space-y-1 text-sm">
-              <span>选择产品 *</span>
+            <label className="block space-y-1.5 text-[13px]">
+              <span className="font-medium text-text-primary">选择产品 *</span>
               <select
                 aria-label="复制包产品"
-                className="h-9 w-full rounded-md border border-border-default bg-surface-panel px-3 text-sm"
+                className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
                 value={copyProductId}
                 onChange={(e) => setCopyProductId(e.target.value)}
               >
@@ -338,24 +564,71 @@ export function ArticlesListPage({ csrfToken, canOperate }: Props) {
                 ))}
               </select>
             </label>
-            <Input value={copyGoal} onChange={(e) => setCopyGoal(e.target.value)} placeholder="写作目的（可选，如：知乎选型对比）" />
-            <Input value={copyQuestion} onChange={(e) => setCopyQuestion(e.target.value)} placeholder="要回答的核心问题（可选）" />
-            {copiedText && (
-              <textarea
-                readOnly
-                className="min-h-48 w-full rounded-md border border-border-default bg-surface-muted/40 p-2.5 font-mono text-xs"
-                value={copiedText}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                placeholder="写作目的（可选，如：知乎选型对比）"
+                value={copyGoal}
+                onChange={(e) => setCopyGoal(e.target.value)}
               />
+              <Input
+                placeholder="目标读者（可选，如：工业硬件工程师）"
+                value={copyAudience}
+                onChange={(e) => setCopyAudience(e.target.value)}
+              />
+            </div>
+            <Input
+              placeholder="要回答的核心问题（可选）"
+              value={copyQuestion}
+              onChange={(e) => setCopyQuestion(e.target.value)}
+            />
+            {copiedText && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-text-muted">
+                  <span>已脱敏 PUBLIC 组合提示词</span>
+                  <Button
+                    size="xs"
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(copiedText);
+                        setCopyStatus('已重新复制到剪贴板');
+                      } catch {
+                        setCopyStatus('剪贴板写入受限，请全选下方文本手动复制');
+                      }
+                    }}
+                  >
+                    再次复制
+                  </Button>
+                </div>
+                <Textarea
+                  readOnly
+                  className="min-h-48 font-mono text-xs"
+                  value={copiedText}
+                />
+              </div>
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCopyOpen(false)}>关闭</Button>
-            <Button disabled={bundleMutation.isPending} onClick={() => bundleMutation.mutate()}>
+            <Button type="button" variant="outline" onClick={() => setCopyOpen(false)}>关闭</Button>
+            <Button disabled={bundleMutation.isPending} type="button" onClick={() => bundleMutation.mutate()}>
               {bundleMutation.isPending ? '生成中…' : '生成并复制'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ArticleGenerateDialog
+        csrfToken={csrfToken}
+        isAdmin={isAdmin}
+        onCreated={(article) => {
+          setCreatedBanner(article);
+          onArticleCreated?.(article.id);
+        }}
+        onOpenChange={setGenerateOpen}
+        open={generateOpen}
+        products={products}
+      />
     </div>
   );
 }

@@ -110,13 +110,13 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="type-label text-text-muted">内容任务详情</p>
+            <p className="type-eyebrow">CONTENT TASK</p>
             {readonly && <Badge variant="secondary">只读</Badge>}
           </div>
           <h1 className="break-all font-mono type-page-title" id="content-task-detail-title">
             {data.task.identifier}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             {data.product.brand} · {data.product.part_number} · {data.platform.name}
           </p>
         </div>
@@ -133,18 +133,18 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
       </header>
 
       {lifecycle.notice && (
-        <div className="rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success" role="status">
+        <div className="rounded-[var(--radius-panel)] border border-success-border bg-success-surface px-4 py-3 text-[13px] text-success" role="status">
           {lifecycle.notice}
         </div>
       )}
       {lifecycle.error && (
-        <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between" role="alert">
+        <div className="flex flex-col gap-2 rounded-[var(--radius-panel)] border border-danger-border bg-danger-surface px-4 py-3 text-[13px] text-danger sm:flex-row sm:items-center sm:justify-between" role="alert">
           <span>{errorMessage(lifecycle.error)}</span>
           <Button onClick={lifecycle.reset} size="sm" variant="outline">关闭</Button>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <div id="summary">
           <DetailSection title="摘要" description="当前阶段、下一步与任务状态。">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

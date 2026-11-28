@@ -131,9 +131,9 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
     <article aria-labelledby="published-article-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">发布成果</p>
+          <p className="type-eyebrow">PUBLISHED SNAPSHOT</p>
           <h1 className="break-words type-page-title" id="published-article-title" ref={titleRef} tabIndex={-1}>{article.actual_title}</h1>
-          <p className="text-text-secondary">首次成功核验形成的只读发布成果；发布结果、来源正文与核验快照均不可原地修改。</p>
+          <p className="text-[13px] text-text-secondary">首次成功核验形成的只读发布成果；发布结果、来源正文与核验快照均不可原地修改。</p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Badge variant={stage.tone}>{stage.label}</Badge>
             <Badge variant="outline">核验通过</Badge>
@@ -156,7 +156,7 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
         </nav>
       </header>
 
-      <div className="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
+      <div className="min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <DetailSection description="平台与账号文本来自发布工作完成时冻结的 snapshot。" title="发布成果">
           <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             <Metadata label="PublishedArticle ID" mono value={article.id} />

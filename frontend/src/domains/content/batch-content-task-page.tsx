@@ -105,6 +105,7 @@ function BatchContentTaskPage({ csrfToken, search }: BatchContentTaskPageProps) 
           </div>
         )}
         description="通过“产品 × 问题主题 × 内容角度 × 目标平台”矩阵批量规划内容任务；先预检硬阻断与软告警，再按批量幂等键全量原子创建。"
+        eyebrow="BATCH CONTENT PLANNER"
         title="批量任务规划矩阵"
         titleId="batch-plan-title"
       />

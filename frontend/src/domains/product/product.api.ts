@@ -27,6 +27,14 @@ type FactVersion = components['schemas']['FactVersion'];
 type CommandRequest = components['schemas']['CommandRequest'];
 type RequestChangesCommand = components['schemas']['RequestChangesCommand'];
 type ProductUpdate = components['schemas']['ProductUpdate'];
+type ProductMaterialAttachment = components['schemas']['ProductMaterialAttachmentOut'];
+type ProductMaterialAttachmentList = components['schemas']['ProductMaterialAttachmentList'];
+type ProductMaterialAttachRequest = components['schemas']['ProductMaterialAttachRequest'];
+type ProductPromptCopyBundleRequest = components['schemas']['ProductPromptCopyBundleRequest'];
+type ProductPromptCopyBundleOut = components['schemas']['ProductPromptCopyBundleOut'];
+type UploadIntent = components['schemas']['UploadIntent'];
+type FileRecord = components['schemas']['FileRecord'];
+type SignedUrl = components['schemas']['SignedUrl'];
 
 class ProductRequestError extends Error {
   constructor(
@@ -51,6 +59,7 @@ const productsKeys = {
     ['products', 'fact-history', productId, params] as const
   ),
   factVersion: (versionId: string) => ['products', 'fact-version', versionId] as const,
+  materials: (productId: string) => ['products', 'materials', productId] as const,
 };
 
 function productsListQueryOptions(search: ProductsSearch) {
@@ -270,6 +279,129 @@ async function deleteProduct(product: Product, csrfToken: string | null) {
   if (!result.response.ok) throw productRequestError('删除产品', result);
 }
 
+function productMaterialsQueryOptions(productId: string) {
+  return queryOptions({
+    queryKey: productsKeys.materials(productId),
+    queryFn: async (): Promise<ProductMaterialAttachmentList> => {
+      const result = await api.GET('/api/v1/products/{product_id}/materials', {
+        params: { path: { product_id: productId } },
+      });
+      if (!result.data) throw productRequestError('读取产品资料附件', result);
+      return result.data;
+    },
+    refetchOnWindowFocus: 'always',
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
+async function createProductDatasheetUploadIntent(
+  body: {
+    original_filename: string;
+    content_type: string;
+    size: number;
+    sha256: string;
+  },
+  csrfToken: string | null,
+): Promise<UploadIntent> {
+  if (!csrfToken) throw new ProductRequestError('缺少会话安全令牌，无法创建上传意图');
+  const result = await api.POST('/api/v1/files/upload-intents', {
+    body: {
+      category: 'PRODUCT_DATASHEET',
+      access_level: 'INTERNAL',
+      original_filename: body.original_filename,
+      content_type: body.content_type,
+      size: body.size,
+      sha256: body.sha256,
+    },
+    params: { header: { 'X-CSRF-Token': csrfToken } },
+  });
+  if (result.data) return result.data;
+  throw productRequestError('创建附件上传意图', result);
+}
+
+async function completeProductFileUpload(
+  fileId: string,
+  csrfToken: string | null,
+): Promise<FileRecord> {
+  if (!csrfToken) throw new ProductRequestError('缺少会话安全令牌，无法校验附件上传');
+  const result = await api.POST('/api/v1/files/{file_id}/complete', {
+    params: {
+      path: { file_id: fileId },
+      header: { 'X-CSRF-Token': csrfToken },
+    },
+  });
+  if (result.data) return result.data;
+  throw productRequestError('校验上传附件', result);
+}
+
+async function abortProductFileUpload(fileId: string, csrfToken: string | null): Promise<void> {
+  if (!csrfToken) return;
+  await api.POST('/api/v1/files/{file_id}/abort', {
+    params: {
+      path: { file_id: fileId },
+      header: { 'X-CSRF-Token': csrfToken },
+    },
+  });
+}
+
+async function attachProductMaterial(
+  productId: string,
+  body: ProductMaterialAttachRequest,
+  csrfToken: string | null,
+): Promise<ProductMaterialAttachment> {
+  if (!csrfToken) throw new ProductRequestError('缺少会话安全令牌，无法挂接产品资料');
+  const result = await api.POST('/api/v1/products/{product_id}/materials', {
+    body,
+    params: {
+      path: { product_id: productId },
+      header: { 'X-CSRF-Token': csrfToken },
+    },
+  });
+  if (result.data) return result.data;
+  throw productRequestError('挂接产品资料附件', result);
+}
+
+async function detachProductMaterial(
+  productId: string,
+  fileId: string,
+  csrfToken: string | null,
+): Promise<void> {
+  if (!csrfToken) throw new ProductRequestError('缺少会话安全令牌，无法移除产品资料');
+  const result = await api.DELETE('/api/v1/products/{product_id}/materials/{file_id}', {
+    params: {
+      path: { product_id: productId, file_id: fileId },
+      header: { 'X-CSRF-Token': csrfToken },
+    },
+  });
+  if (!result.response.ok) throw productRequestError('移除产品资料附件', result);
+}
+
+async function getProductFileDownloadUrl(fileId: string): Promise<SignedUrl> {
+  const result = await api.GET('/api/v1/files/{file_id}/download-url', {
+    params: { path: { file_id: fileId } },
+  });
+  if (result.data) return result.data;
+  throw productRequestError('获取附件下载链接', result);
+}
+
+async function buildProductPromptCopyBundle(
+  productId: string,
+  body: ProductPromptCopyBundleRequest,
+  csrfToken: string | null,
+): Promise<ProductPromptCopyBundleOut> {
+  if (!csrfToken) throw new ProductRequestError('缺少会话安全令牌，无法生成提示词复制包');
+  const result = await api.POST('/api/v1/products/{product_id}/prompt-copy-bundle', {
+    body,
+    params: {
+      path: { product_id: productId },
+      header: { 'X-CSRF-Token': csrfToken },
+    },
+  });
+  if (result.data) return result.data;
+  throw productRequestError('生成公开资料与提示词复制包', result);
+}
+
 function productRequestError(
   action: string,
   result: { error?: unknown; response: Response },
@@ -339,15 +471,23 @@ function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
 
 export {
   ProductRequestError,
+  abortProductFileUpload,
   approveFactVersion,
+  attachProductMaterial,
+  buildProductPromptCopyBundle,
+  completeProductFileUpload,
   confirmProductFactsReview,
+  createProductDatasheetUploadIntent,
   deleteProduct,
+  detachProductMaterial,
   factVersionQueryOptions,
+  getProductFileDownloadUrl,
   mapProductFormError,
   productDetailQueryOptions,
   productFactHistoryQueryOptions,
   productFactReviewQueryOptions,
   productFactsQueryOptions,
+  productMaterialsQueryOptions,
   productRequestError,
   productsKeys,
   productsListQueryOptions,
@@ -355,4 +495,8 @@ export {
   requestFactVersionChanges,
   submitProductFactReview,
   updateProduct,
+};
+export type {
+  ProductMaterialAttachment,
+  ProductPromptCopyBundleOut,
 };

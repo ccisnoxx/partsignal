@@ -15,24 +15,24 @@ function EmptyTable({ action, colSpan, description, kind, title }: EmptyTablePro
   const Icon = kind === 'error' ? AlertCircleIcon : kind === 'filtered-empty' ? SearchXIcon : InboxIcon;
   const iconClass = kind === 'error'
     ? 'bg-danger-surface text-danger border-danger-border'
-    : 'bg-surface-raised text-text-muted border-border-subtle';
+    : 'bg-surface-selected text-primary border-transparent';
 
   return (
     <tbody>
       <tr>
         <td colSpan={colSpan}>
           <div
-            className="flex min-h-48 flex-col items-center justify-center gap-2.5 px-4 py-10 text-center"
+            className="flex min-h-56 flex-col items-center justify-center gap-3 px-6 py-14 text-center"
             role={kind === 'error' ? 'alert' : 'status'}
           >
             <span
               aria-hidden="true"
-              className={`flex size-10 items-center justify-center rounded-full border ${iconClass}`}
+              className={`flex size-16 items-center justify-center rounded-[20px] border ${iconClass}`}
             >
-              <Icon className="size-5" />
+              <Icon className="size-7" />
             </span>
-            <strong className="text-sm font-semibold text-text-primary">{title}</strong>
-            <div className="max-w-lg text-sm text-text-secondary">{description}</div>
+            <strong className="text-base font-semibold text-text-primary">{title}</strong>
+            <div className="max-w-md text-[13px] leading-relaxed text-text-muted">{description}</div>
             {action && <div className="mt-1">{action}</div>}
           </div>
         </td>

@@ -32,14 +32,14 @@ function PageHeader({
   return (
     <header
       className={cn(
-        'flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
+        'flex min-w-0 flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-5',
         className,
       )}
     >
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 space-y-1.5">
         {(eyebrow || badges) && (
           <div className="flex flex-wrap items-center gap-2">
-            {eyebrow && <span className="type-label text-text-muted">{eyebrow}</span>}
+            {eyebrow && <span className="type-eyebrow text-text-muted">{eyebrow}</span>}
             {badges}
           </div>
         )}
@@ -51,11 +51,11 @@ function PageHeader({
         >
           {title}
         </h1>
-        {description && <p className="max-w-3xl text-sm text-text-secondary">{description}</p>}
+        {description && <p className="max-w-3xl text-[13px] leading-relaxed text-text-muted">{description}</p>}
         {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary">{meta}</div>}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-0.5">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-1">
           {actions}
         </div>
       )}

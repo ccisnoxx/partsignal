@@ -90,6 +90,7 @@ function QuestionsPage({ search, csrfToken, onSearchChange }: {
         </Button>
       }
       description="管理主题下的实际提问变体，显式维护点名属性、语言、地区和优先级。"
+      eyebrow="GEO QUESTIONS"
       title="问题库"
       titleId="questions-title"
     />

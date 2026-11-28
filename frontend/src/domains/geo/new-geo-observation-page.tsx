@@ -10,6 +10,7 @@ import {
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
 import { ErrorSummary, type ErrorSummaryItem } from '@/design-system/forms/form-layout';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
 import {
@@ -318,12 +319,28 @@ function NewGeoObservationPage({
 
   return (
     <section aria-labelledby="new-geo-observation-title" className="min-w-0 space-y-4">
-      <header className="space-y-1">
-        <h1 className="type-page-title" id="new-geo-observation-title">新建 GEO Observation</h1>
-        <p className="max-w-3xl text-text-secondary">
-          记录一次人工站外搜索，并逐篇提交当前产品全部可观测 Published Article 的独立事实。
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="type-eyebrow">LEGACY ENTRY · FROZEN</p>
+          <h1 className="type-page-title" id="new-geo-observation-title">新建 GEO Observation</h1>
+          <p className="max-w-3xl text-[13px] text-text-secondary">
+            旧版文章搜索观测入口已冻结为只读历史；新人工监测请统一前往「今日监测」录入回答级 GeoObservationRun。
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <a className={buttonVariants({ size: 'sm' })} href="/geo/today">前往今日监测</a>
+          <a className={buttonVariants({ size: 'sm', variant: 'outline' })} href="/geo/observations?page=1&pageSize=20">返回历史观测列表</a>
+        </div>
       </header>
+
+      <InlineBanner
+        actions={<a className={buttonVariants({ size: 'sm', variant: 'outline' })} href="/geo/today">切换到今日监测</a>}
+        role="status"
+        title="旧版观测录入入口已冻结（HTTP 410）"
+        tone="warning"
+      >
+        服务端已停止接收旧版 <code>MANUAL_ARTICLE_SEARCH</code> 写入（<code>LEGACY_OBSERVATION_ENTRY_FROZEN</code>），所有新人工监测与补录统一写入回答级 <code>GeoObservationRun</code>。
+      </InlineBanner>
 
       <FormProvider {...form}>
         <form className="min-w-0 space-y-4" noValidate onSubmit={handleSubmit} ref={formElement}>

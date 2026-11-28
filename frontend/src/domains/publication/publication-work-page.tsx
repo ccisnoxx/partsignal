@@ -125,6 +125,7 @@ function PublicationWorkPage({
     <section className="space-y-6" aria-labelledby="publication-work-title">
       <PageHeader
         description="从已批准内容开始发布，并查看进行中或已关闭的发布工作与服务端任务。"
+        eyebrow="PUBLISHING PIPELINE"
         title="发布工作"
         titleId="publication-work-title"
       />
@@ -201,11 +202,16 @@ function PublicationSummary({ query }: { query: SummaryQuery }) {
           {query.data && query.error && (
             <CachedRefreshAlert error={query.error} onRetry={query.refetch} surface="运营摘要" />
           )}
-          <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {metrics.map(([label, value]) => (
-              <div className="rounded-xl border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]" key={label}>
+          <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            {metrics.map(([label, value], index) => (
+              <div
+                className={`rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] ${
+                  index === 0 ? 'border-t-[3px] border-t-primary pt-[18px]' : ''
+                }`}
+                key={label}
+              >
                 <dt className="text-xs font-medium text-text-secondary">{label}</dt>
-                <dd className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-text-primary">{value}</dd>
+                <dd className="type-kpi mt-2.5 text-[#14283f]">{value}</dd>
               </div>
             ))}
           </dl>

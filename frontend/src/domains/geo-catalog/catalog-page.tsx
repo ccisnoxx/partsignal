@@ -68,6 +68,7 @@ function CatalogPage({ search, csrfToken, isAdmin, onSearchChange, onConsumersCh
     <PageHeader
       actions={isAdmin ? <Button onClick={() => onSearchChange(catalogSearchSchema.parse({ ...search, subject_id: undefined, new: 1 }))} type="button">新建监测对象</Button> : undefined}
       description="维护自有品牌、产品、竞品和参考型号，以及后续监测使用的身份字典。"
+      eyebrow="GEO CATALOG"
       title="监测对象与竞品"
       titleId="catalog-title"
     />

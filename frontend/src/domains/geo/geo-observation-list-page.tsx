@@ -222,13 +222,24 @@ function GeoObservationListPage({
   return (
     <section aria-labelledby="geo-observation-list-title" className="min-w-0 space-y-4">
       <PageHeader
-        actions={<a className={buttonVariants()} href="/geo/observations/new">新建 Observation</a>}
-        description="查看服务端汇总的发现、提及和准确性结果，并进入每条观测的规范地址。"
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            <a className={buttonVariants({ variant: 'outline' })} href="/geo/today">前往今日监测</a>
+            <a className={buttonVariants()} href="/geo/observations/new">新建 Observation</a>
+          </div>
+        )}
+        description="查看旧版人工观测历史记录的发现、提及和准确性结果；旧版写入入口已冻结，新人工监测请前往「今日监测」。"
+        eyebrow="LEGACY OBSERVATION ARCHIVE"
         title="GEO 观测记录"
         titleId="geo-observation-list-title"
         titleRef={titleRef}
         titleTabIndex={-1}
       />
+
+      <InlineBanner role="status" tone="warning">
+        只读历史视图：旧版 <code>MANUAL_ARTICLE_SEARCH</code> 人工观测已冻结为只读归档，服务端拒绝新写入（HTTP 410）。新的人工监测请统一在{' '}
+        <a className="font-medium text-primary underline underline-offset-4" href="/geo/today">今日监测</a> 写入回答级 <code>GeoObservationRun</code>。
+      </InlineBanner>
 
       {conflict && (
         <InlineBanner

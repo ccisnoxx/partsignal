@@ -219,6 +219,7 @@ function AIChannelListPage({
       <PageHeader
         actions={<Button onClick={() => setCreateOpen(true)} ref={createTrigger} type="button">创建渠道</Button>}
         description="查看渠道、模型与连接状态，并按服务端提供的动作继续管理。"
+        eyebrow="AI CHANNELS"
         title="AI 渠道"
         titleId="ai-channel-list-title"
         titleRef={titleRef}
@@ -343,6 +344,10 @@ function AIChannelListPage({
           totalItems={total}
         />
       )}
+
+      <InlineBanner tone="neutral">
+        外发与密钥边界：第三方 AI 出站严格遵守 PUBLIC 分级底线；API Key 与敏感自定义请求头保存后仅展示配置状态，绝不回显明文。
+      </InlineBanner>
 
       <ChannelCommandDialog
         confirmation={confirmation}

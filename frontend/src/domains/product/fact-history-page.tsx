@@ -104,16 +104,18 @@ function FactHistoryHeader({
   productId: string;
 }) {
   return (
-    <header className="space-y-2">
-      <p className="type-label text-text-muted">只读历史</p>
-      <h1 className="break-words type-page-title" id="fact-history-title">
-        {data ? `${data.product.part_number} 事实版本历史` : '事实版本历史'}
-      </h1>
-      <p className="text-text-secondary">
-        {data
-          ? `${data.product.brand} · ${data.product.category}；版本顺序由服务端确定。`
-          : `正在读取产品 ${productId} 的不可变版本记录。`}
-      </p>
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <p className="type-eyebrow">IMMUTABLE HISTORY</p>
+        <h1 className="break-words type-page-title" id="fact-history-title">
+          {data ? `${data.product.part_number} 事实版本历史` : '事实版本历史'}
+        </h1>
+        <p className="text-[13px] text-text-secondary">
+          {data
+            ? `${data.product.brand} · ${data.product.category}；版本顺序由服务端确定。`
+            : `正在读取产品 ${productId} 的不可变版本记录。`}
+        </p>
+      </div>
       <Badge variant="outline">只读 · 不可编辑</Badge>
     </header>
   );

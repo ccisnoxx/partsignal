@@ -223,7 +223,7 @@ function PromptWorkspacePage({
           </Button>
         }
         description="维护平台共用的 Markdown Prompt；绑定关系和可用动作以服务端投影为准。"
-        eyebrow="业务配置"
+        eyebrow="PROMPT TEMPLATES"
         title="Prompt 管理"
         titleId="prompt-workspace-title"
       />

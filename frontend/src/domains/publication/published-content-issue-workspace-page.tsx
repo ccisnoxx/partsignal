@@ -260,15 +260,15 @@ function PublishedContentIssueWorkspacePage({
     <section aria-labelledby="published-content-issue-workspace-title" className="min-w-0 space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">Published Content Issue</p>
+          <p className="type-eyebrow">PUBLISHED CONTENT ISSUE</p>
           <h1 className="break-words type-page-title" id="published-content-issue-workspace-title">{issue.actual_title}</h1>
-          <p className="break-all text-sm text-text-secondary">Issue ID：{issue.id}</p>
+          <p className="break-all text-[13px] text-text-secondary">Issue ID：{issue.id}</p>
         </div>
         <Badge variant={stage.tone}>{stage.label}</Badge>
       </header>
       {query.error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning/5 p-3" role="alert">
-          <p className="text-sm text-warning">后台刷新失败，当前快照仍保留：{errorMessage(query.error)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-warning-border bg-warning-surface px-4 py-3" role="alert">
+          <p className="text-[13px] text-warning">后台刷新失败，当前快照仍保留：{errorMessage(query.error)}</p>
           <Button onClick={() => void query.refetch()} size="sm" type="button" variant="outline">重试刷新</Button>
         </div>
       )}

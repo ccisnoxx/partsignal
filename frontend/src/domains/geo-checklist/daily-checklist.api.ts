@@ -25,10 +25,13 @@ export type DailyChecklistQueryParams = {
   category?: PromptCategory;
 };
 
+export type ChecklistEvidenceList = components['schemas']['GeoLeadershipEvidenceList'];
+
 export const checklistKeys = {
   all: ['geo-daily-checklist'] as const,
   list: (params: DailyChecklistQueryParams) => ['geo-daily-checklist', params] as const,
   links: (runId: string) => ['geo-run-citation-links', runId] as const,
+  evidence: (runId: string) => ['geo-daily-checklist', 'evidence', runId] as const,
 };
 
 function unwrapError(action: string, result: { error?: unknown; response: Response }): Error {
@@ -45,6 +48,21 @@ export function dailyChecklistQueryOptions(params: DailyChecklistQueryParams) {
       return result.data;
     },
     staleTime: 10_000,
+  });
+}
+
+export function dailyChecklistEvidenceQueryOptions(runId: string, enabled = true) {
+  return queryOptions({
+    queryKey: checklistKeys.evidence(runId),
+    queryFn: async (): Promise<ChecklistEvidenceList> => {
+      const result = await api.GET('/api/v1/geo/leadership-dashboard/evidence', {
+        params: { query: { run_id: [runId] } },
+      });
+      if (!result.data) throw unwrapError('读取观测证据', result);
+      return result.data;
+    },
+    enabled: enabled && Boolean(runId),
+    staleTime: 15_000,
   });
 }
 

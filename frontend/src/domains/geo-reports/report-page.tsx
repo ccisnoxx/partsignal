@@ -57,6 +57,7 @@ export function ReportPage({ search, print = false }: Props) {
           </div>
         }
         description="回答级监测报告 · 各指标独立展示"
+        eyebrow="GEO REPORTS"
         title={print ? 'GEO 报告打印' : 'GEO 报告预览'}
         titleId="geo-report-title"
       />

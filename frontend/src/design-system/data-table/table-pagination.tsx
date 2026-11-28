@@ -32,15 +32,15 @@ function TablePagination({
   const currentPage = pageCount === 0 ? 0 : pageIndex + 1;
 
   return (
-    <nav aria-label="表格分页" className="flex flex-col gap-2 border-t border-border-subtle px-3 py-2 text-sm text-text-secondary sm:flex-row sm:items-center sm:justify-between">
-      <span>共 {totalItems} 条</span>
+    <nav aria-label="表格分页" className="flex flex-col gap-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel px-4 py-3 text-xs text-text-muted shadow-[var(--shadow-panel)] sm:flex-row sm:items-center sm:justify-between">
+      <span className="tabular-nums">共 {totalItems} 条</span>
       <div className="flex flex-wrap items-center gap-2">
         <Select
           items={sizeItems}
           onValueChange={(value) => value && onPageSizeChange(Number(value))}
           value={String(pageSize)}
         >
-          <SelectTrigger aria-label="每页条数">
+          <SelectTrigger aria-label="每页条数" size="sm">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -49,12 +49,12 @@ function TablePagination({
             ))}
           </SelectContent>
         </Select>
-        <span aria-live="polite">第 {currentPage} / {pageCount} 页</span>
+        <span aria-live="polite" className="px-1 tabular-nums text-text-secondary">第 {currentPage} / {pageCount} 页</span>
         <Button
           aria-label="上一页"
           disabled={pageIndex <= 0 || pageCount === 0}
           onClick={() => onPageIndexChange(pageIndex - 1)}
-          size="icon"
+          size="icon-sm"
           type="button"
           variant="outline"
         >
@@ -64,7 +64,7 @@ function TablePagination({
           aria-label="下一页"
           disabled={pageCount === 0 || pageIndex >= pageCount - 1}
           onClick={() => onPageIndexChange(pageIndex + 1)}
-          size="icon"
+          size="icon-sm"
           type="button"
           variant="outline"
         >

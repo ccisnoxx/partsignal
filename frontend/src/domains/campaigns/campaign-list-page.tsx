@@ -58,11 +58,12 @@ function CampaignListPage({ search, onSearchChange }: CampaignListPageProps) {
           </Link>
         }
         description="按活动维度组织目标产品、问题主题、内容平台与 GEO 监测计划，串联内容任务与发布成果归因。"
+        eyebrow="CONTENT CAMPAIGNS"
         title="内容活动"
         titleId="campaigns-page-title"
       />
 
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]">
         <form
           className="flex min-w-60 flex-1 items-center gap-2"
           onSubmit={(event) => {

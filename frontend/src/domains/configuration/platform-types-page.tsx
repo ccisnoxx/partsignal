@@ -189,6 +189,7 @@ function PlatformTypesPage({ csrfToken }: PlatformTypesPageProps) {
           </Button>
         }
         description="管理平台与账号使用的分类；平台数量与可用操作均由服务端提供。"
+        eyebrow="PLATFORM TYPES"
         title="平台类型"
         titleId="platform-types-title"
       />

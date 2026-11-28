@@ -1,11 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ClockIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import { Skeleton } from '@/design-system/primitives/skeleton';
+import { Textarea } from '@/design-system/primitives/textarea';
+import { EmptyState, KeyValueList, Panel } from '@/design-system/workspace/panel';
+import { cn } from '@/shared/lib/utils';
 import {
   checklistKeys,
   createDirectObservation,
@@ -16,18 +29,33 @@ import {
   type RunStatus,
 } from './daily-checklist.api';
 import { DailyChecklistCapture } from './daily-checklist-capture';
+import { DailyChecklistEvidenceSheet } from './daily-checklist-evidence-sheet';
 import { promptCategoryLabels, runStatusLabels, todayLocalDate } from './daily-checklist.model';
 
 type Props = {
   csrfToken: string | null;
 };
 
+const selectClass =
+  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-secondary outline-none transition-colors hover:border-[#b6c4d7] focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+
+function statusBadgeTone(status: RunStatus): 'success' | 'warning' | 'info' | 'destructive' | 'secondary' {
+  if (status === 'COMPLETED') return 'success';
+  if (status === 'PENDING') return 'warning';
+  if (status === 'NEEDS_REVIEW') return 'info';
+  if (status === 'FAILED') return 'destructive';
+  return 'secondary';
+}
+
 export function DailyChecklistPage({ csrfToken }: Props) {
   const queryClient = useQueryClient();
   const [targetDate, setTargetDate] = useState(todayLocalDate);
   const [categoryFilter, setCategoryFilter] = useState<PromptCategory | ''>('');
   const [statusFilter, setStatusFilter] = useState<RunStatus | ''>('');
+  const [searchText, setSearchText] = useState('');
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [evidenceItem, setEvidenceItem] = useState<DailyChecklistItem | null>(null);
+
   const [directOpen, setDirectOpen] = useState(false);
   const [directKind, setDirectKind] = useState<'BACKFILL' | 'EXPLORATORY' | 'ARTICLE_LOOKUP'>('BACKFILL');
   const [directPromptId, setDirectPromptId] = useState('');
@@ -67,6 +95,9 @@ export function DailyChecklistPage({ csrfToken }: Props) {
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
       if (!directPromptId || !directProfileId) throw new Error('请选择问题和监测平台');
+      if (directKind === 'BACKFILL' && !directBackfillSource.trim()) {
+        throw new Error('历史补录必须填写来源说明');
+      }
       return createDirectObservation(
         {
           entry_kind: directKind,
@@ -99,264 +130,464 @@ export function DailyChecklistPage({ csrfToken }: Props) {
   });
 
   const data = checklistQuery.data;
-  const items = data?.items ?? [];
-  const activeItem: DailyChecklistItem | undefined = items.find((i) => i.run_id === activeRunId);
+  const allItems = data?.items ?? [];
+  const normalizedSearch = searchText.trim().toLowerCase();
+  const items = normalizedSearch
+    ? allItems.filter((row) =>
+        `${row.prompt_text} ${row.platform_name} ${row.profile_name} ${row.plan_name ?? ''}`
+          .toLowerCase()
+          .includes(normalizedSearch),
+      )
+    : allItems;
+  const activeItem: DailyChecklistItem | undefined = allItems.find((i) => i.run_id === activeRunId);
+
+  const plannedTotal = data?.summary.planned_total ?? 0;
+  const completedCount = data?.summary.completed_count ?? 0;
+  const progressPct = plannedTotal > 0 ? Math.round((completedCount / plannedTotal) * 100) : 0;
 
   async function handleRunCompleted() {
     await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
-    const nextPending = items.find((i) => i.run_id !== activeRunId && i.status === 'PENDING');
+    const nextPending = allItems.find((i) => i.run_id !== activeRunId && i.status === 'PENDING');
     setActiveRunId(nextPending ? nextPending.run_id : null);
     setFeedback('已保存当前记录并同步完成分析');
   }
 
+  const statusTabs: Array<{ value: RunStatus | ''; label: string; count?: number }> = [
+    { value: '', label: '全部任务', count: data?.summary.planned_total },
+    { value: 'PENDING', label: '待采集', count: data?.summary.pending_count },
+    { value: 'NEEDS_REVIEW', label: '待判断', count: data?.summary.needs_review_count },
+    { value: 'COMPLETED', label: '已完成', count: data?.summary.completed_count },
+    { value: 'FAILED', label: '采集异常', count: data?.summary.failed_count },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="今日监测"
-        description="按行完成自然需求核心基线采样，或随时补录历史证据、录入探索性问题与文章定位核查。"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Input
+              aria-label="监测日期"
               className="w-40"
+              onChange={(e) => setTargetDate(e.target.value)}
               type="date"
               value={targetDate}
-              onChange={(e) => setTargetDate(e.target.value)}
             />
-            <Button variant="outline" onClick={() => setDirectOpen((v) => !v)}>
-              + 历史补录 / 单条直录
+            <Button
+              onClick={() => {
+                setErrorMsg(null);
+                setDirectOpen(true);
+              }}
+              type="button"
+              variant="outline"
+            >
+              <ClockIcon aria-hidden="true" className="size-4" />
+              历史补录 / 单条直录
             </Button>
             <Button
               disabled={ensureMutation.isPending}
               onClick={() => ensureMutation.mutate()}
+              type="button"
             >
+              <PlusIcon aria-hidden="true" className="size-4" />
               {ensureMutation.isPending ? '生成中…' : '生成今日清单'}
             </Button>
           </div>
         }
+        description="按固定问题完成人工查询，记录真实回答与引用，积累可比较的回答级观察样本。"
+        eyebrow="MANUAL OBSERVATION"
+        title="今日监测"
       />
 
       {feedback && <InlineBanner tone="success">{feedback}</InlineBanner>}
-      {errorMsg && <InlineBanner role="alert" tone="danger">{errorMsg}</InlineBanner>}
+      {errorMsg && !directOpen && <InlineBanner role="alert" tone="danger">{errorMsg}</InlineBanner>}
 
       {data && (
-        <div className="grid gap-3 grid-cols-2 md:grid-cols-5">
-          {[
-            ['计划总数', data.summary.planned_total],
-            ['已完成', data.summary.completed_count],
-            ['待采集', data.summary.pending_count],
-            ['待判断', data.summary.needs_review_count],
-            ['采集异常', data.summary.failed_count],
-          ].map(([label, val]) => (
-            <div key={String(label)} className="rounded-lg border border-border bg-surface p-3">
-              <div className="text-xs text-text-muted">{label}</div>
-              <div className="mt-1 text-2xl font-semibold">{val}</div>
-            </div>
-          ))}
-        </div>
-      )}
+        <section
+          aria-label="当日监测进度"
+          className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] lg:flex-row lg:items-center lg:justify-between lg:px-6"
+        >
+          <div className="space-y-1">
+            <h2 className="text-[15px] font-semibold text-text-primary">
+              {plannedTotal === 0
+                ? '当日尚未生成监测任务'
+                : completedCount >= plannedTotal
+                  ? '今日核心监测已全部完成'
+                  : '今天的监测正在推进'}
+            </h2>
+            <p className="text-xs text-text-muted">
+              {data.target_date} · 计划总数 {plannedTotal} 条 · 时区 {data.timezone}
+            </p>
+          </div>
 
-      {directOpen && data && (
-        <section className="rounded-lg border border-border bg-surface p-4 space-y-3">
-          <h2 className="text-base font-medium">单条直录（无需理解 Plan/Batch 或输入 UUID）</h2>
-          <div className="grid gap-3 md:grid-cols-3">
-            <div>
-              <label className="text-xs text-text-muted">记录类型</label>
-              <select
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-                value={directKind}
-                onChange={(e) => setDirectKind(e.target.value as typeof directKind)}
-              >
-                <option value="BACKFILL">历史补录（保留原采集时间）</option>
-                <option value="EXPLORATORY">探索性新问题（不混入固定基线）</option>
-                <option value="ARTICLE_LOOKUP">文章定位核查（单独统计）</option>
-              </select>
+          <div className="min-w-0 flex-1 lg:max-w-sm">
+            <div className="mb-2 flex items-center justify-between text-xs">
+              <span className="text-text-muted">已完成 {completedCount} / {plannedTotal} 条</span>
+              <strong className="font-semibold tabular-nums text-primary">{progressPct}%</strong>
             </div>
-            <div>
-              <label className="text-xs text-text-muted">选择问题 *</label>
-              <select
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-                value={directPromptId}
-                onChange={(e) => setDirectPromptId(e.target.value)}
-              >
-                <option value="">请选择问题…</option>
-                {data.prompts.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="text-xs text-text-muted">选择平台入口 *</label>
-              <select
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-                value={directProfileId}
-                onChange={(e) => setDirectProfileId(e.target.value)}
-              >
-                <option value="">请选择平台…</option>
-                {data.profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {directKind === 'BACKFILL' && (
-              <div>
-                <label className="text-xs text-text-muted">补录来源说明 *</label>
-                <Input
-                  placeholder="如：上周豆包聊天记录截图"
-                  value={directBackfillSource}
-                  onChange={(e) => setDirectBackfillSource(e.target.value)}
-                />
-              </div>
-            )}
-            {directKind === 'ARTICLE_LOOKUP' && (
-              <div>
-                <label className="text-xs text-text-muted">目标发布文章（可选）</label>
-                <select
-                  className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
-                  value={directPubId}
-                  onChange={(e) => setDirectPubId(e.target.value)}
-                >
-                  <option value="">不限定</option>
-                  {data.publications.map((pub) => (
-                    <option key={pub.id} value={pub.id}>
-                      {pub.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <div>
-              <label className="text-xs text-text-muted">实际采集时间</label>
-              <Input
-                type="datetime-local"
-                value={directCollectedAt}
-                onChange={(e) => setDirectCollectedAt(e.target.value)}
+            <div
+              aria-label="今日监测完成进度"
+              aria-valuemax={100}
+              aria-valuemin={0}
+              aria-valuenow={progressPct}
+              className="h-1.5 w-full overflow-hidden rounded-full bg-[#eaf0f7]"
+              role="progressbar"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
-          <div>
-            <label className="text-xs text-text-muted">回答原文（可选：留空则仅加入待监测队列，填写则立即分析入库）</label>
-            <textarea
-              className="mt-1 min-h-24 w-full rounded-md border border-border bg-background p-2 text-sm"
-              value={directAnswer}
-              onChange={(e) => setDirectAnswer(e.target.value)}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button variant="ghost" onClick={() => setDirectOpen(false)}>取消</Button>
-            <Button disabled={directMutation.isPending} onClick={() => directMutation.mutate()}>
-              {directMutation.isPending ? '保存中…' : '确认直录'}
-            </Button>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="warning">{data.summary.pending_count} 待采集</Badge>
+            <Badge variant="info">{data.summary.needs_review_count} 待判断</Badge>
+            <Badge variant="success">{data.summary.completed_count} 已完成</Badge>
+            <Badge variant="destructive">{data.summary.failed_count} 异常</Badge>
           </div>
         </section>
       )}
 
       {activeItem && activeItem.status === 'PENDING' && (
         <DailyChecklistCapture
-          key={activeItem.run_id}
           csrfToken={csrfToken}
           item={activeItem}
+          key={activeItem.run_id}
           onClose={() => setActiveRunId(null)}
           onCompleted={handleRunCompleted}
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <select
-          className="h-9 rounded-md border border-border bg-background px-2 text-sm"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value as PromptCategory | '')}
+      <div className="space-y-4">
+        <div
+          aria-label="按监测状态筛选"
+          className="flex items-center gap-6 overflow-x-auto border-b border-border-subtle"
+          role="tablist"
         >
-          <option value="">全部问题类型</option>
-          <option value="NATURAL_DEMAND">自然需求</option>
-          <option value="BRAND_MODEL">品牌/型号</option>
-          <option value="ARTICLE_LOOKUP">文章定位核查</option>
-        </select>
-        <select
-          className="h-9 rounded-md border border-border bg-background px-2 text-sm"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as RunStatus | '')}
-        >
-          <option value="">全部状态</option>
-          <option value="PENDING">待采集</option>
-          <option value="NEEDS_REVIEW">待判断</option>
-          <option value="COMPLETED">已完成</option>
-          <option value="FAILED">采集异常</option>
-        </select>
+          {statusTabs.map((tab) => {
+            const active = statusFilter === tab.value;
+            return (
+              <button
+                aria-selected={active}
+                className={cn(
+                  'relative inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  active
+                    ? 'border-primary font-semibold text-primary'
+                    : 'border-transparent text-text-muted hover:text-text-primary',
+                )}
+                key={tab.value || 'ALL'}
+                onClick={() => setStatusFilter(tab.value)}
+                role="tab"
+                type="button"
+              >
+                <span>{tab.label}</span>
+                {tab.count !== undefined && (
+                  <span className="text-xs tabular-nums opacity-80">{tab.count}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <label className="relative block w-full max-w-sm min-w-0">
+            <span className="sr-only">搜索监测问题或平台</span>
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary"
+            />
+            <Input
+              className="pl-9"
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="搜索问题、平台或计划…"
+              type="search"
+              value={searchText}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="按问题类型筛选"
+              className={selectClass}
+              onChange={(e) => setCategoryFilter(e.target.value as PromptCategory | '')}
+              value={categoryFilter}
+            >
+              <option value="">全部问题类型</option>
+              <option value="NATURAL_DEMAND">自然需求</option>
+              <option value="BRAND_MODEL">品牌/型号</option>
+              <option value="ARTICLE_LOOKUP">文章定位核查</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       {checklistQuery.isLoading ? (
-        <p className="text-sm text-text-muted">正在加载今日待监测清单…</p>
+        <Panel>
+          <div className="space-y-3" aria-busy="true">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-12" />
+            <Skeleton className="h-12" />
+          </div>
+        </Panel>
       ) : checklistQuery.isError ? (
-        <InlineBanner role="alert" tone="danger">
+        <InlineBanner
+          actions={
+            <Button onClick={() => void checklistQuery.refetch()} size="sm" type="button" variant="outline">
+              重试
+            </Button>
+          }
+          role="alert"
+          tone="danger"
+        >
           {checklistQuery.error instanceof Error ? checklistQuery.error.message : '加载失败'}
         </InlineBanner>
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-text-muted">
-          当天暂无待监测记录。可点击右上角“生成今日清单”或“历史补录 / 单条直录”。
-        </div>
+        <Panel>
+          <EmptyState
+            action={
+              <>
+                <Button onClick={() => ensureMutation.mutate()} type="button">
+                  生成今日清单
+                </Button>
+                <Button onClick={() => setDirectOpen(true)} type="button" variant="outline">
+                  历史补录 / 单条直录
+                </Button>
+              </>
+            }
+            description="当前筛选条件下暂无待监测记录。可生成当日核心基线清单，或使用历史补录与探索性直录。"
+            title="暂无监测任务"
+          />
+        </Panel>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-muted/40 text-xs text-text-muted">
-              <tr>
-                <th className="px-4 py-2.5">问题</th>
-                <th className="px-4 py-2.5">类型</th>
-                <th className="px-4 py-2.5">平台</th>
-                <th className="px-4 py-2.5">负责人</th>
-                <th className="px-4 py-2.5">状态 / 结果</th>
-                <th className="px-4 py-2.5 text-right">操作</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {items.map((row) => (
-                <tr key={row.run_id} className="hover:bg-muted/20">
-                  <td className="px-4 py-3 max-w-md">
-                    <div className="font-medium line-clamp-2">{row.prompt_text}</div>
-                    <div className="mt-0.5 flex flex-wrap gap-1 text-xs text-text-muted">
-                      {row.is_backfill && <Badge variant="outline">补录：{row.backfill_source}</Badge>}
-                      {row.query_modified && <Badge variant="outline">实际已改问</Badge>}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge variant="outline">{promptCategoryLabels[row.prompt_category]}</Badge>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div>{row.platform_name}</div>
-                    <div className="text-xs text-text-muted">{row.profile_name}</div>
-                  </td>
-                  <td className="px-4 py-3 text-text-muted">{row.assignee_name ?? '未分派'}</td>
-                  <td className="px-4 py-3 space-y-1">
-                    <Badge variant={row.status === 'COMPLETED' ? 'default' : 'secondary'}>
-                      {runStatusLabels[row.status]}
-                    </Badge>
-                    {row.has_brand_or_product_mention !== null && (
-                      <div className="text-xs text-text-muted">
-                        {row.has_brand_or_product_mention ? '命中品牌/产品' : '未提及'}
-                        {row.linked_article_count > 0 ? ` · 引用 ${row.linked_article_count} 篇` : ''}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {row.status === 'PENDING' ? (
-                      <Button size="sm" onClick={() => setActiveRunId(row.run_id)}>
-                        开始录入
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-text-muted">
-                        {row.error_summary ?? '已入库'}
-                      </span>
-                    )}
-                  </td>
+        <Panel flush>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-border-subtle bg-surface-raised text-[11px] text-text-tertiary">
+                  <th className="px-4 py-3 font-medium">监测问题</th>
+                  <th className="px-3 py-3 font-medium">类型</th>
+                  <th className="px-3 py-3 font-medium">平台</th>
+                  <th className="px-3 py-3 font-medium">负责人</th>
+                  <th className="px-3 py-3 font-medium">状态 / 结果</th>
+                  <th className="px-4 py-3 text-right font-medium">操作</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {items.map((row) => (
+                  <tr className="hover:bg-[#fafcff]" key={row.run_id}>
+                    <td className="max-w-md px-4 py-3.5">
+                      <div className="font-medium leading-snug text-text-primary">{row.prompt_text}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+                        {row.plan_name && <span>{row.plan_name}</span>}
+                        {row.is_backfill && (
+                          <Badge variant="info">补录：{row.backfill_source || '历史记录'}</Badge>
+                        )}
+                        {row.query_modified && <Badge variant="warning">实际已改问</Badge>}
+                      </div>
+                    </td>
+                    <td className="px-3 py-3.5 whitespace-nowrap">
+                      <Badge variant="secondary">{promptCategoryLabels[row.prompt_category]}</Badge>
+                    </td>
+                    <td className="px-3 py-3.5 whitespace-nowrap">
+                      <div className="font-medium text-text-primary">{row.platform_name}</div>
+                      <div className="text-[11px] text-text-muted">{row.profile_name}</div>
+                    </td>
+                    <td className="px-3 py-3.5 whitespace-nowrap text-text-secondary">
+                      {row.assignee_name ?? '未分派'}
+                    </td>
+                    <td className="px-3 py-3.5 space-y-1 whitespace-nowrap">
+                      <Badge variant={statusBadgeTone(row.status)}>{runStatusLabels[row.status]}</Badge>
+                      {row.has_brand_or_product_mention !== null && (
+                        <div className="text-[11px] text-text-muted">
+                          {row.has_brand_or_product_mention ? '命中品牌/产品' : '未提及'}
+                          {row.linked_article_count > 0 ? ` · 引用 ${row.linked_article_count} 篇` : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      {row.status === 'PENDING' ? (
+                        <Button
+                          onClick={() => setActiveRunId(row.run_id)}
+                          size="sm"
+                          type="button"
+                        >
+                          开始录入
+                        </Button>
+                      ) : (
+                        <Button
+                          onClick={() => setEvidenceItem(row)}
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                        >
+                          {row.status === 'FAILED' ? '查看异常' : '查看记录'}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center justify-between border-t border-border-subtle px-4 py-3 text-[11px] text-text-muted">
+            <span>显示 {items.length} / {allItems.length} 条 · 每条代表一次问题 × 平台回答级采样</span>
+          </div>
+        </Panel>
       )}
+
+      <InlineBanner tone="neutral">
+        未完成、采集失败与已查询未命中分别保留。探索性查询和文章定位核查不会混入自然提及率基线。
+      </InlineBanner>
+
+      <Dialog onOpenChange={setDirectOpen} open={directOpen}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>历史补录与探索性记录</DialogTitle>
+            <DialogDescription>
+              保留真实查询时间与来源，明确区分历史补录、探索性查询和文章定位核查，无需理解底层 Plan/Batch。
+            </DialogDescription>
+          </DialogHeader>
+          {errorMsg && <InlineBanner role="alert" tone="danger">{errorMsg}</InlineBanner>}
+          {data && (
+            <div className="grid gap-5 md:grid-cols-[minmax(0,1.5fr)_minmax(14rem,1fr)]">
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">记录类型</span>
+                    <select
+                      aria-label="记录类型"
+                      className={cn(selectClass, 'w-full')}
+                      onChange={(e) => setDirectKind(e.target.value as typeof directKind)}
+                      value={directKind}
+                    >
+                      <option value="BACKFILL">历史补录（保留原采集时间）</option>
+                      <option value="EXPLORATORY">探索性新问题（不混入固定基线）</option>
+                      <option value="ARTICLE_LOOKUP">文章定位核查（单独统计）</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">实际采集时间</span>
+                    <Input
+                      onChange={(e) => setDirectCollectedAt(e.target.value)}
+                      type="datetime-local"
+                      value={directCollectedAt}
+                    />
+                  </label>
+                  <label className="space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">
+                      选择问题 <span className="text-danger">*</span>
+                    </span>
+                    <select
+                      aria-label="选择问题"
+                      className={cn(selectClass, 'w-full')}
+                      onChange={(e) => setDirectPromptId(e.target.value)}
+                      value={directPromptId}
+                    >
+                      <option value="">请选择问题…</option>
+                      {data.prompts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">
+                      选择平台入口 <span className="text-danger">*</span>
+                    </span>
+                    <select
+                      aria-label="选择平台入口"
+                      className={cn(selectClass, 'w-full')}
+                      onChange={(e) => setDirectProfileId(e.target.value)}
+                      value={directProfileId}
+                    >
+                      <option value="">请选择平台…</option>
+                      {data.profiles.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {directKind === 'BACKFILL' && (
+                  <label className="block space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">
+                      补录来源说明 <span className="text-danger">*</span>
+                    </span>
+                    <Input
+                      onChange={(e) => setDirectBackfillSource(e.target.value)}
+                      placeholder="如：上周豆包聊天记录截图"
+                      value={directBackfillSource}
+                    />
+                  </label>
+                )}
+
+                {directKind === 'ARTICLE_LOOKUP' && (
+                  <label className="block space-y-1.5 text-xs">
+                    <span className="font-medium text-text-secondary">目标发布文章（可选）</span>
+                    <select
+                      aria-label="目标发布文章"
+                      className={cn(selectClass, 'w-full')}
+                      onChange={(e) => setDirectPubId(e.target.value)}
+                      value={directPubId}
+                    >
+                      <option value="">不限定</option>
+                      {data.publications.map((pub) => (
+                        <option key={pub.id} value={pub.id}>
+                          {pub.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                <label className="block space-y-1.5 text-xs">
+                  <span className="font-medium text-text-secondary">
+                    回答原文（可选：留空则先加入待监测队列，填写则立即分析入库）
+                  </span>
+                  <Textarea
+                    className="min-h-28"
+                    onChange={(e) => setDirectAnswer(e.target.value)}
+                    placeholder="可直接粘贴当时的模型回答原文…"
+                    value={directAnswer}
+                  />
+                </label>
+              </div>
+
+              <Panel className="bg-surface-raised/50 shadow-none" title="记录口径">
+                <InlineBanner className="mb-4" tone="info">
+                  历史补录保留实际采集时间；登记时间由系统自动记录，不会改写已冻结周报。
+                </InlineBanner>
+                <KeyValueList
+                  items={[
+                    { label: '数据来源', value: '人工直录 / 历史证据' },
+                    { label: '固定基线', value: '仅核心问题且未改问计入自然基线' },
+                    { label: '文章定位', value: '单独展示，不计自然提及率' },
+                  ]}
+                />
+              </Panel>
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setDirectOpen(false)} type="button" variant="outline">
+              取消
+            </Button>
+            <Button
+              disabled={directMutation.isPending}
+              onClick={() => directMutation.mutate()}
+              type="button"
+            >
+              {directMutation.isPending ? '保存中…' : '确认直录'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <DailyChecklistEvidenceSheet
+        item={evidenceItem}
+        onClose={() => setEvidenceItem(null)}
+      />
     </div>
   );
 }

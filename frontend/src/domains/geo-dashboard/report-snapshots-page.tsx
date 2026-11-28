@@ -1,12 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { ArrowLeftIcon, FileEditIcon, PrinterIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
-import { Button } from '@/design-system/primitives/button';
+import { Button, buttonVariants } from '@/design-system/primitives/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import { Skeleton } from '@/design-system/primitives/skeleton';
+import { Textarea } from '@/design-system/primitives/textarea';
+import { EmptyState, KeyValueList, Panel } from '@/design-system/workspace/panel';
+import { cn } from '@/shared/lib/utils';
 import {
   createReportSnapshot,
   dashboardKeys,
@@ -81,153 +94,158 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
   const frozenPayload = detailQuery.data?.dashboard_payload as LeadershipDashboard | undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <PageHeader
         actions={
-          <Link
-            className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-surface-panel px-3 text-xs font-medium text-text-primary hover:bg-surface-raised"
-            to="/geo/dashboard"
-          >
+          <Link className={buttonVariants({ variant: 'outline' })} to="/geo/dashboard">
+            <ArrowLeftIcon aria-hidden="true" className="size-4" />
             返回实时看板
           </Link>
         }
-        description="所有已冻结周/月报快照在数据库中只读不可变；补录后如需纳入周报，可基于旧版创建带更正原因的新版本。"
+        description="保留每次汇报时的口径、数字与证据，后续补录不会改写已冻结版本；如需更正，请基于旧版创建带理由的新版本。"
+        eyebrow="FROZEN REPORTS"
         title="冻结周报与历史快照"
       />
 
       {feedback && <InlineBanner tone="success">{feedback}</InlineBanner>}
-      {errorMsg && <InlineBanner tone="danger">{errorMsg}</InlineBanner>}
+      {errorMsg && !correctionOpen && <InlineBanner tone="danger">{errorMsg}</InlineBanner>}
 
-      <div className="grid gap-5 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="space-y-2 rounded-xl border border-border-subtle bg-surface-panel p-3">
-          <h2 className="px-1 text-xs font-semibold text-text-secondary">快照版本列表</h2>
-          {listQuery.isLoading && <p className="p-2 text-xs text-text-tertiary">正在加载快照列表…</p>}
-          {listQuery.data && listQuery.data.items.length === 0 && (
-            <p className="p-2 text-xs text-text-secondary">
-              尚无冻结快照。可在效果总览页面点击“冻结周报快照”生成首份汇报定稿。
-            </p>
+      <div className="grid items-start gap-5 lg:grid-cols-[24rem_minmax(0,1fr)]">
+        <Panel flush title="已冻结报告">
+          {listQuery.isLoading ? (
+            <div className="space-y-2 p-4">
+              <Skeleton className="h-16" />
+              <Skeleton className="h-16" />
+            </div>
+          ) : listQuery.isError ? (
+            <div className="p-4">
+              <InlineBanner tone="danger">
+                {listQuery.error instanceof Error ? listQuery.error.message : '读取快照列表失败'}
+              </InlineBanner>
+            </div>
+          ) : (listQuery.data?.items.length ?? 0) === 0 ? (
+            <EmptyState
+              action={
+                <Link className={buttonVariants({ variant: 'default' })} to="/geo/dashboard">
+                  前往效果总览
+                </Link>
+              }
+              description="可在效果总览页面点击“冻结周报快照”生成首份不可变汇报定稿。"
+              title="尚无冻结快照"
+            />
+          ) : (
+            <ul className="divide-y divide-border-subtle">
+              {listQuery.data?.items.map((snap) => {
+                const selected = snap.id === activeId;
+                return (
+                  <li key={snap.id}>
+                    <button
+                      aria-current={selected ? 'true' : undefined}
+                      className={cn(
+                        'w-full px-5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                        selected ? 'bg-surface-selected' : 'hover:bg-[#fafcff]',
+                      )}
+                      onClick={() => {
+                        setSelectedId(snap.id);
+                        setCorrectionOpen(false);
+                      }}
+                      type="button"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-semibold text-text-primary">
+                          {snap.title}
+                        </span>
+                        <Badge variant={snap.revision_no > 1 ? 'success' : selected ? 'info' : 'secondary'}>
+                          v{snap.revision_no}
+                          {snap.revision_no > 1 ? ' · 更正版' : ' · 已冻结'}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-xs text-text-secondary">
+                        {snapshotKindLabels[snap.report_kind] ?? snap.report_kind} · 证据{' '}
+                        {snap.evidence_run_count} 条
+                      </p>
+                      <p className="mt-0.5 text-[11px] tabular-nums text-text-muted">
+                        截止 {formatShortDateTime(snap.data_cutoff_at)} · {snap.created_by_name ?? '系统'}
+                      </p>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          <ul className="space-y-1.5">
-            {listQuery.data?.items.map((snap) => (
-              <li key={snap.id}>
-                <button
-                  className={`w-full rounded-lg border p-2.5 text-left text-xs transition-colors ${
-                    snap.id === activeId
-                      ? 'border-primary bg-surface-selected'
-                      : 'border-border-subtle bg-surface-app hover:bg-surface-raised'
-                  }`}
-                  onClick={() => {
-                    setSelectedId(snap.id);
-                    setCorrectionOpen(false);
-                  }}
-                  type="button"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-text-primary">{snap.title}</span>
-                    <Badge variant="outline">v{snap.revision_no}</Badge>
-                  </div>
-                  <p className="mt-1 text-[11px] text-text-secondary">
-                    {snapshotKindLabels[snap.report_kind] ?? snap.report_kind} · 证据{' '}
-                    {snap.evidence_run_count} 条
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-text-tertiary">
-                    截止：{formatShortDateTime(snap.data_cutoff_at)} · {snap.created_by_name ?? '系统'}
-                  </p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </aside>
+        </Panel>
 
-        <section className="space-y-4">
+        <section className="min-w-0 space-y-5">
+          {detailQuery.isLoading && activeId && (
+            <Skeleton className="h-56 rounded-[var(--radius-panel)]" />
+          )}
+
           {detailQuery.data && (
-            <div className="space-y-3 rounded-xl border border-border-subtle bg-surface-panel p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-base font-semibold text-text-primary">
-                      {detailQuery.data.title}
-                    </h2>
-                    <Badge variant="info">v{detailQuery.data.revision_no} 只读冻结</Badge>
-                  </div>
-                  <p className="mt-1 text-xs text-text-secondary">
-                    数据截止时间：{formatShortDateTime(detailQuery.data.data_cutoff_at)} · 创建人：
-                    {detailQuery.data.created_by_name ?? '系统'}
-                  </p>
-                  {detailQuery.data.correction_reason && (
-                    <p className="mt-1 text-xs text-text-warning">
-                      更正说明：{detailQuery.data.correction_reason}
-                    </p>
-                  )}
-                  {detailQuery.data.summary_notes && (
-                    <p className="mt-1 text-xs text-text-primary">
-                      汇报摘要：{detailQuery.data.summary_notes}
-                    </p>
-                  )}
-                </div>
-
+            <Panel
+              action={
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
-                    className="inline-flex h-8 items-center rounded-md border border-border-subtle bg-surface-app px-3 text-xs font-medium text-text-primary hover:bg-surface-raised"
+                    className={buttonVariants({ size: 'sm', variant: 'default' })}
                     search={{ snapshotId: detailQuery.data.id }}
                     to="/geo/dashboard/print"
                   >
+                    <PrinterIcon aria-hidden="true" className="size-3.5" />
                     打印此快照
                   </Link>
                   {canOperate && (
                     <Button
-                      onClick={() => setCorrectionOpen((prev) => !prev)}
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setCorrectionNotes(detailQuery.data?.summary_notes ?? '');
+                        setCorrectionOpen(true);
+                      }}
                       size="sm"
                       type="button"
                       variant="outline"
                     >
+                      <FileEditIcon aria-hidden="true" className="size-3.5" />
                       基于此版创建更正新版
                     </Button>
                   )}
                 </div>
-              </div>
-
-              {canOperate && correctionOpen && (
-                <div className="space-y-3 border-t border-border-subtle pt-3">
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <label className="space-y-1 text-xs">
-                      <span className="text-text-secondary">更正原因（必填）</span>
-                      <Input
-                        onChange={(e) => setCorrectionReason(e.target.value)}
-                        placeholder="例如：补录上周三遗漏的 5 条元宝观测证据"
-                        value={correctionReason}
-                      />
-                    </label>
-                    <label className="space-y-1 text-xs">
-                      <span className="text-text-secondary">新版摘要（可选）</span>
-                      <Input
-                        onChange={(e) => setCorrectionNotes(e.target.value)}
-                        placeholder="留空则沿用上一版本摘要"
-                        value={correctionNotes}
-                      />
-                    </label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      disabled={reviseMutation.isPending}
-                      onClick={() => reviseMutation.mutate()}
-                      size="sm"
-                      type="button"
-                    >
-                      {reviseMutation.isPending ? '正在生成新版…' : '生成更正新版'}
-                    </Button>
-                    <Button
-                      onClick={() => setCorrectionOpen(false)}
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                    >
-                      取消
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
+              }
+              title={detailQuery.data.title}
+            >
+              <KeyValueList
+                items={[
+                  {
+                    label: '版本状态',
+                    value: (
+                      <Badge variant="info">
+                        v{detailQuery.data.revision_no} · 冻结只读
+                      </Badge>
+                    ),
+                  },
+                  {
+                    label: '统计周期',
+                    value: `${formatShortDateTime(detailQuery.data.period_from)} — ${formatShortDateTime(detailQuery.data.period_to)}`,
+                  },
+                  {
+                    label: '数据截止',
+                    value: formatShortDateTime(detailQuery.data.data_cutoff_at),
+                  },
+                  {
+                    label: '证据样本',
+                    value: `${detailQuery.data.evidence_run_count} 条`,
+                  },
+                  {
+                    label: '创建人',
+                    value: detailQuery.data.created_by_name ?? '系统',
+                  },
+                  ...(detailQuery.data.correction_reason
+                    ? [{ label: '更正原因', value: <span className="text-warning">{detailQuery.data.correction_reason}</span> }]
+                    : []),
+                  ...(detailQuery.data.summary_notes
+                    ? [{ label: '本期摘要', value: detailQuery.data.summary_notes }]
+                    : []),
+                ]}
+              />
+            </Panel>
           )}
 
           {frozenPayload && (
@@ -238,6 +256,70 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
           )}
         </section>
       </div>
+
+      {canOperate && detailQuery.data && (
+        <Dialog onOpenChange={setCorrectionOpen} open={correctionOpen}>
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>创建报告更正版本</DialogTitle>
+              <DialogDescription>
+                保留原始冻结快照不可变，并说明新版本更正原因与更新后的汇报摘要。
+              </DialogDescription>
+            </DialogHeader>
+            {errorMsg && <InlineBanner tone="danger">{errorMsg}</InlineBanner>}
+            <div className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-xs">
+                  <span className="font-medium text-text-secondary">原始报告</span>
+                  <Input
+                    readOnly
+                    value={`${detailQuery.data.title} · v${detailQuery.data.revision_no}`}
+                  />
+                </label>
+                <label className="space-y-1.5 text-xs">
+                  <span className="font-medium text-text-secondary">新版本</span>
+                  <Input readOnly value={`v${detailQuery.data.revision_no + 1}`} />
+                </label>
+              </div>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-text-secondary">
+                  更正原因 <span className="text-danger">*</span>
+                </span>
+                <Textarea
+                  className="min-h-24"
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                  placeholder="例如：补录上周三遗漏的 5 条元宝观测证据"
+                  value={correctionReason}
+                />
+                <span className="block text-[11px] text-text-muted">
+                  说明更正内容及其依据，原 v{detailQuery.data.revision_no} 不会被覆盖。
+                </span>
+              </label>
+              <label className="block space-y-1.5 text-xs">
+                <span className="font-medium text-text-secondary">更新摘要（可选）</span>
+                <Textarea
+                  className="min-h-24"
+                  onChange={(e) => setCorrectionNotes(e.target.value)}
+                  placeholder="留空则沿用上一版本摘要"
+                  value={correctionNotes}
+                />
+              </label>
+            </div>
+            <DialogFooter>
+              <Button onClick={() => setCorrectionOpen(false)} type="button" variant="outline">
+                取消
+              </Button>
+              <Button
+                disabled={reviseMutation.isPending}
+                onClick={() => reviseMutation.mutate()}
+                type="button"
+              >
+                {reviseMutation.isPending ? '正在生成新版…' : '生成更正新版'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <LeadershipEvidenceDrawer
         onClose={() => setEvidenceSelection(null)}

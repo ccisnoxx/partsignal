@@ -85,11 +85,11 @@ function ContentVersionDetailView({ detail }: { detail: ContentVersionDetail }) 
     <article aria-labelledby="content-version-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">内容版本 v{content.version}</p>
+          <p className="type-eyebrow">CONTENT VERSION v{content.version}</p>
           <h1 className="break-words type-page-title" id="content-version-title">
             {content.title}
           </h1>
-          <p className="text-text-secondary">
+          <p className="text-[13px] text-text-secondary">
             历史版本、AI 版本、审核版本与当前版本均只读；修改必须回到所属任务创建新修订。
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -104,7 +104,7 @@ function ContentVersionDetailView({ detail }: { detail: ContentVersionDetail }) 
         <ContentTaskLink taskId={content.task_id} />
       </header>
 
-      <div className="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
+      <div className="min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <DetailSection title="内容摘要">
           <p className="break-words text-text-primary">{content.summary}</p>
           <div aria-label="内容标签" className="mt-3 flex flex-wrap gap-2">

@@ -65,6 +65,7 @@ function PublishedContentIssueListPage({
     <section aria-labelledby="published-content-issues-title" className="space-y-5">
       <PageHeader
         description="处理公开页面异常、跟进修复任务，并查看不可变的解决历史。"
+        eyebrow="CONTENT ISSUES"
         title="发布内容问题"
         titleId="published-content-issues-title"
       />

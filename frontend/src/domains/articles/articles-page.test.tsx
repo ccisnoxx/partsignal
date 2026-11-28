@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/shared/api/client';
+import { ArticleDetailPage } from './article-detail-page';
 import { ArticlesListPage } from './articles-list-page';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -82,5 +83,139 @@ describe('ArticlesListPage', () => {
     const openBtn = await screen.findByRole('button', { name: '粘贴 / 录入文章' });
     await userEvent.click(openBtn);
     await waitFor(() => expect(screen.getByText('关联产品 *')).toBeInTheDocument());
+  });
+
+  it('系统 AI 生成草稿支持管理员模型选择与 ENGINEER 权限边界提示并发送 Idempotency-Key', async () => {
+    const productId = '20000000-0000-4000-8000-000000000001';
+    const modelId = '40000000-0000-4000-8000-000000000001';
+    const get = vi.spyOn(api, 'GET').mockImplementation(async (path: string) => {
+      if (path === '/api/v1/articles') {
+        return { data: { items: [], page: 1, page_size: 20, total: 0 }, response: new Response(null, { status: 200 }) } as never;
+      }
+      if (path === '/api/v1/products') {
+        return {
+          data: { items: [{ id: productId, brand: 'PartSignal', part_number: 'PS-OPA2333' }], page: 1, page_size: 100, total: 1 },
+          response: new Response(null, { status: 200 }),
+        } as never;
+      }
+      if (path === '/api/v1/platform-profiles') {
+        return { data: { items: [] }, response: new Response(null, { status: 200 }) } as never;
+      }
+      throw new Error(`不应请求管理员接口 ${path}`);
+    });
+    const post = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: {
+        id: '10000000-0000-4000-8000-000000000099',
+        title: 'AI 生成草稿标题',
+        origin_type: 'SYSTEM_AI',
+        current_revision: 1,
+      },
+      response: new Response(null, { status: 201 }),
+    } as never);
+
+    const onArticleCreated = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ArticlesListPage canOperate csrfToken="csrf-1" isAdmin={false} onArticleCreated={onArticleCreated} />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: '系统 AI 生成草稿' }));
+    expect(await screen.findByText(/仅限管理员读取/)).toBeInTheDocument();
+    expect(get).not.toHaveBeenCalledWith('/api/v1/ai-channels', expect.anything());
+
+    await userEvent.selectOptions(screen.getByLabelText('生成草稿关联产品'), productId);
+    await userEvent.type(screen.getByLabelText('AI 模型 ID'), modelId);
+    await userEvent.click(screen.getByRole('button', { name: '生成系统草稿' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith(
+      '/api/v1/articles/generate-draft',
+      expect.objectContaining({
+        params: {
+          header: expect.objectContaining({
+            'X-CSRF-Token': 'csrf-1',
+            'Idempotency-Key': expect.stringMatching(/^article-draft-/),
+          }),
+        },
+        body: expect.objectContaining({
+          product_id: productId,
+          ai_model_id: modelId,
+        }),
+      }),
+    ));
+    expect(onArticleCreated).toHaveBeenCalledWith('10000000-0000-4000-8000-000000000099');
+  });
+
+  it('ArticleDetailPage 支持 Markdown 正文修订并在 409 冲突时保留用户输入', async () => {
+    const articleId = '10000000-0000-4000-8000-000000000001';
+    vi.spyOn(api, 'GET').mockImplementation(async (path: string) => {
+      if (path === '/api/v1/articles/{article_id}') {
+        return {
+          data: {
+            id: articleId,
+            product_id: '20000000-0000-4000-8000-000000000001',
+            product_label: 'PartSignal PS-OPA2333',
+            parent_article_id: null,
+            title: '原始文章标题',
+            summary: '原始摘要',
+            body_markdown: '# 原始正文',
+            target_keywords: ['低功耗运放'],
+            origin_type: 'HUMAN',
+            external_model_name: null,
+            status: 'DRAFT',
+            current_revision: 1,
+            revision: 2,
+            owner_id: '30000000-0000-4000-8000-000000000001',
+            owner_name: '运营同学',
+            created_by: '30000000-0000-4000-8000-000000000001',
+            updated_by: '30000000-0000-4000-8000-000000000001',
+            source_content_task_id: null,
+            source_content_version_id: null,
+            publication_count: 0,
+            verified_publication_count: 0,
+            created_at: '2026-11-28T00:00:00Z',
+            updated_at: '2026-11-28T00:00:00Z',
+            revisions: [{
+              id: '50000000-0000-4000-8000-000000000001',
+              article_id: articleId,
+              revision_no: 1,
+              title: '原始文章标题',
+              summary: '原始摘要',
+              body_markdown: '# 原始正文',
+              content_hash: 'abcdef1234567890',
+              change_summary: '初始录入',
+              created_by: '30000000-0000-4000-8000-000000000001',
+              created_by_name: '运营同学',
+              created_at: '2026-11-28T00:00:00Z',
+            }],
+            publications: [],
+            ai_generation_snapshots: [],
+          },
+          response: new Response(null, { status: 200 }),
+        } as never;
+      }
+      return { data: { items: [] }, response: new Response(null, { status: 200 }) } as never;
+    });
+    vi.spyOn(api, 'PATCH').mockResolvedValue({
+      error: { error: { code: 'REVISION_CONFLICT', message: 'revision 已变化', request_id: 'req-409' } },
+      response: new Response(null, { status: 409 }),
+    } as never);
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ArticleDetailPage articleId={articleId} canOperate csrfToken="csrf-1" />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(await screen.findByRole('button', { name: '编辑正文' }));
+    const titleInput = screen.getByLabelText('编辑文章标题');
+    await userEvent.clear(titleInput);
+    await userEvent.type(titleInput, '本地修订后的新标题');
+    await userEvent.click(screen.getByRole('button', { name: '保存新修订' }));
+
+    expect(await screen.findByText('检测到 revision 冲突')).toBeInTheDocument();
+    expect(screen.getByLabelText('编辑文章标题')).toHaveValue('本地修订后的新标题');
   });
 });

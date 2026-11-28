@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline } from '@/design-system/workspace/timeline';
 import type { components } from '@/shared/api/generated/schema';
@@ -39,6 +40,8 @@ import {
   productsKeys,
   updateProduct,
 } from './product.api';
+import { ProductMaterialsSection } from './product-materials-section';
+import { ProductPromptCopyDialogButton } from './product-prompt-copy-dialog';
 import {
   contentStageRegistry,
   formatProductRate,
@@ -68,12 +71,18 @@ import {
 type ProductList = components['schemas']['ProductList'];
 
 type ProductDetailPageProps = {
+  canOperate?: boolean;
   csrfToken: string | null;
   onDeleted: () => Promise<void>;
   productId: string;
 };
 
-function ProductDetailPage({ csrfToken, onDeleted, productId }: ProductDetailPageProps) {
+function ProductDetailPage({
+  canOperate = true,
+  csrfToken,
+  onDeleted,
+  productId,
+}: ProductDetailPageProps) {
   const queryClient = useQueryClient();
   const detail = useQuery(productDetailQueryOptions(productId));
   const [updateOpen, setUpdateOpen] = useState(false);
@@ -148,19 +157,28 @@ function ProductDetailPage({ csrfToken, onDeleted, productId }: ProductDetailPag
     <article className="min-w-0 space-y-4" aria-labelledby="product-detail-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">产品详情</p>
+          <p className="type-eyebrow">PRODUCT KNOWLEDGE</p>
           <h1 className="break-words font-mono type-page-title" id="product-detail-title">
             {product.part_number}
           </h1>
-          <p className="break-words text-text-secondary">{product.brand} · {product.category}</p>
+          <p className="break-words text-[13px] text-text-secondary">{product.brand} · {product.category}</p>
         </div>
-        <div className="min-w-0 sm:min-w-64">
-          <RowActions
-            objectLabel={product.part_number}
-            onCommand={handleCommand}
-            overflow={overflow}
-            primary={primary}
-          />
+        <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+          {canOperate && (
+            <ProductPromptCopyDialogButton
+              csrfToken={csrfToken}
+              productId={product.id}
+              productLabel={`${product.brand} ${product.part_number}`}
+            />
+          )}
+          <div className="min-w-0 sm:min-w-52">
+            <RowActions
+              objectLabel={product.part_number}
+              onCommand={handleCommand}
+              overflow={overflow}
+              primary={primary}
+            />
+          </div>
         </div>
       </header>
 
@@ -168,7 +186,7 @@ function ProductDetailPage({ csrfToken, onDeleted, productId }: ProductDetailPag
         <InlineError error={remove.error} onClose={() => remove.reset()} />
       )}
 
-      <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <DetailSection title="摘要" description="服务端投影的当前产品阶段与可尝试动作。">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <SummaryItem label="产品状态">
@@ -234,12 +252,18 @@ function ProductDetailPage({ csrfToken, onDeleted, productId }: ProductDetailPag
             />
           </div>
           <a
-            className="mt-3 inline-flex min-h-11 items-center rounded-md border border-border-default px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="mt-3 inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 py-1.5 text-[13px] font-medium text-text-primary transition-colors hover:bg-surface-raised focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             href={`/products/${encodeURIComponent(product.id)}/facts/versions?page=1&pageSize=20`}
           >
             查看完整事实版本历史
           </a>
         </DetailSection>
+
+        <ProductMaterialsSection
+          canOperate={canOperate}
+          csrfToken={csrfToken}
+          productId={product.id}
+        />
 
         <DetailSection title="内容任务">
           <CompactSummary countLabel="任务数量" count={detail.data.content.task_count}>
@@ -303,6 +327,10 @@ function ProductDetailPage({ csrfToken, onDeleted, productId }: ProductDetailPag
           />
         </DetailSection>
       </div>
+
+      <InlineBanner tone="neutral">
+        外发底线：只有标记为 <strong>PUBLIC</strong> 的产品事实正文才允许通过外部 AI 复制包或系统 AI 渠道外发；规格书附件默认保持 INTERNAL 仅限内部查阅下载。
+      </InlineBanner>
 
       {updateOpen && (
         <ProductUpdateDialog

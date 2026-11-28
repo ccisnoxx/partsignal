@@ -72,11 +72,11 @@ function FactVersionDetailView({
     <article aria-labelledby="fact-version-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">事实版本快照</p>
+          <p className="type-eyebrow">FACT VERSION SNAPSHOT</p>
           <h1 className="break-words font-mono type-page-title" id="fact-version-title">
             FactVersion v{version.version}
           </h1>
-          <p className="text-text-secondary">
+          <p className="text-[13px] text-text-secondary">
             此版本已经冻结；任何修改都必须创建新的事实版本。
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -87,7 +87,7 @@ function FactVersionDetailView({
         <FactVersionNavigation productId={productId} />
       </header>
 
-      <div className="min-w-0 overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
+      <div className="min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <DetailSection
           description="Markdown 是该版本冻结时的权威正文，只可阅读。"
           title="事实 Markdown 快照"

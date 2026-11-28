@@ -23,7 +23,7 @@ function MarkdownPreview({ ariaLabel = 'Markdown 预览', className, value }: Ma
     <article
       aria-label={ariaLabel}
       className={cn(
-        'max-h-[36rem] min-h-72 min-w-0 overflow-auto p-4 text-sm leading-6 text-text-primary',
+        'max-h-[38rem] min-h-72 min-w-0 overflow-auto p-5 text-[13.5px] leading-8 text-text-secondary',
         'focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:outline-none',
         className,
       )}
@@ -32,16 +32,16 @@ function MarkdownPreview({ ariaLabel = 'Markdown 预览', className, value }: Ma
       <ReactMarkdown
         components={{
           a: ({ children, href, title }) => <a className="text-primary underline underline-offset-2" href={href} title={title}>{children}</a>,
-          blockquote: ({ children }) => <blockquote className="my-3 border-l-2 border-border-strong pl-3 text-text-secondary">{children}</blockquote>,
-          code: ({ children }) => <code className="rounded bg-surface-raised px-1 py-0.5 font-mono text-[0.8125rem]">{children}</code>,
-          h1: ({ children }) => <h1 className="mt-5 mb-3 text-2xl font-semibold first:mt-0">{children}</h1>,
-          h2: ({ children }) => <h2 className="mt-5 mb-2 text-xl font-semibold first:mt-0">{children}</h2>,
-          h3: ({ children }) => <h3 className="mt-4 mb-2 text-lg font-semibold first:mt-0">{children}</h3>,
+          blockquote: ({ children }) => <blockquote className="my-4 border-l-[3px] border-[#c5d5f7] pl-4 text-text-secondary">{children}</blockquote>,
+          code: ({ children }) => <code className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-text-primary">{children}</code>,
+          h1: ({ children }) => <h1 className="mt-5 mb-3 text-xl font-semibold text-text-primary first:mt-0">{children}</h1>,
+          h2: ({ children }) => <h2 className="mt-5 mb-2.5 text-[17px] font-semibold text-text-primary first:mt-0">{children}</h2>,
+          h3: ({ children }) => <h3 className="mt-4 mb-2 text-sm font-semibold text-text-primary first:mt-0">{children}</h3>,
           li: ({ children }) => <li className="ml-5">{children}</li>,
-          ol: ({ children }) => <ol className="my-3 list-decimal space-y-1">{children}</ol>,
-          p: ({ children }) => <p className="my-3 first:mt-0 last:mb-0">{children}</p>,
-          pre: ({ children }) => <pre className="my-3 overflow-x-auto rounded-lg bg-surface-raised p-3 font-mono text-[0.8125rem]">{children}</pre>,
-          ul: ({ children }) => <ul className="my-3 list-disc space-y-1">{children}</ul>,
+          ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5">{children}</ol>,
+          p: ({ children }) => <p className="my-3.5 first:mt-0 last:mb-0">{children}</p>,
+          pre: ({ children }) => <pre className="my-4 overflow-x-auto rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-4 font-mono text-xs leading-6 text-text-primary">{children}</pre>,
+          ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5">{children}</ul>,
         }}
         disallowedElements={blockedPreviewElements}
         rehypePlugins={previewPlugins}
@@ -196,14 +196,14 @@ function MarkdownEditor({
   const lines = value.split('\n').length;
 
   return (
-    <section aria-label={ariaLabel} className={cn('min-w-0 overflow-hidden rounded-xl border border-border-default bg-surface-panel', className)}>
+    <section aria-label={ariaLabel} className={cn('min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-default bg-surface-panel', className)}>
       {conflict && (
-        <div className="flex flex-col gap-3 border-b border-danger/30 bg-danger/5 p-3 sm:flex-row sm:items-center sm:justify-between" role="alert">
+        <div className="flex flex-col gap-3 border-b border-danger-border bg-danger-surface p-3.5 sm:flex-row sm:items-center sm:justify-between" role="alert">
           <div>
             <p className="font-medium text-danger">检测到 revision 冲突</p>
-            <p className="mt-1 text-sm text-text-secondary">{conflict.message}</p>
+            <p className="mt-1 text-xs text-text-secondary">{conflict.message}</p>
           </div>
-          <Button onClick={conflict.onReload} type="button" variant="outline">重新加载最新版本</Button>
+          <Button onClick={conflict.onReload} size="sm" type="button" variant="outline">重新加载最新版本</Button>
         </div>
       )}
       <Tabs
@@ -212,17 +212,18 @@ function MarkdownEditor({
         }}
         value={mode}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-raised px-3 py-2">
-          <TabsList aria-label="编辑模式" variant="line">
-            <TabsTrigger className="text-text-secondary" value="edit">编辑</TabsTrigger>
-            <TabsTrigger className="text-text-secondary" value="split">分屏</TabsTrigger>
-            <TabsTrigger className="text-text-secondary" value="preview">预览</TabsTrigger>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-raised px-4 py-1.5">
+          <TabsList aria-label="编辑模式" className="w-auto border-b-0" variant="line">
+            <TabsTrigger className="py-2 text-xs text-text-secondary" value="edit">编辑</TabsTrigger>
+            <TabsTrigger className="py-2 text-xs text-text-secondary" value="split">分屏</TabsTrigger>
+            <TabsTrigger className="py-2 text-xs text-text-secondary" value="preview">预览</TabsTrigger>
           </TabsList>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-            {readOnly && <span className="rounded-full border border-border-default px-2 py-0.5">只读快照</span>}
-            {!readOnly && dirty && <span className="rounded-full bg-warning/15 px-2 py-0.5 text-text-primary">未保存</span>}
+          <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+            {readOnly && <span className="rounded-[5px] bg-[#f0f3f7] px-2 py-0.5 text-[11px] text-text-secondary">只读快照</span>}
+            {!readOnly && dirty && <span className="rounded-[5px] bg-warning-surface px-2 py-0.5 text-[11px] font-medium text-warning">未保存</span>}
+            {!readOnly && !dirty && <span className="text-[11px] text-success">已同步</span>}
             {revision !== undefined && <span>Revision {revision}</span>}
-            <span>{characters} 字符 · {lines} 行</span>
+            <span className="tabular-nums">{characters} 字符 · {lines} 行</span>
           </div>
         </div>
         <TabsContent className="mt-0" value="edit">

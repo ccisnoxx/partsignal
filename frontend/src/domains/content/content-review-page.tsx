@@ -232,11 +232,11 @@ function ContentReviewWorkspace({
     <article className="min-w-0 space-y-4" aria-labelledby="content-review-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-label text-text-muted">内容审核</p>
+          <p className="type-eyebrow">CONTENT REVIEW</p>
           <h1 className="break-words type-page-title" id="content-review-title">
             {context.content.title}
           </h1>
-          <p className="break-words text-text-secondary">
+          <p className="break-words text-[13px] text-text-secondary">
             内容版本 v{context.content.version} · {context.content.source_type === 'AI' ? 'AI 初稿' : '人工内容'}
           </p>
         </div>

@@ -13,7 +13,7 @@ function TableToolbar({ actions, chips, children, className }: TableToolbarProps
   return (
     <div
       className={cn(
-        'space-y-2.5 rounded-xl border border-border-subtle bg-surface-panel p-3 shadow-[var(--shadow-panel)]',
+        'space-y-2.5 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-3 shadow-[var(--shadow-panel)]',
         className,
       )}
     >

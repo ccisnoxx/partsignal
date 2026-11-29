@@ -32,7 +32,7 @@ function Timeline({ className, emptyMessage = '暂无记录', items }: TimelineP
             aria-hidden="true"
             className={cn(
               'absolute top-1 -left-[5px] size-[9px] rounded-full ring-2 ring-surface-panel',
-              index === 0 ? 'bg-primary' : 'bg-[#d9e3f2]',
+              index === 0 ? 'bg-primary' : 'bg-border-strong/60',
             )}
           />
           <div className="flex flex-wrap items-start justify-between gap-2">

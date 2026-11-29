@@ -5,7 +5,7 @@ import { TrendLineChart } from '@/design-system/data-viz/data-viz';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Badge } from '@/design-system/primitives/badge';
 import { buttonVariants } from '@/design-system/primitives/button';
-import { MetricCard, MetricGrid, Panel } from '@/design-system/workspace/panel';
+import { MetricStrip, MetricStripItem, Panel } from '@/design-system/workspace/panel';
 import { cn } from '@/shared/lib/utils';
 import type { LeadershipDashboard, LeadershipRateMetric } from './leadership-dashboard.api';
 import type { EvidenceSelection } from './leadership-evidence-drawer';
@@ -88,18 +88,11 @@ export function LeadershipDashboardView({
         </InlineBanner>
       )}
 
-      {/* 4 个核心效果卡片 */}
+      {/* 4 个核心效果指标（瑞士一体分隔指标带） */}
       <section aria-label="核心效果指标" className="space-y-2.5">
-        <MetricGrid columns={4}>
-          <MetricCard
-            badge={
-              <Badge variant="info">
-                {cards.perspective === 'SINGLE_PRODUCT'
-                  ? `单产品：${cards.selected_product_label ?? '指定产品'}`
-                  : '公司总览'}
-              </Badge>
-            }
-            featured
+        <MetricStrip columns={4}>
+          <MetricStripItem
+            accent="primary"
             footer={
               cards.perspective === 'COMPANY' ? (
                 <div className="space-y-0.5 tabular-nums">
@@ -120,22 +113,28 @@ export function LeadershipDashboardView({
               )
             }
             label="自然提及率"
+            meta={
+              cards.perspective === 'SINGLE_PRODUCT'
+                ? `单产品：${cards.selected_product_label ?? '指定产品'}`
+                : '公司总览'
+            }
             subline={<RateSubline metric={cards.natural_mention_rate} />}
             value={formatRate(cards.natural_mention_rate.rate)}
           />
 
-          <MetricCard
-            badge={<Badge variant="success">回答级去重</Badge>}
+          <MetricStripItem
+            accent="success"
             footer={`未完整检查引用：${cards.citation_unobserved_count} 条（单独列示，不计为未命中）`}
             label="文章引用命中率"
+            meta="回答级去重"
             subline={<RateSubline metric={cards.article_citation_hit_rate} />}
             value={formatRate(cards.article_citation_hit_rate.rate)}
           />
 
-          <MetricCard
-            badge={<Badge variant="outline">固定核心问题</Badge>}
+          <MetricStripItem
             footer="未采样问题不解释为无效果"
             label="核心问题命中覆盖"
+            meta="固定核心问题"
             subline={
               <div className="space-y-0.5 text-xs tabular-nums text-text-secondary">
                 <p>覆盖率：{formatRate(cards.core_question_coverage.coverage_rate)}</p>
@@ -155,10 +154,10 @@ export function LeadershipDashboardView({
             }
           />
 
-          <MetricCard
-            badge={<Badge variant="outline">去重发布 URL</Badge>}
+          <MetricStripItem
             footer={cards.first_cited_articles.note}
             label="首次被引文章数"
+            meta="去重发布 URL"
             subline={
               <span className="tabular-nums text-text-secondary">
                 本期累计被引发布数：{cards.first_cited_articles.total_cited_publications_in_period}
@@ -171,9 +170,9 @@ export function LeadershipDashboardView({
               </>
             }
           />
-        </MetricGrid>
+        </MetricStrip>
 
-        <p className="flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
+        <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
           <HelpCircleIcon aria-hidden="true" className="size-3.5 shrink-0 text-text-tertiary" />
           <span>
             固定核心自然问题 · {quality.completed_valid_count} 条有效回答 ·{' '}
@@ -187,20 +186,20 @@ export function LeadershipDashboardView({
         <Panel
           action={
             !isPrint && onGranularityChange ? (
-              <div className="inline-flex items-center rounded-[7px] bg-surface-raised p-1">
-                {(['WEEK', 'DAY'] as const).map((mode) => (
+              <div className="inline-flex items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5">
+                {(['DAY', 'WEEK'] as const).map((mode) => (
                   <button
                     className={cn(
-                      'rounded-[5px] px-2.5 py-1 text-[11px] font-medium transition-colors',
+                      'rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors',
                       data.bucket_granularity === mode
-                        ? 'bg-surface-panel text-text-primary shadow-[0_1px_4px_rgba(18,34,59,0.08)]'
+                        ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                         : 'text-text-muted hover:text-text-primary',
                     )}
                     key={mode}
                     onClick={() => onGranularityChange(mode)}
                     type="button"
                   >
-                    {mode === 'WEEK' ? '按周' : '按日'}
+                    {mode === 'DAY' ? '按日' : '按周'}
                   </button>
                 ))}
               </div>
@@ -224,10 +223,10 @@ export function LeadershipDashboardView({
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-border-subtle text-text-tertiary">
-                      <th className="py-2 pr-3 font-medium">时间桶</th>
-                      <th className="py-2 pr-3 font-medium">自然提及率</th>
-                      <th className="py-2 pr-3 font-medium">样本状态</th>
-                      <th className="py-2 font-medium">文章引用命中率</th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">时间桶</th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">自然提及率</th>
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">提及率图示</th>
+                      <th className="py-2 font-medium whitespace-nowrap">文章引用命中率</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -244,7 +243,7 @@ export function LeadershipDashboardView({
                           {bucket.natural_mention_rate === null || bucket.natural_mention_rate === undefined ? (
                             <span className="text-text-tertiary">— 断线（暂无样本）</span>
                           ) : (
-                            <div className="h-2 w-28 overflow-hidden rounded-full bg-[#edf1f7]">
+                            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-chart-track">
                               <div
                                 className="h-full rounded-full bg-[var(--chart-1)]"
                                 style={{ width: `${Math.round(bucket.natural_mention_rate * 100)}%` }}
@@ -300,10 +299,10 @@ export function LeadershipDashboardView({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              'inline-flex size-6 items-center justify-center rounded-[7px] text-[11px] font-semibold',
+                              'inline-flex size-6 items-center justify-center rounded-[6px] text-[11px] font-semibold',
                               idx % 2 === 0
-                                ? 'bg-[#ecf3ff] text-[#3764b2]'
-                                : 'bg-[#e8f5ee] text-[#247e60]',
+                                ? 'bg-info-surface text-info'
+                                : 'bg-success-surface text-success',
                             )}
                           >
                             {row.platform_name.slice(0, 1)}
@@ -321,9 +320,9 @@ export function LeadershipDashboardView({
                       <div className="space-y-1.5">
                         <div className="flex items-center gap-2.5 text-[11px]">
                           <span className="w-8 shrink-0 text-text-muted">提及</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#edf1f7]">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-chart-track">
                             <div
-                              className="h-full rounded-full bg-[var(--chart-1)]"
+                              className="h-full rounded-full bg-[var(--chart-1)] transition-[width] duration-200 ease-out"
                               style={{ width: `${mentionPct}%` }}
                             />
                           </div>
@@ -333,9 +332,9 @@ export function LeadershipDashboardView({
                         </div>
                         <div className="flex items-center gap-2.5 text-[11px]">
                           <span className="w-8 shrink-0 text-text-muted">引用</span>
-                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#edf1f7]">
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-chart-track">
                             <div
-                              className="h-full rounded-full bg-[var(--chart-2)]"
+                              className="h-full rounded-full bg-[var(--chart-2)] transition-[width] duration-200 ease-out"
                               style={{ width: `${citePct}%` }}
                             />
                           </div>
@@ -360,7 +359,7 @@ export function LeadershipDashboardView({
                 })}
               </div>
 
-              <div className="rounded-r-[7px] border-l-[3px] border-[#c5d5f7] bg-[#f8fafc] px-4 py-3 text-xs leading-relaxed text-text-secondary">
+              <div className="rounded-r-[var(--radius-control)] border-l-2 border-info-border bg-surface-raised/70 px-4 py-3 text-xs leading-relaxed text-text-secondary">
                 不同平台与采集方式（人工/API/浏览器）均独立分项统计，便于安排下一轮内容与采样工作。
               </div>
             </div>
@@ -391,24 +390,24 @@ export function LeadershipDashboardView({
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-y border-border-subtle bg-surface-raised text-[11px] text-text-tertiary">
-                    <th className="px-4 py-3 font-medium">文章与发布链接</th>
-                    <th className="px-3 py-3 font-medium">平台</th>
-                    <th className="px-3 py-3 font-medium">核验状态</th>
-                    <th className="px-3 py-3 font-medium">被引样本</th>
-                    <th className="px-3 py-3 font-medium">首次观察</th>
-                    {!isPrint && <th className="px-4 py-3 text-right font-medium">证据</th>}
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">文章与发布链接</th>
+                    <th className="px-3 py-3 font-medium whitespace-nowrap">平台</th>
+                    <th className="px-3 py-3 font-medium whitespace-nowrap">核验状态</th>
+                    <th className="px-3 py-3 font-medium whitespace-nowrap">被引样本</th>
+                    <th className="px-3 py-3 font-medium whitespace-nowrap">首次观察</th>
+                    {!isPrint && <th className="px-4 py-3 text-right font-medium whitespace-nowrap">证据</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-subtle">
                   {data.article_performance.map((row) => (
-                    <tr className="hover:bg-[#fafcff]" key={row.article_publication_id}>
+                    <tr className="hover:bg-surface-hover" key={row.article_publication_id}>
                       <td className="px-4 py-3.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-medium text-text-primary">{row.article_title}</span>
                           {row.is_first_cited_in_period && <Badge variant="success">本期首次被引</Badge>}
                         </div>
                         <a
-                          className="mt-1 block max-w-md truncate font-mono text-[11px] text-primary hover:underline"
+                          className="mt-1 block max-w-[18rem] truncate font-mono text-[11px] text-primary hover:underline xl:max-w-[22rem]"
                           href={row.final_url}
                           rel="noreferrer"
                           target="_blank"
@@ -435,7 +434,7 @@ export function LeadershipDashboardView({
                           {verificationStatusLabels[row.verification_status] ?? row.verification_status}
                         </Badge>
                       </td>
-                      <td className="px-3 py-3.5 font-semibold tabular-nums text-text-primary">
+                      <td className="px-3 py-3.5 font-semibold whitespace-nowrap tabular-nums text-text-primary">
                         {row.cited_run_count} 次
                       </td>
                       <td className="px-3 py-3.5 whitespace-nowrap tabular-nums text-text-muted">
@@ -504,15 +503,15 @@ export function LeadershipDashboardView({
                             cell.failed_count === 0;
                           const hit = cell.mention_hit_count > 0;
                           const cellTone = unsampled
-                            ? 'bg-[#f1f4f8] text-text-muted'
+                            ? 'bg-neutral-surface text-text-muted'
                             : hit
-                              ? 'bg-[#def0e9] text-[#087760] hover:bg-[#cde9df]'
-                              : 'bg-[#f0f2f6] text-text-secondary hover:bg-[#e5e9f0]';
+                              ? 'border border-success-border/70 bg-success-surface text-success hover:brightness-95'
+                              : 'border border-border-subtle bg-surface-raised text-text-secondary hover:bg-neutral-surface';
 
                           return (
                             <td className="px-1.5 py-2 text-center align-middle" key={cell.surface_id}>
                               {unsampled ? (
-                                <span className="inline-block rounded-[5px] bg-[#f1f4f8] px-2 py-1.5 text-[11px] text-text-muted">
+                                <span className="inline-block rounded-[5px] bg-neutral-surface px-2 py-1.5 text-[11px] text-text-muted">
                                   未采样
                                 </span>
                               ) : clickable ? (
@@ -605,7 +604,7 @@ export function LeadershipDashboardView({
 
       <section className="grid gap-4 md:grid-cols-2">
         <Panel
-          action={<Badge variant="secondary">独立展示，不计入自然提及率</Badge>}
+          action={<span className="text-[11px] text-text-tertiary">独立展示，不计入自然提及率</span>}
           title="品牌 / 型号定向问题"
         >
           <p className="text-xs leading-relaxed tabular-nums text-text-secondary">
@@ -618,7 +617,7 @@ export function LeadershipDashboardView({
         </Panel>
 
         <Panel
-          action={<Badge variant="secondary">独立展示，不计入自然提及率</Badge>}
+          action={<span className="text-[11px] text-text-tertiary">独立展示，不计入自然提及率</span>}
           title="文章定位核查"
         >
           <p className="text-xs leading-relaxed tabular-nums text-text-secondary">

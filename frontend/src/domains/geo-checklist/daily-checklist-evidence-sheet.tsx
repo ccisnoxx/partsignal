@@ -127,7 +127,7 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
               )}
 
               {record.answer_text ? (
-                <blockquote className="max-h-72 overflow-y-auto border-l-[3px] border-[#c5d5f7] bg-[#fbfcff] py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
+                <blockquote className="max-h-72 overflow-y-auto border-l-2 border-info-border bg-surface-raised/60 py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
                   {record.answer_text}
                 </blockquote>
               ) : (
@@ -195,7 +195,7 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                             {linkStatusLabels[link.link_status] ?? link.link_status}
                           </Badge>
                         </div>
-                        <p className="break-all font-mono text-[11px] text-[#567194]">
+                        <p className="break-all font-mono text-[11px] text-text-muted">
                           {link.citation_url}
                         </p>
                       </li>

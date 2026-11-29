@@ -280,4 +280,21 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: '展开侧边栏' })).toHaveAttribute('aria-expanded', 'false');
     expect(within(mainNavigation).getByRole('link', { name: '效果总览' })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('快捷导航命令面板支持 ⌘K 打开、过滤角色可见入口并跳转', async () => {
+    vi.spyOn(api, 'GET').mockImplementation(() => new Promise(() => undefined));
+    const router = renderRoute('/', authValue(engineer));
+    const user = userEvent.setup();
+
+    await screen.findByRole('button', { name: '打开快捷导航' });
+    await user.keyboard('{Control>}k{/Control}');
+
+    const searchInput = await screen.findByRole('textbox', { name: '搜索页面或命令' });
+    expect(screen.queryByRole('option', { name: /用户管理/ })).not.toBeInTheDocument();
+
+    await user.type(searchInput, '文章与发布');
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/articles'));
+  });
 });

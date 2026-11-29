@@ -92,7 +92,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
                   <p
                     className={cn(
                       'type-kpi text-[26px]',
-                      active ? 'text-[#14283f]' : 'text-text-muted',
+                      active ? 'text-text-primary' : 'text-text-muted',
                     )}
                   >
                     {card.value}

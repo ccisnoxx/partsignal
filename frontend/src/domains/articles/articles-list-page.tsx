@@ -17,8 +17,15 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/design-system/primitives/select';
 import { Textarea } from '@/design-system/primitives/textarea';
-import { MetricCard, MetricGrid, Panel } from '@/design-system/workspace/panel';
+import { MetricStrip, MetricStripItem, Panel } from '@/design-system/workspace/panel';
 import { api } from '@/shared/api/client';
 import { ArticleGenerateDialog } from './article-generate-dialog';
 import {
@@ -173,10 +180,24 @@ export function ArticlesListPage({
   const pageSystemAiCount = items.filter((item) => item.origin_type === 'SYSTEM_AI').length;
   const pageExternalAiCount = items.filter((item) => item.origin_type === 'EXTERNAL_AI').length;
 
+  const productFilterItems = [
+    { value: 'ALL', label: '全部产品' },
+    ...products.map((product) => ({
+      value: product.id,
+      label: `${product.brand} ${product.part_number}`,
+    })),
+  ];
+  const originFilterItems = [
+    { value: 'ALL', label: '全部来源' },
+    ...(Object.entries(originLabels) as [ArticleOriginType, string][]).map(([value, label]) => ({
+      value,
+      label,
+    })),
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="CONTENT LIBRARY"
         title="文章与发布"
         description="统一管理外部粘贴文章与系统 AI 草稿；一篇文章可登记多个平台发布 URL，并明确区分已人工登记与已核验通过。"
         actions={
@@ -184,7 +205,7 @@ export function ArticlesListPage({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={() => {
                   setCopyError(null);
                   setCopyStatus(null);
@@ -240,29 +261,35 @@ export function ArticlesListPage({
         </InlineBanner>
       )}
 
-      <MetricGrid columns={4}>
-        <MetricCard
-          featured
+      <MetricStrip columns={4}>
+        <MetricStripItem
+          accent="primary"
           label="筛选结果文章数"
           subline={`第 ${page} / ${pageCount} 页 · 每页 ${pageSize} 条`}
           value={total}
         />
-        <MetricCard
+        <MetricStripItem
           label="当前页已发布"
           subline={`可发布 ${pageReadyCount} 篇 · 本页共 ${items.length} 篇`}
           value={pagePublishedCount}
         />
-        <MetricCard
+        <MetricStripItem
+          accent="success"
           label="当前页登记 URL"
           subline={`已核验通过 ${pageVerifiedSum} 条（登记 ≠ 核验）`}
           value={pagePubUrlSum}
         />
-        <MetricCard
+        <MetricStripItem
           label="当前页来源构成"
           subline={`外部 AI ${pageExternalAiCount} · 系统 AI ${pageSystemAiCount}`}
-          value={`${items.length} 篇`}
+          value={
+            <>
+              {items.length}
+              <span className="ml-1 text-base font-normal text-text-secondary">篇</span>
+            </>
+          }
         />
-      </MetricGrid>
+      </MetricStrip>
 
       <Panel flush>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 pt-3 sm:px-6">
@@ -304,38 +331,51 @@ export function ArticlesListPage({
             value={filters.q ?? ''}
             onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
           />
-          <select
-            aria-label="按产品筛选"
-            className="h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
-            value={filters.product_id ?? ''}
-            onChange={(e) => setFilters((prev) => ({
-              ...prev,
-              product_id: e.target.value || undefined,
-              page: 1,
-            }))}
+          <Select
+            items={productFilterItems}
+            onValueChange={(next) =>
+              setFilters((prev) => ({
+                ...prev,
+                product_id: !next || next === 'ALL' ? undefined : next,
+                page: 1,
+              }))
+            }
+            value={filters.product_id ?? 'ALL'}
           >
-            <option value="">全部产品</option>
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.brand} {product.part_number}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="按来源筛选"
-            className="h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
-            value={filters.origin_type ?? ''}
-            onChange={(e) => setFilters((prev) => ({
-              ...prev,
-              origin_type: (e.target.value || undefined) as ArticleOriginType | undefined,
-              page: 1,
-            }))}
+            <SelectTrigger aria-label="按产品筛选" className="min-w-[9.5rem]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {productFilterItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            items={originFilterItems}
+            onValueChange={(next) =>
+              setFilters((prev) => ({
+                ...prev,
+                origin_type:
+                  !next || next === 'ALL' ? undefined : (next as ArticleOriginType),
+                page: 1,
+              }))
+            }
+            value={filters.origin_type ?? 'ALL'}
           >
-            <option value="">全部来源</option>
-            {(Object.entries(originLabels) as [ArticleOriginType, string][]).map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="按来源筛选" className="min-w-[8rem]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {originFilterItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           {(filters.q || filters.origin_type || filters.status || filters.product_id) && (
             <Button
               size="sm"
@@ -429,16 +469,15 @@ export function ArticlesListPage({
         </div>
 
         {!listQuery.isLoading && !listQuery.isError && total > 0 && (
-          <div className="border-t border-border-subtle px-5 py-3 sm:px-6">
-            <TablePagination
-              onPageIndexChange={(idx) => setFilters((prev) => ({ ...prev, page: idx + 1 }))}
-              onPageSizeChange={(nextSize) => setFilters((prev) => ({ ...prev, page: 1, page_size: nextSize }))}
-              pageCount={pageCount}
-              pageIndex={page - 1}
-              pageSize={pageSize}
-              totalItems={total}
-            />
-          </div>
+          <TablePagination
+            flush
+            onPageIndexChange={(idx) => setFilters((prev) => ({ ...prev, page: idx + 1 }))}
+            onPageSizeChange={(nextSize) => setFilters((prev) => ({ ...prev, page: 1, page_size: nextSize }))}
+            pageCount={pageCount}
+            pageIndex={page - 1}
+            pageSize={pageSize}
+            totalItems={total}
+          />
         )}
       </Panel>
 

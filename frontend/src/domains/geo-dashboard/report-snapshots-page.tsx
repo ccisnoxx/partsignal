@@ -143,7 +143,7 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
                       aria-current={selected ? 'true' : undefined}
                       className={cn(
                         'w-full px-5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                        selected ? 'bg-surface-selected' : 'hover:bg-[#fafcff]',
+                        selected ? 'bg-surface-selected' : 'hover:bg-surface-hover',
                       )}
                       onClick={() => {
                         setSelectedId(snap.id);

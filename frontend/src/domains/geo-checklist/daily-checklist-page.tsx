@@ -15,6 +15,13 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { EmptyState, KeyValueList, Panel } from '@/design-system/workspace/panel';
@@ -37,7 +44,14 @@ type Props = {
 };
 
 const selectClass =
-  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-secondary outline-none transition-colors hover:border-[#b6c4d7] focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+
+const categorySelectItems = [
+  { value: 'ALL', label: '全部问题类型' },
+  { value: 'NATURAL_DEMAND', label: '自然需求' },
+  { value: 'BRAND_MODEL', label: '品牌/型号' },
+  { value: 'ARTICLE_LOOKUP', label: '文章定位核查' },
+] as const;
 
 function statusBadgeTone(status: RunStatus): 'success' | 'warning' | 'info' | 'destructive' | 'secondary' {
   if (status === 'COMPLETED') return 'success';
@@ -194,7 +208,6 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           </div>
         }
         description="按固定问题完成人工查询，记录真实回答与引用，积累可比较的回答级观察样本。"
-        eyebrow="MANUAL OBSERVATION"
         title="今日监测"
       />
 
@@ -207,21 +220,21 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] lg:flex-row lg:items-center lg:justify-between lg:px-6"
         >
           <div className="space-y-1">
-            <h2 className="text-[15px] font-semibold text-text-primary">
+            <h2 className="type-section-title text-text-primary">
               {plannedTotal === 0
                 ? '当日尚未生成监测任务'
                 : completedCount >= plannedTotal
                   ? '今日核心监测已全部完成'
                   : '今天的监测正在推进'}
             </h2>
-            <p className="text-xs text-text-muted">
+            <p className="text-xs tabular-nums text-text-muted">
               {data.target_date} · 计划总数 {plannedTotal} 条 · 时区 {data.timezone}
             </p>
           </div>
 
           <div className="min-w-0 flex-1 lg:max-w-sm">
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="text-text-muted">已完成 {completedCount} / {plannedTotal} 条</span>
+              <span className="tabular-nums text-text-muted">已完成 {completedCount} / {plannedTotal} 条</span>
               <strong className="font-semibold tabular-nums text-primary">{progressPct}%</strong>
             </div>
             <div
@@ -229,22 +242,34 @@ export function DailyChecklistPage({ csrfToken }: Props) {
               aria-valuemax={100}
               aria-valuemin={0}
               aria-valuenow={progressPct}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-[#eaf0f7]"
+              className="h-1.5 w-full overflow-hidden rounded-full bg-chart-track"
               role="progressbar"
             >
               <div
-                className="h-full rounded-full bg-primary transition-all"
+                className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="warning">{data.summary.pending_count} 待采集</Badge>
-            <Badge variant="info">{data.summary.needs_review_count} 待判断</Badge>
-            <Badge variant="success">{data.summary.completed_count} 已完成</Badge>
-            <Badge variant="destructive">{data.summary.failed_count} 异常</Badge>
-          </div>
+          <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs tabular-nums">
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-text-muted">待采集</dt>
+              <dd className="font-semibold text-warning">{data.summary.pending_count}</dd>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-text-muted">待判断</dt>
+              <dd className="font-semibold text-info">{data.summary.needs_review_count}</dd>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-text-muted">已完成</dt>
+              <dd className="font-semibold text-success">{data.summary.completed_count}</dd>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <dt className="text-text-muted">异常</dt>
+              <dd className="font-semibold text-danger">{data.summary.failed_count}</dd>
+            </div>
+          </dl>
         </section>
       )}
 
@@ -305,17 +330,24 @@ export function DailyChecklistPage({ csrfToken }: Props) {
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="按问题类型筛选"
-              className={selectClass}
-              onChange={(e) => setCategoryFilter(e.target.value as PromptCategory | '')}
-              value={categoryFilter}
+            <Select
+              items={[...categorySelectItems]}
+              onValueChange={(next) =>
+                setCategoryFilter(!next || next === 'ALL' ? '' : (next as PromptCategory))
+              }
+              value={categoryFilter || 'ALL'}
             >
-              <option value="">全部问题类型</option>
-              <option value="NATURAL_DEMAND">自然需求</option>
-              <option value="BRAND_MODEL">品牌/型号</option>
-              <option value="ARTICLE_LOOKUP">文章定位核查</option>
-            </select>
+              <SelectTrigger aria-label="按问题类型筛选" className="min-w-[9.5rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {categorySelectItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
@@ -373,7 +405,7 @@ export function DailyChecklistPage({ csrfToken }: Props) {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {items.map((row) => (
-                  <tr className="hover:bg-[#fafcff]" key={row.run_id}>
+                  <tr className="hover:bg-surface-hover" key={row.run_id}>
                     <td className="max-w-md px-4 py-3.5">
                       <div className="font-medium leading-snug text-text-primary">{row.prompt_text}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">

@@ -666,7 +666,7 @@ function UserSummary({ data }: { data?: components['schemas']['UserSummary'] }) 
             key={label}
           >
             <span className="text-xs font-medium text-text-secondary">{label}</span>
-            <strong className="type-kpi mt-2 block text-[24px] text-[#14283f]">{value ?? '—'}</strong>
+            <strong className="type-kpi mt-2 block text-[24px] text-text-primary">{value ?? '—'}</strong>
           </div>
         ))}
       </div>

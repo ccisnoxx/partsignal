@@ -166,11 +166,10 @@ function ProductsListPage({
   const filtered = hasProductsFilters(search);
 
   return (
-    <section className="space-y-4" aria-labelledby="products-list-title">
+    <section className="space-y-5" aria-labelledby="products-list-title">
       <PageHeader
         actions={canOperate ? <Link className={buttonVariants()} to="/products/new">新建产品</Link> : undefined}
         description="集中管理产品事实版本、规格书附件与复核周期，进入服务端指定的下一项工作。"
-        eyebrow="PRODUCT CATALOG"
         title="产品资料"
         titleId="products-list-title"
       />

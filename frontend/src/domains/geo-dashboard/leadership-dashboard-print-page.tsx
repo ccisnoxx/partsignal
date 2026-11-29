@@ -38,7 +38,7 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-[#19385c] pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-text-primary pb-5">
         <div className="flex items-center gap-2.5">
           <BrandMark />
           <span className="font-heading text-xl font-bold tracking-tight text-text-primary">
@@ -80,7 +80,7 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
               : '正在准备汇报数据…'}
         </p>
         {isSnapshot && snapshotQuery.data?.summary_notes && (
-          <p className="rounded-r-[7px] border-l-[3px] border-[#c5d5f7] bg-[#f8fafc] px-4 py-2.5 text-xs leading-relaxed text-text-secondary">
+          <p className="rounded-r-[var(--radius-control)] border-l-2 border-info-border bg-surface-raised px-4 py-2.5 text-xs leading-relaxed text-text-secondary">
             {snapshotQuery.data.summary_notes}
           </p>
         )}

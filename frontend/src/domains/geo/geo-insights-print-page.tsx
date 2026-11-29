@@ -37,7 +37,7 @@ function GeoInsightsPrintPage({ onSearchChange, search }: GeoInsightsPrintPagePr
   const data = insights.data;
   return (
     <article className="geo-insights-print-page min-w-0 space-y-8" aria-labelledby="geo-insights-print-title">
-      <header className="geo-insights-print-header space-y-5 border-b-[2px] border-[#19385c] pb-5">
+      <header className="geo-insights-print-header space-y-5 border-b-[2px] border-text-primary pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="type-eyebrow">GEO OBSERVATORY · PRINT REPORT</p>

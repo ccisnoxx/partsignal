@@ -8,10 +8,14 @@
   --font-heading: var(--font-family-sans);
 
   --color-surface-app: var(--surface-app);
+  --color-surface-canvas: var(--surface-canvas);
   --color-surface-panel: var(--surface-panel);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-control-active: var(--surface-control-active);
+  --color-surface-hover: var(--surface-hover);
   --color-surface-overlay: var(--surface-overlay);
   --color-surface-selected: var(--surface-selected);
+  --color-neutral-surface: var(--neutral-surface);
   --color-overlay-scrim: var(--overlay-scrim);
 
   --color-text-primary: var(--text-primary);
@@ -39,9 +43,16 @@
   --color-info-surface: var(--info-surface);
   --color-info-border: var(--info-border);
 
+  --color-cta-primary: var(--cta-primary);
+  --color-cta-primary-hover: var(--cta-primary-hover);
+  --color-cta-primary-active: var(--cta-primary-active);
+  --color-cta-primary-foreground: var(--cta-primary-foreground);
+
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
+  --color-chart-grid: var(--chart-grid);
+  --color-chart-track: var(--chart-track);
 
   --color-background: var(--surface-app);
   --color-foreground: var(--text-primary);
@@ -71,72 +82,88 @@
 :root {
   color-scheme: light;
 
-  --surface-app: #f5f7fa;
+  /* Swiss Precision Editorial · Light (Architectural Alabaster + Ink Obsidian + Signal Cobalt) */
+  --surface-app: #f4f4f1;
+  --surface-canvas: #ffffff;
   --surface-panel: #ffffff;
-  --surface-raised: #f7f9fc;
+  --surface-raised: #f1f1ed;
+  --surface-control-active: #ffffff;
+  --surface-hover: #f7f7f4;
   --surface-overlay: #ffffff;
-  --surface-selected: #edf3ff;
-  --overlay-scrim: rgba(21, 37, 57, 0.32);
+  --surface-selected: #edf2fe;
+  --neutral-surface: #ecece7;
+  --overlay-scrim: rgba(15, 20, 27, 0.42);
 
-  --text-primary: #172b42;
-  --text-secondary: #475b72;
-  --text-tertiary: #63758b;
-  --text-muted: #5f7187;
-  --text-disabled: #9baec4;
-  --text-danger: #bb3b46;
+  --text-primary: #11161d;
+  --text-secondary: #3b4450;
+  --text-tertiary: #5d6775;
+  --text-muted: #525c6a;
+  --text-disabled: #9ba3af;
+  --text-danger: #be123c;
 
-  --border-subtle: #e7ecf2;
-  --border-default: #d6dfeb;
-  --border-strong: #9baec4;
-  --border-focus: #315de8;
+  --border-subtle: #e5e5e0;
+  --border-default: #d5d6d0;
+  --border-strong: #9da4ae;
+  --border-focus: #1d4ed8;
 
-  --success: #087760;
-  --success-surface: #e9f6f0;
-  --success-border: #bfe3d5;
-  --warning: #9b620a;
-  --warning-surface: #fff5df;
-  --warning-border: #edd5a0;
-  --danger: #bb3b46;
-  --danger-surface: #fff0f1;
-  --danger-border: #f0c9ce;
-  --info: #2458d6;
-  --info-surface: #eef3ff;
-  --info-border: #c7d7fa;
+  --success: #0f766e;
+  --success-surface: #eaf6f4;
+  --success-border: #b6e0d9;
+  --warning: #a15c07;
+  --warning-surface: #fef5e4;
+  --warning-border: #edd19a;
+  --danger: #be123c;
+  --danger-surface: #fef0f3;
+  --danger-border: #f3c0cd;
+  --info: #1d4ed8;
+  --info-surface: #edf2fe;
+  --info-border: #c2d5fb;
 
-  --chart-1: #2458d6;
-  --chart-2: #0c8b77;
-  --chart-3: #d59b39;
+  --chart-1: #1d4ed8;
+  --chart-2: #0f766e;
+  --chart-3: #b45309;
+  --chart-grid: #e8e9e4;
+  --chart-track: #eaeae5;
 
-  --interaction-primary: #2458d6;
-  --interaction-primary-hover: #1b46b0;
-  --interaction-primary-active: #15388f;
+  /* Signal accent for links, active indicators, data highlights */
+  --interaction-primary: #1d4ed8;
+  --interaction-primary-hover: #1e40af;
+  --interaction-primary-active: #17338c;
   --interaction-primary-foreground: #ffffff;
 
-  --shadow-panel: 0 2px 5px rgba(25, 48, 80, 0.025);
-  --shadow-raised: 0 14px 45px rgba(25, 48, 80, 0.12);
+  /* Architectural Ink CTA for primary buttons & brand anchors */
+  --cta-primary: #14181f;
+  --cta-primary-hover: #242b36;
+  --cta-primary-active: #0a0d12;
+  --cta-primary-foreground: #fafaf8;
 
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
-  --radius-overlay: 1rem;
+  --shadow-panel: 0 1px 2px rgba(17, 22, 29, 0.035);
+  --shadow-canvas: 0 1px 3px rgba(17, 22, 29, 0.045), 0 0 0 1px rgba(17, 22, 29, 0.025);
+  --shadow-raised: 0 18px 42px -12px rgba(17, 22, 29, 0.16), 0 2px 8px rgba(17, 22, 29, 0.06);
+
+  --radius-control: 0.4375rem;
+  --radius-panel: 0.625rem;
+  --radius-overlay: 0.875rem;
   --focus-ring-width: 0.1875rem;
-  --focus-ring-offset: 0.1875rem;
+  --focus-ring-offset: 0.125rem;
 
-  --font-family-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "DejaVu Sans Mono", monospace;
-  --type-display-size: 2rem;
-  --type-display-line-height: 2.4rem;
+  --font-family-sans: "Inter", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-family-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "DejaVu Sans Mono", monospace;
+
+  --type-display-size: 2.125rem;
+  --type-display-line-height: 2.45rem;
   --type-display-weight: 700;
-  --type-page-title-size: 1.6875rem;
-  --type-page-title-line-height: 2.35rem;
-  --type-page-title-weight: 700;
-  --type-section-title-size: 0.875rem;
-  --type-section-title-line-height: 1.35rem;
+  --type-page-title-size: 1.5rem;
+  --type-page-title-line-height: 2rem;
+  --type-page-title-weight: 650;
+  --type-section-title-size: 0.9375rem;
+  --type-section-title-line-height: 1.375rem;
   --type-section-title-weight: 600;
   --type-body-size: 0.875rem;
-  --type-body-line-height: 1.45rem;
+  --type-body-line-height: 1.5rem;
   --type-body-weight: 400;
-  --type-body-sm-size: 0.75rem;
-  --type-body-sm-line-height: 1.2rem;
+  --type-body-sm-size: 0.8125rem;
+  --type-body-sm-line-height: 1.25rem;
   --type-body-sm-weight: 400;
   --type-label-size: 0.75rem;
   --type-label-line-height: 1.125rem;
@@ -146,28 +173,129 @@
   --type-mono-weight: 400;
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Swiss Precision Editorial · Dark (Architectural Obsidian + Crisp Alabaster + Luminous Signal) */
+  --surface-app: #0c0f13;
+  --surface-canvas: #12161d;
+  --surface-panel: #161b23;
+  --surface-raised: #1c222c;
+  --surface-control-active: #2a3342;
+  --surface-hover: #212834;
+  --surface-overlay: #191f28;
+  --surface-selected: rgba(96, 165, 250, 0.14);
+  --neutral-surface: #222936;
+  --overlay-scrim: rgba(4, 6, 9, 0.72);
+
+  --text-primary: #f1f3f6;
+  --text-secondary: #c1c9d4;
+  --text-tertiary: #8c97a8;
+  --text-muted: #98a3b3;
+  --text-disabled: #556070;
+  --text-danger: #fb7185;
+
+  --border-subtle: #232a35;
+  --border-default: #313a48;
+  --border-strong: #4e5b6e;
+  --border-focus: #60a5fa;
+
+  --success: #34d399;
+  --success-surface: rgba(16, 185, 129, 0.14);
+  --success-border: rgba(52, 211, 153, 0.30);
+  --warning: #fbbf24;
+  --warning-surface: rgba(245, 158, 11, 0.14);
+  --warning-border: rgba(251, 191, 36, 0.30);
+  --danger: #fb7185;
+  --danger-surface: rgba(244, 63, 94, 0.14);
+  --danger-border: rgba(251, 113, 133, 0.32);
+  --info: #60a5fa;
+  --info-surface: rgba(59, 130, 246, 0.14);
+  --info-border: rgba(96, 165, 250, 0.30);
+
+  --chart-1: #60a5fa;
+  --chart-2: #2dd4bf;
+  --chart-3: #fbbf24;
+  --chart-grid: #222934;
+  --chart-track: #222936;
+
+  --interaction-primary: #60a5fa;
+  --interaction-primary-hover: #93c5fd;
+  --interaction-primary-active: #3b82f6;
+  --interaction-primary-foreground: #0c0f13;
+
+  --cta-primary: #f1f3f6;
+  --cta-primary-hover: #ffffff;
+  --cta-primary-active: #dbe0e7;
+  --cta-primary-foreground: #0e1218;
+
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-canvas: 0 0 0 1px rgba(255, 255, 255, 0.035);
+  --shadow-raised: 0 24px 52px -12px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* 打印路由与周报导出在任何外观模式下均锁定高对比纸面浅色主题 */
+.geo-insights-print-shell {
+  color-scheme: light;
+  --surface-app: #f4f4f1;
+  --surface-canvas: #ffffff;
+  --surface-panel: #ffffff;
+  --surface-raised: #f1f1ed;
+  --surface-control-active: #ffffff;
+  --surface-hover: #f7f7f4;
+  --surface-overlay: #ffffff;
+  --surface-selected: #edf2fe;
+  --neutral-surface: #ecece7;
+  --text-primary: #11161d;
+  --text-secondary: #3b4450;
+  --text-tertiary: #5d6775;
+  --text-muted: #525c6a;
+  --border-subtle: #e5e5e0;
+  --border-default: #d5d6d0;
+  --border-strong: #9da4ae;
+  --success: #0f766e;
+  --success-surface: #eaf6f4;
+  --success-border: #b6e0d9;
+  --warning: #a15c07;
+  --warning-surface: #fef5e4;
+  --warning-border: #edd19a;
+  --danger: #be123c;
+  --danger-surface: #fef0f3;
+  --danger-border: #f3c0cd;
+  --info: #1d4ed8;
+  --info-surface: #edf2fe;
+  --info-border: #c2d5fb;
+  --chart-1: #1d4ed8;
+  --chart-2: #0f766e;
+  --chart-3: #b45309;
+  --chart-grid: #e8e9e4;
+  --chart-track: #eaeae5;
+  --interaction-primary: #1d4ed8;
+  --cta-primary: #14181f;
+  --cta-primary-foreground: #fafaf8;
+}
+
 @utility type-display {
   font-size: var(--type-display-size);
   line-height: var(--type-display-line-height);
   font-weight: var(--type-display-weight);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 
 @utility type-kpi {
-  font-size: clamp(1.625rem, 2.2vw, 2rem);
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.625rem, 2.3vw, 2.125rem);
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
 }
 
 @utility type-eyebrow {
-  font-size: 0.6875rem;
-  line-height: 1rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
 }
 
 @utility type-page-title {
@@ -181,7 +309,7 @@
   font-size: var(--type-section-title-size);
   line-height: var(--type-section-title-line-height);
   font-weight: var(--type-section-title-weight);
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
 }
 
 @utility type-body {
@@ -216,6 +344,10 @@
 
   html {
     @apply font-sans;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
   body {
@@ -240,6 +372,13 @@
 }
 
 @layer components {
+  .ps-drafting-grid {
+    background-image:
+      linear-gradient(to right, color-mix(in srgb, var(--border-subtle) 65%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in srgb, var(--border-subtle) 65%, transparent) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+
   .ps-table-region {
     width: 100%;
     max-width: 100%;
@@ -253,7 +392,7 @@
 
   .ps-table-region:focus-visible {
     border-color: var(--border-focus);
-    box-shadow: 0 0 0 var(--focus-ring-width) color-mix(in oklch, var(--border-focus) 35%, transparent);
+    box-shadow: 0 0 0 var(--focus-ring-width) color-mix(in srgb, var(--border-focus) 32%, transparent);
   }
 
   .ps-table {
@@ -268,24 +407,24 @@
   .ps-table td {
     min-width: 0;
     border-bottom: 1px solid var(--border-subtle);
-    padding: 0.875rem 1rem;
+    padding: 0.8125rem 1rem;
     text-align: left;
     vertical-align: middle;
   }
 
   .ps-table th {
-    height: 2.5rem;
-    padding-top: 0.625rem;
-    padding-bottom: 0.625rem;
+    height: 2.375rem;
+    padding-top: 0.5625rem;
+    padding-bottom: 0.5625rem;
     background: var(--surface-raised);
     color: var(--text-tertiary);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 500;
     white-space: nowrap;
   }
 
   .ps-table td {
-    min-height: 3.125rem;
+    min-height: 3rem;
   }
 
   .ps-table tbody tr:last-child td {
@@ -294,7 +433,7 @@
 
   .ps-table tbody tr:hover td,
   .ps-table tbody tr:focus-within td {
-    background: #fafcff;
+    background: var(--surface-hover);
   }
 
   .ps-table [data-column-role='primary'] {
@@ -332,7 +471,7 @@
 
   .ps-table tbody tr:hover td[data-column-role='actions'],
   .ps-table tbody tr:focus-within td[data-column-role='actions'] {
-    background: #fafcff;
+    background: var(--surface-hover);
   }
 
   .ps-table th[data-column-role='actions'] {
@@ -489,99 +628,99 @@
 
 @media print {
   .geo-insights-print-shell {
-      --surface-panel: #fff;
-      --surface-raised: #f2f2f2;
-      --text-primary: #000;
-      --text-secondary: #171717;
-      --text-tertiary: #262626;
-      --border-subtle: #777;
-      --border-strong: #333;
-      --warning: #5c2b00;
-      min-height: auto;
-      padding: 0;
-      background: var(--surface-panel);
-      color: var(--text-primary);
-      print-color-adjust: exact;
-    }
+    --surface-panel: #fff;
+    --surface-raised: #f2f2f2;
+    --text-primary: #000;
+    --text-secondary: #171717;
+    --text-tertiary: #262626;
+    --border-subtle: #777;
+    --border-strong: #333;
+    --warning: #5c2b00;
+    min-height: auto;
+    padding: 0;
+    background: var(--surface-panel);
+    color: var(--text-primary);
+    print-color-adjust: exact;
+  }
 
-    .geo-insights-print-shell .geo-report-controls {
-      display: none !important;
-    }
+  .geo-insights-print-shell .geo-report-controls {
+    display: none !important;
+  }
 
-    .geo-insights-print-shell .geo-answer-report {
-      font-size: 9pt;
-    }
+  .geo-insights-print-shell .geo-answer-report {
+    font-size: 9pt;
+  }
 
-    .geo-insights-print-shell .geo-answer-report .ps-table-region {
-      overflow: visible;
-      max-height: none;
-    }
+  .geo-insights-print-shell .geo-answer-report .ps-table-region {
+    overflow: visible;
+    max-height: none;
+  }
 
-    .geo-insights-print-shell .geo-answer-report .ps-table {
-      table-layout: fixed;
-      width: 100%;
-      min-width: 0;
-      font-size: 8pt;
-    }
+  .geo-insights-print-shell .geo-answer-report .ps-table {
+    table-layout: fixed;
+    width: 100%;
+    min-width: 0;
+    font-size: 8pt;
+  }
 
-    .geo-insights-print-shell .geo-answer-report .ps-table th,
-    .geo-insights-print-shell .geo-answer-report .ps-table td {
-      white-space: normal;
-      overflow-wrap: anywhere;
-      padding: 0.35rem;
-    }
+  .geo-insights-print-shell .geo-answer-report .ps-table th,
+  .geo-insights-print-shell .geo-answer-report .ps-table td {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 0.35rem;
+  }
 
-    .geo-insights-print-shell .geo-answer-report .ps-table thead {
-      display: table-header-group;
-    }
+  .geo-insights-print-shell .geo-answer-report .ps-table thead {
+    display: table-header-group;
+  }
 
-    .geo-insights-print-shell .geo-answer-report .ps-table tr {
-      break-inside: avoid-page;
-    }
+  .geo-insights-print-shell .geo-answer-report .ps-table tr {
+    break-inside: avoid-page;
+  }
 
-    .geo-insights-print-shell .geo-answer-report h2,
-    .geo-insights-print-shell .geo-answer-report h3 {
-      break-after: avoid-page;
-    }
+  .geo-insights-print-shell .geo-answer-report h2,
+  .geo-insights-print-shell .geo-answer-report h3 {
+    break-after: avoid-page;
+  }
 
-    .geo-insights-print-shell .geo-insights-print-controls {
-      display: none !important;
-    }
+  .geo-insights-print-shell .geo-insights-print-controls {
+    display: none !important;
+  }
 
-    .geo-insights-print-shell .geo-insights-print-page {
-      font-size: 9pt;
-    }
+  .geo-insights-print-shell .geo-insights-print-page {
+    font-size: 9pt;
+  }
 
-    .geo-insights-print-shell .geo-insights-print-header,
-    .geo-insights-print-shell .geo-insights-print-card,
-    .geo-insights-print-shell .geo-insights-report-table tbody tr {
-      break-inside: avoid-page;
-    }
+  .geo-insights-print-shell .geo-insights-print-header,
+  .geo-insights-print-shell .geo-insights-print-card,
+  .geo-insights-print-shell .geo-insights-report-table tbody tr {
+    break-inside: avoid-page;
+  }
 
-    .geo-insights-print-shell .geo-insights-print-section > h2,
-    .geo-insights-print-shell .geo-insights-print-report h3 {
-      break-after: avoid-page;
-    }
+  .geo-insights-print-shell .geo-insights-print-section > h2,
+  .geo-insights-print-shell .geo-insights-print-report h3 {
+    break-after: avoid-page;
+  }
 
-    .geo-insights-print-shell .geo-insights-print-trend-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
+  .geo-insights-print-shell .geo-insights-print-trend-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 
-    .geo-insights-print-shell .geo-insights-report-table-region {
-      overflow: visible;
-    }
+  .geo-insights-print-shell .geo-insights-report-table-region {
+    overflow: visible;
+  }
 
-    .geo-insights-print-shell .geo-insights-report-table {
-      table-layout: fixed;
-      font-size: 8pt;
-    }
+  .geo-insights-print-shell .geo-insights-report-table {
+    table-layout: fixed;
+    font-size: 8pt;
+  }
 
-    .geo-insights-print-shell .geo-insights-report-table thead {
-      display: table-header-group;
-    }
+  .geo-insights-print-shell .geo-insights-report-table thead {
+    display: table-header-group;
+  }
 
-    .geo-insights-print-shell .geo-insights-report-table th,
-    .geo-insights-print-shell .geo-insights-report-table td {
-      padding: 0.35rem 0.45rem;
-    }
+  .geo-insights-print-shell .geo-insights-report-table th,
+  .geo-insights-print-shell .geo-insights-report-table td {
+    padding: 0.35rem 0.45rem;
+  }
 }

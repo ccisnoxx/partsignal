@@ -7,11 +7,13 @@ import {
   MenuIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  SearchIcon,
   UserRoundIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { AuthContextValue } from '@/app/auth/auth-provider';
+import { CommandPalette } from '@/app/layout/command-palette';
 import {
   isNavItemActive,
   resolveActiveNavId,
@@ -23,6 +25,7 @@ import {
   type NavId,
   type NavigationItem,
 } from '@/app/navigation';
+import { ThemeModeMenu } from '@/app/theme/theme-provider';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import {
@@ -77,10 +80,13 @@ function AppShell({ auth, children }: AppShellProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const mainRef = useRef<HTMLElement>(null);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readCollapsedPreference);
   const activeNavId = resolveActiveNavId(matches);
   const breadcrumbs = resolveBreadcrumbs(matches);
   const layout = resolveAppLayout(matches);
+  const accountType: NavAccountRole =
+    auth.user?.account_type ?? (auth.isAdmin ? 'ADMIN' : 'ENGINEER');
 
   useEffect(() => {
     mainRef.current?.focus({ preventScroll: true });
@@ -114,55 +120,30 @@ function AppShell({ auth, children }: AppShellProps) {
       className={cn(
         'min-h-screen bg-surface-app text-text-primary lg:grid lg:transition-[grid-template-columns] lg:duration-150',
         sidebarCollapsed
-          ? 'lg:grid-cols-[4rem_minmax(0,1fr)]'
-          : 'lg:grid-cols-[12.5rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]',
+          ? 'lg:grid-cols-[3.75rem_minmax(0,1fr)]'
+          : 'lg:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)]',
       )}
     >
       <a
-        className="fixed top-2 left-2 z-[70] -translate-y-20 rounded-[var(--radius-control)] bg-primary px-3 py-2 text-primary-foreground shadow-[var(--shadow-raised)] transition-transform focus:translate-y-0 focus:outline-none focus:ring-3 focus:ring-ring/50"
+        className="fixed top-2 left-2 z-[70] -translate-y-20 rounded-[var(--radius-control)] bg-cta-primary px-3 py-2 text-cta-primary-foreground shadow-[var(--shadow-raised)] transition-transform focus:translate-y-0 focus:outline-none focus:ring-3 focus:ring-ring/50"
         href="#main-content"
       >
         跳到主内容
       </a>
 
       <aside
-        className="hidden border-r border-border-subtle bg-surface-panel lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col"
+        className="hidden bg-surface-app lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col"
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
       >
         <Brand collapsed={sidebarCollapsed} />
-        {!sidebarCollapsed && (
-          <div className="mx-3.5 mt-1 mb-3 flex items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-[#f8faff] px-3 py-2 text-xs text-text-secondary">
-            <span className="truncate font-medium text-text-primary">GEO 内容运营空间</span>
-          </div>
-        )}
         <div className="min-h-0 flex-1 overflow-y-auto">
           <Navigation
-            accountType={auth.user?.account_type ?? (auth.isAdmin ? 'ADMIN' : 'ENGINEER')}
+            accountType={accountType}
             activeNavId={activeNavId}
             collapsed={sidebarCollapsed}
           />
         </div>
-        <div className="shrink-0 space-y-2 border-t border-border-subtle p-3">
-          {!sidebarCollapsed && auth.user && (
-            <div className="flex items-center gap-2.5 px-1 py-0.5">
-              <span
-                aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#e7edf9] text-xs font-semibold text-[#3b5684]"
-              >
-                {auth.user.display_name.slice(0, 1) || <UserRoundIcon className="size-3.5" />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold text-text-primary">{auth.user.display_name}</p>
-                <p className="truncate text-[11px] text-text-muted">
-                  {auth.user.account_type === 'ADMIN'
-                    ? '管理员'
-                    : auth.user.account_type === 'VIEWER'
-                      ? '只读查看'
-                      : '运营 / 工程人员'}
-                </p>
-              </div>
-            </div>
-          )}
+        <div className="shrink-0 p-2.5">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -170,7 +151,7 @@ function AppShell({ auth, children }: AppShellProps) {
                   aria-expanded={!sidebarCollapsed}
                   aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
                   className={cn(
-                    'w-full text-text-secondary hover:text-text-primary',
+                    'w-full text-text-tertiary hover:bg-surface-raised/90 hover:text-text-primary',
                     sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5',
                   )}
                   onClick={toggleSidebar}
@@ -191,44 +172,68 @@ function AppShell({ auth, children }: AppShellProps) {
               {sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
             </TooltipContent>
           </Tooltip>
-          {!sidebarCollapsed && (
-            <p className="px-1 text-[10px] tracking-wide text-text-tertiary">
-              PUBLIC DATA · HUMAN REVIEW
-            </p>
-          )}
         </div>
       </aside>
 
-      <div className="flex min-h-screen min-w-0 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border-subtle bg-surface-panel/92 px-4 backdrop-blur-sm md:h-[4.25rem] md:px-6 lg:px-8">
-          <MobileNavigation
-            accountType={auth.user?.account_type ?? (auth.isAdmin ? 'ADMIN' : 'ENGINEER')}
-            activeNavId={activeNavId}
-            open={mobileNavigationOpen}
-            onOpenChange={setMobileNavigationOpen}
-          />
-          <span className="flex items-center gap-2 font-heading text-sm font-bold tracking-tight text-text-primary lg:hidden">
-            <BrandMark className="h-6 w-6 rounded-[7px]" />
-            PartSignal
-          </span>
-          <div className="min-w-0 flex-1">
-            <Breadcrumbs items={breadcrumbs} />
-          </div>
-          {auth.user?.account_type === 'VIEWER' && (
-            <Badge className="hidden sm:inline-flex" variant="secondary">领导只读视角</Badge>
-          )}
-          <AccountMenu auth={auth} />
-        </header>
+      <div className="flex min-h-screen min-w-0 flex-col lg:py-2 lg:pr-2">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-surface-canvas lg:min-h-[calc(100vh-1rem)] lg:rounded-[var(--radius-overlay)] lg:border lg:border-border-subtle lg:shadow-[var(--shadow-canvas)]">
+          <header className="sticky top-0 z-40 flex h-12 shrink-0 items-center gap-2.5 border-b border-border-subtle bg-surface-canvas/90 px-4 backdrop-blur-md md:px-6 lg:rounded-t-[var(--radius-overlay)] lg:px-7">
+            <MobileNavigation
+              accountType={accountType}
+              activeNavId={activeNavId}
+              open={mobileNavigationOpen}
+              onOpenChange={setMobileNavigationOpen}
+            />
+            <span className="flex shrink-0 items-center gap-2 font-heading text-sm font-semibold tracking-tight text-text-primary lg:hidden">
+              <BrandMark className="h-6 w-6 rounded-[6px]" />
+              <span className="hidden sm:inline">PartSignal</span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <Breadcrumbs items={breadcrumbs} />
+            </div>
 
-        <main
-          id="main-content"
-          ref={mainRef}
-          tabIndex={-1}
-          className="min-w-0 flex-1 px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7"
-        >
-          <div className="mx-auto min-w-0 max-w-[104rem]">{children}</div>
-        </main>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                aria-label="打开快捷导航"
+                className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/70 px-2.5 text-xs text-text-muted transition-[color,background-color,border-color] duration-150 hover:border-border-default hover:bg-surface-raised hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                onClick={() => setCommandOpen(true)}
+                type="button"
+              >
+                <SearchIcon aria-hidden="true" className="size-3.5 text-text-tertiary" />
+                <span className="hidden sm:inline">快捷跳转</span>
+                <kbd className="hidden rounded bg-surface-panel px-1.5 py-0.5 font-mono text-[10px] text-text-tertiary ring-1 ring-border-subtle md:inline-block">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <ThemeModeMenu />
+
+              {auth.user?.account_type === 'VIEWER' && (
+                <Badge className="hidden sm:inline-flex" variant="secondary">
+                  领导只读视角
+                </Badge>
+              )}
+
+              <AccountMenu auth={auth} />
+            </div>
+          </header>
+
+          <main
+            id="main-content"
+            ref={mainRef}
+            tabIndex={-1}
+            className="min-w-0 flex-1 px-4 py-5 outline-none md:px-6 md:py-6 lg:px-8 lg:py-7"
+          >
+            <div className="mx-auto min-w-0 max-w-[96rem]">{children}</div>
+          </main>
+        </div>
       </div>
+
+      <CommandPalette
+        accountType={accountType}
+        onOpenChange={setCommandOpen}
+        open={commandOpen}
+      />
     </div>
   );
 }
@@ -237,13 +242,13 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   return (
     <div
       className={cn(
-        'flex h-[4.5rem] shrink-0 items-center',
-        collapsed ? 'justify-center px-2' : 'gap-2.5 px-5',
+        'flex h-14 shrink-0 items-center',
+        collapsed ? 'justify-center px-2' : 'gap-2.5 px-4',
       )}
     >
-      <BrandMark />
+      <BrandMark className="h-7 w-7 rounded-[7px]" />
       {!collapsed && (
-        <span className="truncate font-heading text-[19px] font-bold tracking-[-0.025em] text-text-primary">
+        <span className="truncate font-heading text-[16px] font-semibold tracking-[-0.025em] text-text-primary">
           PartSignal
         </span>
       )}
@@ -279,7 +284,7 @@ function Navigation({
   }
 
   return (
-    <nav aria-label="主导航" className={cn('flex-1', collapsed ? 'space-y-2 p-2' : 'space-y-4 p-3')}>
+    <nav aria-label="主导航" className={cn('flex-1', collapsed ? 'space-y-2 p-2' : 'space-y-5 px-2.5 py-2')}>
       {sections.map((section, sectionIndex) => {
         const hasActiveItem = section.items.some((item) => isNavItemActive(item, activeNavId));
         const isSectionCollapsed =
@@ -295,7 +300,7 @@ function Navigation({
               section.collapsible ? (
                 <button
                   aria-expanded={!isSectionCollapsed}
-                  className="mb-1 flex w-full items-center justify-between rounded-md px-2 py-1 text-left type-label text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-secondary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  className="mb-1 flex w-full items-center justify-between rounded-[var(--radius-control)] px-2.5 py-1 text-left text-xs font-medium text-text-tertiary transition-colors hover:bg-surface-raised/80 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   id={`nav-${section.id}`}
                   onClick={() => toggleSection(section.id)}
                   type="button"
@@ -309,7 +314,7 @@ function Navigation({
                 </button>
               ) : (
                 <h2
-                  className="mb-1 px-2 py-0.5 type-label text-text-tertiary"
+                  className="mb-1 px-2.5 py-0.5 text-xs font-medium text-text-tertiary"
                   id={`nav-${section.id}`}
                 >
                   {section.label}
@@ -349,11 +354,11 @@ function NavListItem({
 }) {
   const Icon = item.icon;
   const linkClass = cn(
-    'relative flex min-h-[2.5rem] items-center rounded-[var(--radius-control)] text-[13px] font-medium outline-none transition-colors focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
-    collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-3 py-2',
+    'relative flex min-h-[2.25rem] items-center rounded-[var(--radius-control)] text-[13px] outline-none transition-[color,background-color,box-shadow] duration-150 focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
+    collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5',
     active
-      ? 'bg-surface-selected font-semibold text-primary'
-      : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary',
+      ? 'bg-surface-panel font-semibold text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/90'
+      : 'font-medium text-text-secondary hover:bg-surface-raised/80 hover:text-text-primary',
   );
 
   const link = (
@@ -367,10 +372,16 @@ function NavListItem({
       {active && !collapsed && (
         <span
           aria-hidden="true"
-          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-[3px] bg-primary"
+          className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-primary"
         />
       )}
-      <Icon aria-hidden="true" className={cn('size-[17px] shrink-0', active && 'text-primary')} />
+      <Icon
+        aria-hidden="true"
+        className={cn(
+          'size-4 shrink-0',
+          active ? 'text-primary' : 'text-text-tertiary',
+        )}
+      />
       {collapsed ? (
         <span className="sr-only">{item.label}</span>
       ) : (
@@ -409,8 +420,8 @@ function MobileNavigation({
       <SheetTrigger render={<IconButton aria-label="打开主导航" variant="ghost" className="lg:hidden" />}>
         <MenuIcon />
       </SheetTrigger>
-      <SheetContent side="left" className="w-[min(20rem,88vw)] overflow-hidden">
-        <SheetHeader>
+      <SheetContent side="left" className="w-[min(20rem,88vw)] overflow-hidden bg-surface-app">
+        <SheetHeader className="bg-surface-canvas">
           <SheetTitle>PartSignal 导航</SheetTitle>
           <SheetDescription>选择工作区或系统管理入口。</SheetDescription>
         </SheetHeader>
@@ -431,7 +442,7 @@ function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
 
   return (
     <nav aria-label="面包屑" className="min-w-0">
-      <ol className="flex min-w-0 flex-wrap items-center gap-1 text-sm text-text-muted">
+      <ol className="flex min-w-0 flex-wrap items-center gap-1 text-[13px] text-text-muted">
         {items.map((item, index) => {
           const current = index === items.length - 1;
           return (
@@ -462,7 +473,7 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
   if (auth.isLoading) {
-    return <Skeleton aria-label="正在读取账户信息" className="h-8 w-28" />;
+    return <Skeleton aria-label="正在读取账户信息" className="h-8 w-24" />;
   }
 
   if (auth.error) {
@@ -489,14 +500,24 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
     <div className="flex shrink-0 items-center gap-2">
       {signOutError && <span className="hidden text-xs text-text-danger sm:inline" role="alert">{signOutError}</span>}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button variant="ghost" className="max-w-48 gap-2 px-2" />}>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 max-w-44 gap-2 rounded-[var(--radius-control)] px-2 text-text-primary hover:bg-surface-raised"
+            />
+          }
+        >
           <span
             aria-hidden="true"
-            className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-selected text-xs font-semibold text-primary"
+            className="flex size-5.5 shrink-0 items-center justify-center rounded-full bg-cta-primary text-[11px] font-semibold text-cta-primary-foreground"
           >
-            <UserRoundIcon className="size-3.5" />
+            {auth.user.display_name.slice(0, 1) || <UserRoundIcon className="size-3" />}
           </span>
-          <span className="truncate">{auth.user.display_name}</span>
+          <span className="sr-only truncate text-[13px] font-medium sm:not-sr-only sm:inline">
+            {auth.user.display_name}
+          </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
           <DropdownMenuGroup>

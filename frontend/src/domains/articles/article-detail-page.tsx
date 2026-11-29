@@ -177,12 +177,11 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="ARTICLE LEDGER"
+        badges={<Badge variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>}
         title={art.title}
         description={`${art.product_label} · ${originLabels[art.origin_type]}${art.external_model_name ? ` (${art.external_model_name})` : ''} · 当前版本 v${art.current_revision}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>
             {canOperate && !editing && (
               <Button
                 size="sm"

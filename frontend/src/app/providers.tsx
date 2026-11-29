@@ -12,6 +12,7 @@ import {
 } from './auth/auth-provider';
 import { queryClient } from './query-client';
 import { createAppRouter } from './router';
+import { ThemeProvider } from './theme/theme-provider';
 
 function PrincipalRouter({
   auth,
@@ -58,12 +59,14 @@ function AppRouter() {
 
 export function AppProviders() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider>
-          <AppRouter />
-        </TooltipProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TooltipProvider>
+            <AppRouter />
+          </TooltipProvider>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }

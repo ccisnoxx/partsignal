@@ -40,7 +40,7 @@ type Props = {
 };
 
 const selectClass =
-  'h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-colors hover:border-[#b6c4d7] focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+  'h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
 
 export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }: Props) {
   const [answerText, setAnswerText] = useState('');

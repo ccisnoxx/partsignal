@@ -211,7 +211,7 @@ function PublicationSummary({ query }: { query: SummaryQuery }) {
                 key={label}
               >
                 <dt className="text-xs font-medium text-text-secondary">{label}</dt>
-                <dd className="type-kpi mt-2.5 text-[#14283f]">{value}</dd>
+                <dd className="type-kpi mt-2.5 text-text-primary">{value}</dd>
               </div>
             ))}
           </dl>

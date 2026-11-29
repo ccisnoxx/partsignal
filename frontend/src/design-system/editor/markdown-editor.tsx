@@ -23,32 +23,34 @@ function MarkdownPreview({ ariaLabel = 'Markdown 预览', className, value }: Ma
     <article
       aria-label={ariaLabel}
       className={cn(
-        'max-h-[38rem] min-h-72 min-w-0 overflow-auto p-5 text-[13.5px] leading-8 text-text-secondary',
+        'max-h-[38rem] min-h-72 min-w-0 overflow-auto p-6 text-[14px] leading-8 text-text-secondary',
         'focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:outline-none',
         className,
       )}
       tabIndex={0}
     >
-      <ReactMarkdown
-        components={{
-          a: ({ children, href, title }) => <a className="text-primary underline underline-offset-2" href={href} title={title}>{children}</a>,
-          blockquote: ({ children }) => <blockquote className="my-4 border-l-[3px] border-[#c5d5f7] pl-4 text-text-secondary">{children}</blockquote>,
-          code: ({ children }) => <code className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-text-primary">{children}</code>,
-          h1: ({ children }) => <h1 className="mt-5 mb-3 text-xl font-semibold text-text-primary first:mt-0">{children}</h1>,
-          h2: ({ children }) => <h2 className="mt-5 mb-2.5 text-[17px] font-semibold text-text-primary first:mt-0">{children}</h2>,
-          h3: ({ children }) => <h3 className="mt-4 mb-2 text-sm font-semibold text-text-primary first:mt-0">{children}</h3>,
-          li: ({ children }) => <li className="ml-5">{children}</li>,
-          ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5">{children}</ol>,
-          p: ({ children }) => <p className="my-3.5 first:mt-0 last:mb-0">{children}</p>,
-          pre: ({ children }) => <pre className="my-4 overflow-x-auto rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-4 font-mono text-xs leading-6 text-text-primary">{children}</pre>,
-          ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5">{children}</ul>,
-        }}
-        disallowedElements={blockedPreviewElements}
-        rehypePlugins={previewPlugins}
-        skipHtml
-      >
-        {value}
-      </ReactMarkdown>
+      <div className="max-w-[68ch]">
+        <ReactMarkdown
+          components={{
+            a: ({ children, href, title }) => <a className="text-primary underline underline-offset-2" href={href} title={title}>{children}</a>,
+            blockquote: ({ children }) => <blockquote className="my-4 border-l-2 border-info-border bg-surface-raised/60 py-1.5 pr-3 pl-4 text-text-secondary">{children}</blockquote>,
+            code: ({ children }) => <code className="rounded bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-text-primary">{children}</code>,
+            h1: ({ children }) => <h1 className="mt-5 mb-3 text-xl font-semibold tracking-tight text-text-primary first:mt-0">{children}</h1>,
+            h2: ({ children }) => <h2 className="mt-5 mb-2.5 text-[17px] font-semibold tracking-tight text-text-primary first:mt-0">{children}</h2>,
+            h3: ({ children }) => <h3 className="mt-4 mb-2 text-sm font-semibold text-text-primary first:mt-0">{children}</h3>,
+            li: ({ children }) => <li className="ml-5">{children}</li>,
+            ol: ({ children }) => <ol className="my-3 list-decimal space-y-1.5">{children}</ol>,
+            p: ({ children }) => <p className="my-3.5 first:mt-0 last:mb-0">{children}</p>,
+            pre: ({ children }) => <pre className="my-4 overflow-x-auto rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-4 font-mono text-xs leading-6 text-text-primary">{children}</pre>,
+            ul: ({ children }) => <ul className="my-3 list-disc space-y-1.5">{children}</ul>,
+          }}
+          disallowedElements={blockedPreviewElements}
+          rehypePlugins={previewPlugins}
+          skipHtml
+        >
+          {value}
+        </ReactMarkdown>
+      </div>
     </article>
   );
 }
@@ -109,10 +111,36 @@ function CodeMirrorSurface({
           }
         }),
         EditorView.theme({
-          '&': { minHeight: '18rem', fontSize: '0.8125rem' },
-          '.cm-content': { minHeight: '18rem', padding: '0.75rem 0' },
+          '&': {
+            minHeight: '18rem',
+            fontSize: '0.8125rem',
+            backgroundColor: 'var(--surface-panel)',
+            color: 'var(--text-primary)',
+          },
+          '.cm-content': {
+            minHeight: '18rem',
+            padding: '0.75rem 0',
+            caretColor: 'var(--text-primary)',
+          },
+          '.cm-cursor, .cm-dropCursor': {
+            borderLeftColor: 'var(--text-primary)',
+          },
+          '.cm-activeLine': {
+            backgroundColor: 'color-mix(in srgb, var(--surface-raised) 65%, transparent)',
+          },
+          '.cm-activeLineGutter': {
+            backgroundColor: 'var(--surface-raised)',
+            color: 'var(--text-primary)',
+          },
+          '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
+            backgroundColor: 'var(--surface-selected)',
+          },
           '.cm-scroller': { maxHeight: '36rem', overflow: 'auto' },
-          '.cm-gutters': { backgroundColor: 'var(--surface-raised)', color: 'var(--text-secondary)' },
+          '.cm-gutters': {
+            backgroundColor: 'var(--surface-raised)',
+            color: 'var(--text-tertiary)',
+            borderRight: '1px solid var(--border-subtle)',
+          },
           '&.cm-focused': { outline: 'var(--focus-ring-width) solid var(--border-focus)', outlineOffset: '-3px' },
         }),
       ],
@@ -219,7 +247,7 @@ function MarkdownEditor({
             <TabsTrigger className="py-2 text-xs text-text-secondary" value="preview">预览</TabsTrigger>
           </TabsList>
           <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
-            {readOnly && <span className="rounded-[5px] bg-[#f0f3f7] px-2 py-0.5 text-[11px] text-text-secondary">只读快照</span>}
+            {readOnly && <span className="rounded-[5px] border border-border-subtle bg-neutral-surface px-2 py-0.5 text-[11px] text-text-secondary">只读快照</span>}
             {!readOnly && dirty && <span className="rounded-[5px] bg-warning-surface px-2 py-0.5 text-[11px] font-medium text-warning">未保存</span>}
             {!readOnly && !dirty && <span className="text-[11px] text-success">已同步</span>}
             {revision !== undefined && <span>Revision {revision}</span>}

@@ -9,7 +9,11 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 
+import { cn } from '@/shared/lib/utils';
+
 type TablePaginationProps = {
+  className?: string;
+  flush?: boolean;
   onPageIndexChange: (pageIndex: number) => void;
   onPageSizeChange: (pageSize: number) => void;
   pageCount: number;
@@ -20,6 +24,8 @@ type TablePaginationProps = {
 };
 
 function TablePagination({
+  className,
+  flush = false,
   onPageIndexChange,
   onPageSizeChange,
   pageCount,
@@ -32,7 +38,16 @@ function TablePagination({
   const currentPage = pageCount === 0 ? 0 : pageIndex + 1;
 
   return (
-    <nav aria-label="表格分页" className="flex flex-col gap-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel px-4 py-3 text-xs text-text-muted shadow-[var(--shadow-panel)] sm:flex-row sm:items-center sm:justify-between">
+    <nav
+      aria-label="表格分页"
+      className={cn(
+        'flex flex-col gap-2 text-xs text-text-muted sm:flex-row sm:items-center sm:justify-between',
+        flush
+          ? 'border-t border-border-subtle px-5 py-3 sm:px-6'
+          : 'rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel px-4 py-3 shadow-[var(--shadow-panel)]',
+        className,
+      )}
+    >
       <span className="tabular-nums">共 {totalItems} 条</span>
       <div className="flex flex-wrap items-center gap-2">
         <Select

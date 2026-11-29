@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ClockIcon, HistoryIcon, PlusIcon, PrinterIcon } from 'lucide-react';
+import { ClockIcon, HistoryIcon, MoreHorizontalIcon, PlusIcon, PrinterIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
@@ -14,7 +14,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/design-system/primitives/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/primitives/dropdown-menu';
 import { Input } from '@/design-system/primitives/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { KeyValueList, MetricGrid, Panel } from '@/design-system/workspace/panel';
@@ -42,7 +56,7 @@ type Props = {
 };
 
 const selectClass =
-  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-secondary outline-none transition-colors hover:border-[#b6c4d7] focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
 
 export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
   const queryClient = useQueryClient();
@@ -118,18 +132,26 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
   const selectedPlatformLabel =
     optionsQuery.data?.platforms.find((s) => s.id === surfaceId)?.label ?? '全部平台';
 
+  const productSelectItems = [
+    { value: 'ALL', label: '全部产品（公司总览）' },
+    ...(optionsQuery.data?.products.map((p) => ({ value: p.id, label: p.label })) ?? []),
+  ];
+  const platformSelectItems = [
+    { value: 'ALL', label: '全部平台' },
+    ...(optionsQuery.data?.platforms.map((s) => ({ value: s.id, label: s.label })) ?? []),
+  ];
+  const modeSelectItems = [
+    { value: 'ALL', label: '全部方式（分表展示）' },
+    { value: 'MANUAL', label: '人工录入' },
+    { value: 'API', label: 'API 采集' },
+    { value: 'BROWSER', label: '浏览器采集' },
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Link
-              className={buttonVariants({ variant: 'outline' })}
-              to="/geo/dashboard/snapshots"
-            >
-              <ClockIcon aria-hidden="true" className="size-4" />
-              冻结快照记录
-            </Link>
             <Link
               className={buttonVariants({ variant: 'outline' })}
               search={{
@@ -145,13 +167,27 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
               <PrinterIcon aria-hidden="true" className="size-4" />
               打印视图
             </Link>
-            <Link
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              to="/geo/observations"
-            >
-              <HistoryIcon aria-hidden="true" className="size-3.5" />
-              历史观测（只读）
-            </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button aria-label="更多总览视图" size="icon" type="button" variant="outline" />
+                }
+              >
+                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem render={<Link to="/geo/dashboard/snapshots" />}>
+                    <ClockIcon aria-hidden="true" />
+                    冻结快照记录
+                  </DropdownMenuItem>
+                  <DropdownMenuItem render={<Link to="/geo/observations" />}>
+                    <HistoryIcon aria-hidden="true" />
+                    历史观测（只读）
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {canOperate && (
               <Button
                 onClick={() => {
@@ -168,7 +204,6 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
           </div>
         }
         description="聚焦自然提及与文章引用，按实际采集时间聚合核心问题覆盖与首次被引文章，支持点击下钻原始证据与周报冻结。"
-        eyebrow="VISIBILITY OVERVIEW"
         title="GEO 效果总览"
       />
 
@@ -177,70 +212,83 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
 
       <section
         aria-label="看板筛选"
-        className="flex flex-wrap items-end justify-between gap-3 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]"
+        className="flex flex-wrap items-end gap-x-3.5 gap-y-3 border-y border-border-subtle py-3.5"
       >
-        <div className="flex flex-wrap items-end gap-2.5">
+        <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">产品视角</span>
-            <select
-              aria-label="产品视角"
-              className={selectClass}
-              onChange={(e) => setProductId(e.target.value)}
-              value={productId}
+            <Select
+              items={productSelectItems}
+              onValueChange={(next) => setProductId(!next || next === 'ALL' ? '' : next)}
+              value={productId || 'ALL'}
             >
-              <option value="">全部产品（公司总览）</option>
-              {optionsQuery.data?.products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="产品视角" className="w-full sm:w-auto sm:min-w-[11rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {productSelectItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">搜索平台</span>
-            <select
-              aria-label="搜索平台"
-              className={selectClass}
-              onChange={(e) => setSurfaceId(e.target.value)}
-              value={surfaceId}
+            <Select
+              items={platformSelectItems}
+              onValueChange={(next) => setSurfaceId(!next || next === 'ALL' ? '' : next)}
+              value={surfaceId || 'ALL'}
             >
-              <option value="">全部平台</option>
-              {optionsQuery.data?.platforms.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="搜索平台" className="w-full sm:w-auto sm:min-w-[8rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {platformSelectItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">采集方式</span>
-            <select
-              aria-label="采集方式"
-              className={selectClass}
-              onChange={(e) =>
-                setCollectionMode(e.target.value as '' | 'MANUAL' | 'API' | 'BROWSER')
+            <Select
+              items={modeSelectItems}
+              onValueChange={(next) =>
+                setCollectionMode(
+                  !next || next === 'ALL' ? '' : (next as 'MANUAL' | 'API' | 'BROWSER'),
+                )
               }
-              value={collectionMode}
+              value={collectionMode || 'ALL'}
             >
-              <option value="">全部方式（分表展示）</option>
-              <option value="MANUAL">人工录入</option>
-              <option value="API">API 采集</option>
-              <option value="BROWSER">浏览器采集</option>
-            </select>
+              <SelectTrigger aria-label="采集方式" className="w-full sm:w-auto sm:min-w-[10.5rem]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {modeSelectItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">趋势粒度</span>
-            <div className="inline-flex h-9 items-center rounded-[7px] bg-surface-raised p-1">
+            <div className="inline-flex h-9 w-full items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5 sm:w-auto">
               {(['DAY', 'WEEK'] as const).map((mode) => (
                 <button
                   aria-pressed={granularity === mode}
                   className={cn(
-                    'rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors',
+                    'flex-1 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none',
                     granularity === mode
-                      ? 'bg-surface-panel text-text-primary shadow-[0_1px_4px_rgba(18,34,59,0.08)]'
+                      ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                       : 'text-text-muted hover:text-text-primary',
                   )}
                   key={mode}
@@ -254,51 +302,56 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="inline-flex h-9 items-center rounded-[7px] bg-surface-raised p-1">
-            {([7, 30] as const).map((days) => (
-              <button
-                aria-pressed={activePreset === days}
-                className={cn(
-                  'rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors',
-                  activePreset === days
-                    ? 'bg-surface-panel text-text-primary shadow-[0_1px_4px_rgba(18,34,59,0.08)]'
-                    : 'text-text-muted hover:text-text-primary',
-                )}
-                key={days}
-                onClick={() => applyPreset(days)}
-                type="button"
-              >
-                近 {days} 天
-              </button>
-            ))}
+        <div className="flex w-full flex-col gap-2.5 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="space-y-1">
+            <span className="block text-[11px] font-medium text-text-tertiary">快捷周期</span>
+            <div className="inline-flex h-9 w-full items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5 sm:w-auto">
+              {([7, 30] as const).map((days) => (
+                <button
+                  aria-pressed={activePreset === days}
+                  className={cn(
+                    'flex-1 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none',
+                    activePreset === days
+                      ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
+                      : 'text-text-muted hover:text-text-primary',
+                  )}
+                  key={days}
+                  onClick={() => applyPreset(days)}
+                  type="button"
+                >
+                  近 {days} 天
+                </button>
+              ))}
+            </div>
           </div>
 
-          <label className="space-y-1 text-[11px]">
-            <span className="block font-medium text-text-tertiary">开始日期</span>
-            <Input
-              className="w-36"
-              onChange={(e) => {
-                setActivePreset(null);
-                setFromDate(e.target.value);
-              }}
-              type="date"
-              value={fromDate}
-            />
-          </label>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-end">
+            <label className="min-w-0 space-y-1 text-[11px]">
+              <span className="block font-medium text-text-tertiary">开始日期</span>
+              <Input
+                className="h-9 w-full text-[13px] sm:w-36"
+                onChange={(e) => {
+                  setActivePreset(null);
+                  setFromDate(e.target.value);
+                }}
+                type="date"
+                value={fromDate}
+              />
+            </label>
 
-          <label className="space-y-1 text-[11px]">
-            <span className="block font-medium text-text-tertiary">结束日期</span>
-            <Input
-              className="w-36"
-              onChange={(e) => {
-                setActivePreset(null);
-                setToDate(e.target.value);
-              }}
-              type="date"
-              value={toDate}
-            />
-          </label>
+            <label className="min-w-0 space-y-1 text-[11px]">
+              <span className="block font-medium text-text-tertiary">结束日期</span>
+              <Input
+                className="h-9 w-full text-[13px] sm:w-36"
+                onChange={(e) => {
+                  setActivePreset(null);
+                  setToDate(e.target.value);
+                }}
+                type="date"
+                value={toDate}
+              />
+            </label>
+          </div>
         </div>
       </section>
 

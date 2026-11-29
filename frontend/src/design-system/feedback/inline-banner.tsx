@@ -22,22 +22,22 @@ type InlineBannerProps = {
 
 const toneStyles: Record<BannerTone, { container: string; icon: string; body: string }> = {
   info: {
-    container: 'border-info-border/70 bg-info-surface text-text-primary',
+    container: 'border-info-border/80 bg-info-surface text-text-primary',
     icon: 'text-info',
-    body: 'text-[#3b5d99]',
+    body: 'text-text-secondary',
   },
   success: {
-    container: 'border-success-border/70 bg-success-surface text-text-primary',
+    container: 'border-success-border/80 bg-success-surface text-text-primary',
     icon: 'text-success',
-    body: 'text-success',
+    body: 'text-text-secondary',
   },
   warning: {
-    container: 'border-warning-border/70 bg-warning-surface text-text-primary',
+    container: 'border-warning-border/80 bg-warning-surface text-text-primary',
     icon: 'text-warning',
-    body: 'text-[#8c610e]',
+    body: 'text-text-secondary',
   },
   danger: {
-    container: 'border-danger-border/70 bg-danger-surface text-text-primary',
+    container: 'border-danger-border/80 bg-danger-surface text-text-primary',
     icon: 'text-danger',
     body: 'text-danger',
   },

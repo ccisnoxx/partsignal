@@ -134,7 +134,7 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
               )}
 
               {item.answer_text ? (
-                <blockquote className="max-h-72 overflow-y-auto border-l-[3px] border-[#c5d5f7] bg-[#fbfcff] py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
+                <blockquote className="max-h-72 overflow-y-auto border-l-2 border-info-border bg-surface-raised/60 py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
                   {item.answer_text}
                 </blockquote>
               ) : (
@@ -204,7 +204,7 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                   <ul className="space-y-2 text-xs">
                     {item.citation_links.map((link) => (
                       <li
-                        className="space-y-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-[#fbfcff] p-3"
+                        className="space-y-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/60 p-3"
                         key={link.id}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -228,7 +228,7 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                             {linkStatusLabels[link.link_status] ?? link.link_status}
                           </Badge>
                         </div>
-                        <p className="break-all font-mono text-[11px] text-[#567194]">
+                        <p className="break-all font-mono text-[11px] text-text-muted">
                           {link.citation_url}
                         </p>
                       </li>

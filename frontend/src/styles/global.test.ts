@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import css from './global.css?raw';
 
-const requiredTokens = [
+const requiredColorTokens = [
   'surface-app',
   'surface-panel',
   'surface-raised',
@@ -21,6 +21,9 @@ const requiredTokens = [
   'warning',
   'danger',
   'info',
+] as const;
+
+const requiredScaleTokens = [
   'radius-control',
   'radius-panel',
   'radius-overlay',
@@ -35,18 +38,29 @@ const requiredTokens = [
   'type-mono-size',
 ] as const;
 
+const requiredTokens = [...requiredColorTokens, ...requiredScaleTokens] as const;
+
+const lightRootMatch = css.match(/(?:^|\n):root\s*\{([\s\S]*?)\n\}/);
+const darkRootMatch = css.match(/:root\[data-theme="dark"\]\s*\{([\s\S]*?)\n\}/);
 const printShellMatch = css.match(
   /@media print\s*\{\s*\.geo-insights-print-shell\s*\{([\s\S]*?)\n\s*\}/,
 );
+const lightRoot = lightRootMatch?.[1] ?? '';
+const darkRoot = darkRootMatch?.[1] ?? '';
 const printShell = printShellMatch?.[1] ?? '';
-const globalCss = css.replace(printShell, '');
 
 describe('Design System token contract', () => {
-  it.each(requiredTokens)('定义唯一的 --%s 权威值', (token) => {
-    expect(globalCss.match(new RegExp(`\\s--${token}:`, 'g'))).toHaveLength(1);
+  it.each(requiredTokens)('在浅色 :root 中定义唯一的 --%s 权威值', (token) => {
+    expect(lightRootMatch).not.toBeNull();
+    expect(lightRoot.match(new RegExp(`\\s--${token}:`, 'g'))).toHaveLength(1);
   });
 
-  it('仅在 GEO 打印作用域定义批准的高对比 token 覆盖', () => {
+  it.each(requiredColorTokens)('在深色 :root[data-theme="dark"] 中定义唯一的 --%s 覆盖值', (token) => {
+    expect(darkRootMatch).not.toBeNull();
+    expect(darkRoot.match(new RegExp(`\\s--${token}:`, 'g'))).toHaveLength(1);
+  });
+
+  it('仅在 GEO 打印作用域定义批准的高对比 token 覆盖，并在屏幕打印壳层锁定浅色模式', () => {
     expect(printShellMatch).not.toBeNull();
     expect(printShell.match(/^\s*--[\w-]+:\s*[^;]+;/gm)?.map((declaration) => declaration.trim())).toEqual([
       '--surface-panel: #fff;',
@@ -58,6 +72,7 @@ describe('Design System token contract', () => {
       '--border-strong: #333;',
       '--warning: #5c2b00;',
     ]);
+    expect(css).toMatch(/\.geo-insights-print-shell\s*\{\s*color-scheme:\s*light;/);
   });
 
   it('让 Tailwind 与 shadcn 语义引用 PartSignal token', () => {
@@ -67,7 +82,7 @@ describe('Design System token contract', () => {
     expect(css).toContain('--color-ring: var(--border-focus);');
   });
 
-  it('不创建第二套字体或深色主题值', () => {
+  it('不引入外部字体包或散落的第二套 .dark 主题块', () => {
     expect(css).not.toContain('@fontsource');
     expect(css).not.toMatch(/\.dark\s*\{/);
   });

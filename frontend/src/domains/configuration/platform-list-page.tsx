@@ -510,7 +510,7 @@ function PlatformSummary({ summary }: { summary: PlatformProfileList['summary'] 
           key={item.label}
         >
           <dt className="text-xs font-medium text-text-secondary">{item.label}</dt>
-          <dd className="type-kpi mt-2.5 text-[#14283f]">{item.value}</dd>
+          <dd className="type-kpi mt-2.5 text-text-primary">{item.value}</dd>
         </dl>
       ))}
       <dl className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]">

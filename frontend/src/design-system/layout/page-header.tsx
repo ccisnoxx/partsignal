@@ -7,6 +7,7 @@ type PageHeaderProps = {
   badges?: ReactNode;
   className?: string;
   description?: ReactNode;
+  /** 保留可选签名以兼容既有路由调用；瑞士编辑风默认直接以主标题起首，不渲染装饰性眉标。 */
   eyebrow?: ReactNode;
   meta?: ReactNode;
   title: ReactNode;
@@ -21,7 +22,6 @@ function PageHeader({
   badges,
   className,
   description,
-  eyebrow,
   meta,
   title,
   titleClassName,
@@ -32,30 +32,33 @@ function PageHeader({
   return (
     <header
       className={cn(
-        'flex min-w-0 flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-5',
+        'flex min-w-0 flex-col gap-3.5 pb-1 sm:flex-row sm:items-start sm:justify-between sm:gap-5',
         className,
       )}
     >
       <div className="min-w-0 flex-1 space-y-1.5">
-        {(eyebrow || badges) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {eyebrow && <span className="type-eyebrow text-text-muted">{eyebrow}</span>}
-            {badges}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h1
+            className={cn('type-page-title text-text-primary outline-none', titleClassName)}
+            id={titleId}
+            ref={titleRef}
+            tabIndex={titleTabIndex}
+          >
+            {title}
+          </h1>
+          {badges && <div className="flex flex-wrap items-center gap-1.5">{badges}</div>}
+        </div>
+        {description && (
+          <p className="max-w-3xl text-[13.5px] leading-relaxed text-text-muted">{description}</p>
+        )}
+        {meta && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary">
+            {meta}
           </div>
         )}
-        <h1
-          className={cn('type-page-title text-text-primary outline-none', titleClassName)}
-          id={titleId}
-          ref={titleRef}
-          tabIndex={titleTabIndex}
-        >
-          {title}
-        </h1>
-        {description && <p className="max-w-3xl text-[13px] leading-relaxed text-text-muted">{description}</p>}
-        {meta && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-tertiary">{meta}</div>}
       </div>
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-1">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pt-0.5">
           {actions}
         </div>
       )}

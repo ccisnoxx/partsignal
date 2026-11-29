@@ -15,7 +15,7 @@ function EmptyTable({ action, colSpan, description, kind, title }: EmptyTablePro
   const Icon = kind === 'error' ? AlertCircleIcon : kind === 'filtered-empty' ? SearchXIcon : InboxIcon;
   const iconClass = kind === 'error'
     ? 'bg-danger-surface text-danger border-danger-border'
-    : 'bg-surface-selected text-primary border-transparent';
+    : 'bg-surface-raised text-primary border-border-subtle';
 
   return (
     <tbody>
@@ -27,9 +27,9 @@ function EmptyTable({ action, colSpan, description, kind, title }: EmptyTablePro
           >
             <span
               aria-hidden="true"
-              className={`flex size-16 items-center justify-center rounded-[20px] border ${iconClass}`}
+              className={`flex size-14 items-center justify-center rounded-[var(--radius-overlay)] border ${iconClass}`}
             >
-              <Icon className="size-7" />
+              <Icon className="size-6" />
             </span>
             <strong className="text-base font-semibold text-text-primary">{title}</strong>
             <div className="max-w-md text-[13px] leading-relaxed text-text-muted">{description}</div>

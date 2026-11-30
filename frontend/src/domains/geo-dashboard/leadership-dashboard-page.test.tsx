@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { dashboardSearchSchema } from './leadership-dashboard.model';
 import { LeadershipDashboardPage } from './leadership-dashboard-page';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -263,5 +264,70 @@ describe('LeadershipDashboardPage', () => {
     fireEvent.click(cellButton);
 
     expect(await screen.findByText('推荐参考 PartSignal 的 OPA2333 运放方案。')).toBeTruthy();
+  });
+
+  it('hydrates filters from URL search params and reports updates via onSearchChange', async () => {
+    const onSearchChange = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <LeadershipDashboardPage
+          canOperate
+          csrfToken="csrf-1d"
+          onSearchChange={onSearchChange}
+          search={{
+            period_from_date: '2026-11-01',
+            period_to_date: '2026-11-28',
+            bucket_granularity: 'WEEK',
+            product_id: 'p-1',
+            surface_id: 's-1',
+            collection_mode: 'MANUAL',
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      const dashCalls = mockGet.mock.calls.filter(
+        ([path]) => path === '/api/v1/geo/leadership-dashboard',
+      );
+      expect(dashCalls.length).toBeGreaterThanOrEqual(1);
+      const query = (dashCalls.at(-1)![1] as { params: { query: Record<string, unknown> } }).params
+        .query;
+      expect(query.period_from_date).toBe('2026-11-01');
+      expect(query.period_to_date).toBe('2026-11-28');
+      expect(query.bucket_granularity).toBe('WEEK');
+      expect(query.product_id).toBe('p-1');
+      expect(query.surface_id).toBe('s-1');
+      expect(query.collection_mode).toBe('MANUAL');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '按日' }));
+    expect(onSearchChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        period_from_date: '2026-11-01',
+        period_to_date: '2026-11-28',
+        bucket_granularity: 'DAY',
+        product_id: 'p-1',
+        surface_id: 's-1',
+        collection_mode: 'MANUAL',
+      }),
+    );
+
+    // 校验非法 URL 参数被安全降级而非抛出异常
+    expect(
+      dashboardSearchSchema.parse({
+        period_from_date: 'bad-date',
+        bucket_granularity: 'YEAR',
+        collection_mode: 'UNKNOWN',
+      }),
+    ).toEqual({
+      period_from_date: undefined,
+      period_to_date: undefined,
+      bucket_granularity: undefined,
+      product_id: undefined,
+      surface_id: undefined,
+      collection_mode: undefined,
+    });
   });
 });

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { components } from '@/shared/api/generated/schema';
 import {
   BUSINESS_TIMEZONE,
@@ -5,6 +7,68 @@ import {
   formatBusinessDateTime,
   formatDateInTimeZone,
 } from '@/shared/lib/business-time';
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const optionalIsoDate = z
+  .string()
+  .regex(ISO_DATE_RE)
+  .optional()
+  .catch(undefined);
+
+const optionalNonEmptyId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .optional()
+  .catch(undefined);
+
+export const dashboardSearchSchema = z.object({
+  period_from_date: optionalIsoDate,
+  period_to_date: optionalIsoDate,
+  bucket_granularity: z.enum(['DAY', 'WEEK']).optional().catch(undefined),
+  product_id: optionalNonEmptyId,
+  surface_id: optionalNonEmptyId,
+  collection_mode: z.enum(['MANUAL', 'API', 'BROWSER']).optional().catch(undefined),
+});
+
+export type DashboardSearch = z.infer<typeof dashboardSearchSchema>;
+
+export function cleanDashboardSearch(next: DashboardSearch): DashboardSearch {
+  const cleaned: DashboardSearch = {};
+  if (next.period_from_date && ISO_DATE_RE.test(next.period_from_date)) {
+    cleaned.period_from_date = next.period_from_date;
+  }
+  if (next.period_to_date && ISO_DATE_RE.test(next.period_to_date)) {
+    cleaned.period_to_date = next.period_to_date;
+  }
+  if (next.bucket_granularity === 'DAY' || next.bucket_granularity === 'WEEK') {
+    cleaned.bucket_granularity = next.bucket_granularity;
+  }
+  if (next.product_id?.trim()) {
+    cleaned.product_id = next.product_id.trim();
+  }
+  if (next.surface_id?.trim()) {
+    cleaned.surface_id = next.surface_id.trim();
+  }
+  if (
+    next.collection_mode === 'MANUAL'
+    || next.collection_mode === 'API'
+    || next.collection_mode === 'BROWSER'
+  ) {
+    cleaned.collection_mode = next.collection_mode;
+  }
+  return cleaned;
+}
+
+export function detectActivePreset(fromDate: string, toDate: string, now?: Date): 7 | 30 | null {
+  const preset7 = buildPresetBusinessDateRange(7, now, BUSINESS_TIMEZONE);
+  if (fromDate === preset7.fromDate && toDate === preset7.toDate) return 7;
+  const preset30 = buildPresetBusinessDateRange(30, now, BUSINESS_TIMEZONE);
+  if (fromDate === preset30.fromDate && toDate === preset30.toDate) return 30;
+  return null;
+}
 
 type RateCi = components['schemas']['GeoRateCiOut'];
 type DiffCi = components['schemas']['GeoDiffCiOut'];

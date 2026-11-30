@@ -45,7 +45,10 @@ import {
 import {
   buildDashboardDateRangeQuery,
   buildPresetDateInputs,
+  cleanDashboardSearch,
   collectionModeLabels,
+  detectActivePreset,
+  type DashboardSearch,
 } from './leadership-dashboard.model';
 import { LeadershipDashboardView } from './leadership-dashboard-sections';
 import { LeadershipEvidenceDrawer, type EvidenceSelection } from './leadership-evidence-drawer';
@@ -53,22 +56,46 @@ import { LeadershipEvidenceDrawer, type EvidenceSelection } from './leadership-e
 type Props = {
   canOperate: boolean;
   csrfToken: string | null;
+  search?: DashboardSearch;
+  onSearchChange?: (next: DashboardSearch) => void;
 };
 
 const selectClass =
   'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
 
-export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
+export function LeadershipDashboardPage({
+  canOperate,
+  csrfToken,
+  search,
+  onSearchChange,
+}: Props) {
   const queryClient = useQueryClient();
-  const initialRange = buildPresetDateInputs(7);
-  const [activePreset, setActivePreset] = useState<7 | 30 | null>(7);
-  const [fromDate, setFromDate] = useState(initialRange.fromDate);
-  const [toDate, setToDate] = useState(initialRange.toDate);
-  const [granularity, setGranularity] = useState<'DAY' | 'WEEK'>('DAY');
-  const [productId, setProductId] = useState('');
-  const [surfaceId, setSurfaceId] = useState('');
-  const [collectionMode, setCollectionMode] = useState<'' | 'MANUAL' | 'API' | 'BROWSER'>('');
+  const [defaultRange] = useState(() => buildPresetDateInputs(7));
+  const [localSearch, setLocalSearch] = useState<DashboardSearch>(() =>
+    cleanDashboardSearch(search ?? {}),
+  );
+  const activeSearch = onSearchChange ? cleanDashboardSearch(search ?? {}) : localSearch;
+
+  const fromDate = activeSearch.period_from_date ?? defaultRange.fromDate;
+  const toDate = activeSearch.period_to_date ?? defaultRange.toDate;
+  const granularity = activeSearch.bucket_granularity ?? 'DAY';
+  const productId = activeSearch.product_id ?? '';
+  const surfaceId = activeSearch.surface_id ?? '';
+  const collectionMode = activeSearch.collection_mode ?? '';
+  const activePreset = detectActivePreset(fromDate, toDate);
   const [evidenceSelection, setEvidenceSelection] = useState<EvidenceSelection | null>(null);
+
+  function updateSearch(patch: Partial<DashboardSearch>) {
+    const merged = cleanDashboardSearch({
+      ...activeSearch,
+      ...patch,
+    });
+    if (onSearchChange) {
+      onSearchChange(merged);
+    } else {
+      setLocalSearch(merged);
+    }
+  }
 
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [snapshotTitle, setSnapshotTitle] = useState('');
@@ -119,10 +146,11 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
 
   function applyPreset(days: 7 | 30) {
     const next = buildPresetDateInputs(days);
-    setActivePreset(days);
-    setFromDate(next.fromDate);
-    setToDate(next.toDate);
-    setGranularity(days > 14 ? 'WEEK' : 'DAY');
+    updateSearch({
+      period_from_date: next.fromDate,
+      period_to_date: next.toDate,
+      bucket_granularity: days > 14 ? 'WEEK' : 'DAY',
+    });
   }
 
   const selectedProductLabel =
@@ -218,7 +246,9 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
             <span className="block text-[11px] font-medium text-text-tertiary">产品视角</span>
             <Select
               items={productSelectItems}
-              onValueChange={(next) => setProductId(!next || next === 'ALL' ? '' : next)}
+              onValueChange={(next) =>
+                updateSearch({ product_id: !next || next === 'ALL' ? undefined : next })
+              }
               value={productId || 'ALL'}
             >
               <SelectTrigger aria-label="产品视角" className="w-full sm:w-auto sm:min-w-[11rem]">
@@ -238,7 +268,9 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
             <span className="block text-[11px] font-medium text-text-tertiary">搜索平台</span>
             <Select
               items={platformSelectItems}
-              onValueChange={(next) => setSurfaceId(!next || next === 'ALL' ? '' : next)}
+              onValueChange={(next) =>
+                updateSearch({ surface_id: !next || next === 'ALL' ? undefined : next })
+              }
               value={surfaceId || 'ALL'}
             >
               <SelectTrigger aria-label="搜索平台" className="w-full sm:w-auto sm:min-w-[8rem]">
@@ -259,9 +291,10 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
             <Select
               items={modeSelectItems}
               onValueChange={(next) =>
-                setCollectionMode(
-                  !next || next === 'ALL' ? '' : (next as 'MANUAL' | 'API' | 'BROWSER'),
-                )
+                updateSearch({
+                  collection_mode:
+                    !next || next === 'ALL' ? undefined : (next as 'MANUAL' | 'API' | 'BROWSER'),
+                })
               }
               value={collectionMode || 'ALL'}
             >
@@ -291,7 +324,7 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
                       : 'text-text-muted hover:text-text-primary',
                   )}
                   key={mode}
-                  onClick={() => setGranularity(mode)}
+                  onClick={() => updateSearch({ bucket_granularity: mode })}
                   type="button"
                 >
                   {mode === 'DAY' ? '按日' : '按周'}
@@ -330,8 +363,10 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
               <Input
                 className="h-9 w-full text-[13px] sm:w-36"
                 onChange={(e) => {
-                  setActivePreset(null);
-                  setFromDate(e.target.value);
+                  updateSearch({
+                    period_from_date: e.target.value || undefined,
+                    period_to_date: toDate,
+                  });
                 }}
                 type="date"
                 value={fromDate}
@@ -343,8 +378,10 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
               <Input
                 className="h-9 w-full text-[13px] sm:w-36"
                 onChange={(e) => {
-                  setActivePreset(null);
-                  setToDate(e.target.value);
+                  updateSearch({
+                    period_from_date: fromDate,
+                    period_to_date: e.target.value || undefined,
+                  });
                 }}
                 type="date"
                 value={toDate}
@@ -386,7 +423,7 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
       {dashboardQuery.data && (
         <LeadershipDashboardView
           data={dashboardQuery.data}
-          onGranularityChange={setGranularity}
+          onGranularityChange={(mode) => updateSearch({ bucket_granularity: mode })}
           onInspectEvidence={setEvidenceSelection}
         />
       )}

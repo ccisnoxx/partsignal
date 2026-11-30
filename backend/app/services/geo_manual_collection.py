@@ -16,13 +16,16 @@ from app.errors import AppError, not_found
 from app.models.geo_analysis import GeoRunReview
 from app.models.geo_answers import GeoAnswerCitation, GeoAnswerSnapshot
 from app.models.geo_files import FileRecord
-from app.models.geo_manual_collection import GeoManualDraft, GeoManualSubmission
+from app.models.geo_manual_collection import (
+    GeoManualDraft,
+    GeoManualPhase2Command,
+    GeoManualSubmission,
+)
 from app.models.geo_runs import GeoObservationBatch, GeoObservationRun
 from app.models.geo_surfaces import GeoCollectionProfile, GeoEngineSurface
 from app.models.identity import User
 from app.schemas.common import AccountType
 from app.schemas.geo_answers import GeoAnswerCitationInput
-from app.schemas.geo_daily_checklist import GeoManualInlineReview
 from app.schemas.geo_manual_collection import (
     GeoManualDraftOut,
     GeoManualDraftSave,
@@ -359,20 +362,15 @@ def _finalize_sync_analysis(
     db: Session,
     *,
     base_receipt: GeoManualObservationSubmitted,
-    actor: User,
-    inline_review: GeoManualInlineReview,
+    submission_identity_hash: str,
     request_id: str,
 ) -> GeoManualObservationSubmitted:
-    from app.services.geo_manual_sync_analysis import run_sync_analysis_after_manual_submit
+    from app.services.geo_manual_sync_analysis import finalize_manual_submission
 
-    run_status, analysis_id, review_id, links, dispatch_label = (
-        run_sync_analysis_after_manual_submit(
-            db,
-            run_id=base_receipt.run_id,
-            actor=actor,
-            inline_review=inline_review,
-            request_id=request_id,
-        )
+    run_status, analysis_id, review_id, links, dispatch_label = finalize_manual_submission(
+        db,
+        submission_identity_hash=submission_identity_hash,
+        request_id=request_id,
     )
     return base_receipt.model_copy(
         update={
@@ -403,16 +401,19 @@ def submit_manual_observation(
         if previous is not None:
             if previous.request_hash != digest:
                 raise AppError("IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同提交内容或运行", 409)
+            phase2_cmd = db.get(GeoManualPhase2Command, previous.identity_hash)
             result = _receipt(db, previous)
+            phase2_completed = (
+                phase2_cmd is not None and phase2_cmd.phase2_status == "COMPLETED"
+            )
             db.rollback()
-            if payload.inline_review is None or result.run_status != GeoRunStatus.COLLECTED:
+            if payload.inline_review is None or phase2_completed:
                 return result
-            # 阶段 1 已冻结提交但阶段 2 尚未完成：同一幂等键重放时幂等续跑同步分析与同屏确认。
+            # 阶段 1 已冻结提交但持久化阶段 2 命令尚未终结：由唯一终结器幂等对账或续跑。
             return _finalize_sync_analysis(
                 db,
                 base_receipt=result,
-                actor=actor,
-                inline_review=payload.inline_review,
+                submission_identity_hash=previous.identity_hash,
                 request_id=request_id,
             )
         if payload.citation_observation is None:
@@ -510,6 +511,23 @@ def submit_manual_observation(
             created_at=now,
         )
         db.add(submission)
+        db.flush()
+        db.add(
+            GeoManualPhase2Command(
+                submission_identity_hash=identity,
+                run_id=run.id,
+                inline_review_payload=(
+                    payload.inline_review.model_dump(mode="json")
+                    if payload.inline_review is not None
+                    else None
+                ),
+                phase2_status="PENDING",
+                attempt_count=0,
+                request_id=(request_id or "manual-submit").strip()[:128] or "manual-submit",
+                created_at=now,
+                updated_at=now,
+            )
+        )
         _cleanup_detached(db, detached, now)
         _audit(
             db,
@@ -526,11 +544,10 @@ def submit_manual_observation(
     if payload.inline_review is None:
         return base_receipt
 
-    # Phase 2: 原始证据已安全冻结提交；同屏录入模式下同步执行确定性分析、引用分级归因与确认
+    # Phase 2: 原始证据与复核命令已安全持久化；通过唯一终结器同步完成分析、引用归因与确认。
     return _finalize_sync_analysis(
         db,
         base_receipt=base_receipt,
-        actor=actor,
-        inline_review=payload.inline_review,
+        submission_identity_hash=identity,
         request_id=request_id,
     )

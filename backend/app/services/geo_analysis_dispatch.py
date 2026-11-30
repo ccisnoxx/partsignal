@@ -12,6 +12,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models.geo_analysis import GeoAnalysisRevision
 from app.models.geo_analysis_worker import GeoAnalysisJob
+from app.models.geo_manual_collection import GeoManualPhase2Command
 from app.models.geo_runs import GeoObservationRun
 from app.services.geo_analysis_runs import finish_failure, lock_analysis, prepare_collected_run
 from app.services.geo_ops_logging import OpsError, geo_event
@@ -124,6 +125,31 @@ def redispatch_pending_analysis_revisions(
             # Broker 故障不在一个周期逐个等待，未预留项下次仍可派发。
             break
         sent += outcome == AnalysisDispatch.SENT
+    # 若人工 Run 已进入 NEEDS_REVIEW（无 PENDING revision）但阶段 2 命令尚未终结，
+    # 补发当前分析版本以触发唯一终结器完成幂等对账。
+    with SessionLocal() as db:
+        reconcile_ids = list(
+            db.scalars(
+                select(GeoObservationRun.current_analysis_revision_id)
+                .join(
+                    GeoManualPhase2Command,
+                    GeoManualPhase2Command.run_id == GeoObservationRun.id,
+                )
+                .where(
+                    GeoManualPhase2Command.phase2_status.in_(["PENDING", "FAILED_RETRYABLE"]),
+                    GeoObservationRun.status == "NEEDS_REVIEW",
+                    GeoObservationRun.current_analysis_revision_id.is_not(None),
+                )
+                .order_by(GeoManualPhase2Command.updated_at, GeoManualPhase2Command.run_id)
+                .limit(settings.geo_recovery_batch_size)
+            )
+        )
+    for analysis_id in reconcile_ids:
+        if analysis_id is None:
+            continue
+        if not publish(analysis_id, sender):
+            break
+        sent += 1
     return sent
 
 

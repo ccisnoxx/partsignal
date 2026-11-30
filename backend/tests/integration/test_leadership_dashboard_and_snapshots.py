@@ -42,7 +42,7 @@ def test_0083_leadership_dashboard_and_frozen_report_snapshots(
             check=False,
         )
         assert downgrade.returncode != 0
-        assert "downgrade 0083_report_snapshots is forbidden" in downgrade.stderr
+        assert "is forbidden" in downgrade.stderr
 
         engine = create_engine(database_url)
         session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

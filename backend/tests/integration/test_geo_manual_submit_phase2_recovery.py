@@ -19,7 +19,7 @@ from app.models.geo_analysis import GeoAnalysisRevision, GeoRunReview
 from app.models.geo_analysis_worker import GeoAnalysisJob
 from app.models.geo_answers import GeoAnswerSnapshot
 from app.models.geo_catalog import GeoSubject, GeoSubjectAlias
-from app.models.geo_manual_collection import GeoManualSubmission
+from app.models.geo_manual_collection import GeoManualPhase2Command, GeoManualSubmission
 from app.models.geo_runs import GeoObservationRun
 from app.models.geo_surfaces import GeoCollectionProfile, GeoEngineSurface
 from app.models.identity import User
@@ -180,17 +180,17 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                 assert created.status_code == 201, created.text
                 run1_id = created.json()["run_id"]
 
-                real_sync = sync_service.run_sync_analysis_after_manual_submit
+                real_finalize = sync_service.finalize_manual_submission
                 calls_before_p2 = {"n": 0}
 
                 def crash_once_before_phase2(*args, **kwargs):
                     calls_before_p2["n"] += 1
                     if calls_before_p2["n"] == 1:
                         raise RuntimeError("injected crash before phase 2")
-                    return real_sync(*args, **kwargs)
+                    return real_finalize(*args, **kwargs)
 
                 monkeypatch.setattr(
-                    sync_service, "run_sync_analysis_after_manual_submit", crash_once_before_phase2
+                    sync_service, "finalize_manual_submission", crash_once_before_phase2
                 )
                 submit_body_1 = {
                     "expected_draft_revision": 0,
@@ -242,6 +242,14 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                         )
                         == 0
                     )
+                    cmd1 = db.scalar(
+                        select(GeoManualPhase2Command).where(
+                            GeoManualPhase2Command.run_id == run1.id
+                        )
+                    )
+                    assert cmd1 is not None and cmd1.phase2_status == "PENDING"
+                    assert cmd1.inline_review_payload is not None
+                    assert cmd1.inline_review_payload["confirm_all"] is True
 
                 retry_resp = client.post(
                     f"/api/v1/geo/observation-runs/{run1_id}/manual-submit",
@@ -302,10 +310,14 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                         )
                         == 1
                     )
+                    cmd1_done = db.scalar(
+                        select(GeoManualPhase2Command).where(
+                            GeoManualPhase2Command.run_id == uid1
+                        )
+                    )
+                    assert cmd1_done is not None and cmd1_done.phase2_status == "COMPLETED"
 
-                monkeypatch.setattr(
-                    sync_service, "run_sync_analysis_after_manual_submit", real_sync
-                )
+                monkeypatch.setattr(sync_service, "finalize_manual_submission", real_finalize)
 
                 # 场景 2：阶段 2a 已提交 PENDING analysis + job，阶段 2b 崩溃后重试复用同一 revision
                 created2 = client.post(
@@ -396,10 +408,10 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                     calls_direct["n"] += 1
                     if calls_direct["n"] == 1:
                         raise RuntimeError("injected crash on direct phase 2")
-                    return real_sync(*args, **kwargs)
+                    return real_finalize(*args, **kwargs)
 
                 monkeypatch.setattr(
-                    sync_service, "run_sync_analysis_after_manual_submit", crash_once_direct
+                    sync_service, "finalize_manual_submission", crash_once_direct
                 )
                 direct_full_body = {
                     "entry_kind": "BACKFILL",
@@ -427,9 +439,7 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                 assert retry3.json()["run_status"] == "COMPLETED"
                 assert retry3.json()["analysis_revision_id"] is not None
                 assert retry3.json()["review_id"] is not None
-                monkeypatch.setattr(
-                    sync_service, "run_sync_analysis_after_manual_submit", real_sync
-                )
+                monkeypatch.setattr(sync_service, "finalize_manual_submission", real_finalize)
 
                 # 场景 4：阶段 1 提交后并发以同一幂等键重放阶段 2，均成功且只产出一套分析与复核
                 created4 = client.post(
@@ -449,7 +459,7 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
 
                 monkeypatch.setattr(
                     sync_service,
-                    "run_sync_analysis_after_manual_submit",
+                    "finalize_manual_submission",
                     lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("stop after phase 1")),
                 )
                 with session_factory() as db:
@@ -464,9 +474,7 @@ def test_manual_submit_phase2_fault_injection_and_idempotent_recovery(
                             idempotency_key="submit-concurrent-p2-004",
                             request_id=str(uuid4()),
                         )
-                monkeypatch.setattr(
-                    sync_service, "run_sync_analysis_after_manual_submit", real_sync
-                )
+                monkeypatch.setattr(sync_service, "finalize_manual_submission", real_finalize)
 
                 def concurrent_replay():
                     with session_factory() as db:

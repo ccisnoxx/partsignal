@@ -12,6 +12,7 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models.geo_analysis import GeoAnalysisRevision
 from app.models.geo_analysis_worker import GeoAnalysisJob
+from app.models.geo_manual_collection import GeoManualPhase2Command, GeoManualSubmission
 from app.models.geo_runs import GeoObservationBatch, GeoObservationRun
 from app.schemas.geo_runs import GeoRunStatus
 from app.services import geo_analysis_execution as execution
@@ -30,6 +31,74 @@ class AnalysisLease:
     analysis_id: UUID
     run_id: UUID
     token: UUID
+
+
+def _pending_manual_submission_identity(db: Session, run_id: UUID) -> str | None:
+    return db.scalar(
+        select(GeoManualPhase2Command.submission_identity_hash).where(
+            GeoManualPhase2Command.run_id == run_id,
+            GeoManualPhase2Command.phase2_status != "COMPLETED",
+        )
+    )
+
+
+def _has_unfinalized_manual_submission(db: Session, run_id: UUID) -> bool:
+    if _pending_manual_submission_identity(db, run_id) is not None:
+        return True
+    has_submission = (
+        db.scalar(
+            select(GeoManualSubmission.identity_hash).where(GeoManualSubmission.run_id == run_id)
+        )
+        is not None
+    )
+    if not has_submission:
+        return False
+    completed = db.scalar(
+        select(GeoManualPhase2Command.submission_identity_hash).where(
+            GeoManualPhase2Command.run_id == run_id,
+            GeoManualPhase2Command.phase2_status == "COMPLETED",
+        )
+    )
+    return completed is None
+
+
+def _run_manual_submission_finalizer(
+    submission_identity_hash: str,
+    *,
+    run_id: UUID | None = None,
+    analysis_id: UUID | None = None,
+) -> None:
+    from app.services.geo_manual_sync_analysis import finalize_manual_submission
+
+    try:
+        with SessionLocal() as db:
+            finalize_manual_submission(db, submission_identity_hash=submission_identity_hash)
+        geo_event(
+            event="analysis_finished",
+            stage="ANALYSIS",
+            status="SUCCEEDED",
+            run_id=run_id,
+            analysis_id=analysis_id,
+        )
+    except DBAPIError:
+        geo_event(
+            event="analysis_finished",
+            stage="ANALYSIS",
+            status="FAILED",
+            run_id=run_id,
+            analysis_id=analysis_id,
+            error_code=OpsError.DATABASE_UNAVAILABLE,
+        )
+    except Exception:
+        # 失败已由唯一终结器记录为 FAILED_RETRYABLE，Run 保持可补偿态而非不可逆终态 FAILED。
+        geo_event(
+            event="analysis_finished",
+            stage="ANALYSIS",
+            status="FAILED",
+            run_id=run_id,
+            analysis_id=analysis_id,
+            error_code=OpsError.OPERATION_FAILED,
+        )
 
 
 def lock_analysis(
@@ -80,6 +149,8 @@ def claim_analysis_revision(analysis_id: UUID) -> AnalysisLease | None:
         if locked is None:
             return None
         batch, run, analysis, job = locked
+        if _has_unfinalized_manual_submission(db, run.id):
+            return None
         if analysis.status != "PENDING" or job.claimed_at is not None:
             return None
         if run.status not in {"COLLECTED", "COMPLETED", "NEEDS_REVIEW", "FAILED"}:
@@ -160,10 +231,14 @@ def submit_analysis_result(lease: AnalysisLease, result: execution.AnalysisResul
         analysis.review_required_reasons = list(result.review_required_reasons)
         db.flush()
         if run.status == "ANALYZING" and run.lease_token == lease.token:
+            force_manual_review = (
+                run.input_snapshot["profile"]["collection_mode"] == "MANUAL"
+                and _has_unfinalized_manual_submission(db, run.id)
+            )
             run.status = run_transition(
                 run_state(db, run),
                 GeoRunStatus.NEEDS_REVIEW
-                if result.review_required_reasons
+                if (result.review_required_reasons or force_manual_review)
                 else GeoRunStatus.COMPLETED,
             ).value
             run.finished_at = now if run.status == "COMPLETED" else None
@@ -188,6 +263,18 @@ def submit_analysis_result(lease: AnalysisLease, result: execution.AnalysisResul
 
 
 def process_analysis_revision(analysis_id: UUID) -> None:
+    if not settings.geo_monitoring_enabled:
+        return
+    with SessionLocal() as db:
+        run_id = db.scalar(
+            select(GeoAnalysisRevision.run_id).where(GeoAnalysisRevision.id == analysis_id)
+        )
+        manual_identity = (
+            _pending_manual_submission_identity(db, run_id) if run_id is not None else None
+        )
+    if manual_identity is not None:
+        _run_manual_submission_finalizer(manual_identity, run_id=run_id, analysis_id=analysis_id)
+        return
     lease = claim_analysis_revision(analysis_id)
     if lease is None:
         return
@@ -215,6 +302,13 @@ def process_analysis_revision(analysis_id: UUID) -> None:
 
 
 def process_analysis_run(run_id: UUID) -> None:
+    if not settings.geo_monitoring_enabled:
+        return
+    with SessionLocal() as db:
+        manual_identity = _pending_manual_submission_identity(db, run_id)
+    if manual_identity is not None:
+        _run_manual_submission_finalizer(manual_identity, run_id=run_id)
+        return
     try:
         identity = prepare_collected_run(run_id)
     except DBAPIError:

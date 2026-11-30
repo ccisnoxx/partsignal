@@ -7,7 +7,7 @@ import {
   SunIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { visibleNavigationSections, type NavAccountRole, type NavigationItem } from '@/app/navigation';
 import { useTheme, type ThemeMode } from '@/app/theme/theme-provider';
@@ -53,6 +53,7 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
 
   const entries = useMemo<CommandEntry[]>(() => {
     const sections = visibleNavigationSections(accountType);
@@ -110,6 +111,15 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
   }, [entries, query]);
 
   const safeIndex = filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1);
+  const activeEntry = filtered[safeIndex] ?? null;
+  const optionId = (entryId: string) => `${listboxId}-opt-${entryId}`;
+  const activeOptionId = activeEntry ? optionId(activeEntry.id) : undefined;
+
+  const scrollActiveOptionIntoView = useCallback((node: HTMLButtonElement | null) => {
+    if (node && typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'nearest' });
+    }
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -163,6 +173,10 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
         <div className="flex items-center gap-2.5 border-b border-border-subtle px-4 py-3">
           <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
           <input
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
+            aria-controls={listboxId}
+            aria-expanded={open}
             aria-label="搜索页面或命令"
             autoFocus
             className="h-7 w-full bg-transparent text-sm text-text-primary outline-none placeholder:text-text-tertiary"
@@ -181,14 +195,24 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                 if (filtered.length > 0) {
                   setSelectedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
                 }
+              } else if (event.key === 'Home') {
+                event.preventDefault();
+                if (filtered.length > 0) {
+                  setSelectedIndex(0);
+                }
+              } else if (event.key === 'End') {
+                event.preventDefault();
+                if (filtered.length > 0) {
+                  setSelectedIndex(filtered.length - 1);
+                }
               } else if (event.key === 'Enter') {
                 event.preventDefault();
-                const current = filtered[safeIndex];
-                if (current) executeEntry(current);
+                if (activeEntry) executeEntry(activeEntry);
               }
             }}
             placeholder="跳转页面或切换外观…"
             ref={inputRef}
+            role="combobox"
             type="text"
             value={query}
           />
@@ -197,23 +221,37 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
           </kbd>
         </div>
 
-        <div className="max-h-[22rem] overflow-y-auto p-2" role="listbox" aria-label="匹配命令列表">
+        <div
+          aria-label="匹配命令列表"
+          className="max-h-[22rem] overflow-y-auto p-2"
+          id={listboxId}
+          role="listbox"
+        >
           {grouped.length === 0 ? (
             <p className="px-3 py-8 text-center text-xs text-text-muted">
               未找到匹配「{query.trim()}」的页面或命令
             </p>
           ) : (
-            grouped.map(([group, items]) => (
-              <div className="mb-2 last:mb-0" key={group}>
-                <div className="px-2.5 py-1 text-[11px] font-medium text-text-tertiary">
-                  {group}
-                </div>
-                <ul className="space-y-0.5">
-                  {items.map(({ entry, index }) => {
-                    const Icon = entry.icon;
-                    const active = index === safeIndex;
-                    return (
-                      <li key={entry.id}>
+            grouped.map(([group, items], groupIndex) => {
+              const groupLabelId = `${listboxId}-group-${groupIndex}`;
+              return (
+                <div
+                  aria-labelledby={groupLabelId}
+                  className="mb-2 last:mb-0"
+                  key={group}
+                  role="group"
+                >
+                  <div
+                    className="px-2.5 py-1 text-[11px] font-medium text-text-tertiary"
+                    id={groupLabelId}
+                  >
+                    {group}
+                  </div>
+                  <div className="space-y-0.5">
+                    {items.map(({ entry, index }) => {
+                      const Icon = entry.icon;
+                      const active = index === safeIndex;
+                      return (
                         <button
                           aria-selected={active}
                           className={cn(
@@ -222,9 +260,13 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                               ? 'bg-surface-selected text-text-primary'
                               : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary',
                           )}
+                          id={optionId(entry.id)}
+                          key={entry.id}
                           onClick={() => executeEntry(entry)}
                           onMouseEnter={() => setSelectedIndex(index)}
+                          ref={active ? scrollActiveOptionIntoView : undefined}
                           role="option"
+                          tabIndex={-1}
                           type="button"
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
@@ -242,12 +284,12 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                             {active && <CornerDownLeftIcon aria-hidden="true" className="size-3.5 text-primary" />}
                           </span>
                         </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })
           )}
         </div>
 

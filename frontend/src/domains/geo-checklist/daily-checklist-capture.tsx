@@ -133,7 +133,7 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
       if (!answerText.trim()) throw new Error('请粘贴模型回答原文');
-      if (screenshotBusy) throw new Error('截图正在上传或存在未完成校验，请先完成截图处理');
+      if (screenshotBusy) throw new Error('截图正在上传或存在未解决的替换失败，请先完成校验或放弃替换');
       if (item.require_screenshot && !screenshotFileId) {
         throw new Error('当前采集配置要求上传截图证据，请先上传或粘贴截图');
       }

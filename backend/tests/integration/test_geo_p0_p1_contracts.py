@@ -108,7 +108,7 @@ def test_p0_p1_unconfirmed_review_direct_idempotency_and_shanghai_dates(
                 language_code="zh-cn",
                 region_code="CN",
                 login_state="AUTHENTICATED",
-                web_search_policy="OPTIONAL",
+                web_search_policy="REQUESTED",
                 settings_json={"require_screenshot": False},
                 is_active=True,
                 revision=0,

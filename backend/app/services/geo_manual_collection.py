@@ -22,6 +22,7 @@ from app.models.geo_surfaces import GeoCollectionProfile, GeoEngineSurface
 from app.models.identity import User
 from app.schemas.common import AccountType
 from app.schemas.geo_answers import GeoAnswerCitationInput
+from app.schemas.geo_daily_checklist import GeoManualInlineReview
 from app.schemas.geo_manual_collection import (
     GeoManualDraftOut,
     GeoManualDraftSave,
@@ -354,6 +355,36 @@ def _receipt(db: Session, submission: GeoManualSubmission) -> GeoManualObservati
     )
 
 
+def _finalize_sync_analysis(
+    db: Session,
+    *,
+    base_receipt: GeoManualObservationSubmitted,
+    actor: User,
+    inline_review: GeoManualInlineReview,
+    request_id: str,
+) -> GeoManualObservationSubmitted:
+    from app.services.geo_manual_sync_analysis import run_sync_analysis_after_manual_submit
+
+    run_status, analysis_id, review_id, links, dispatch_label = (
+        run_sync_analysis_after_manual_submit(
+            db,
+            run_id=base_receipt.run_id,
+            actor=actor,
+            inline_review=inline_review,
+            request_id=request_id,
+        )
+    )
+    return base_receipt.model_copy(
+        update={
+            "run_status": run_status,
+            "analysis_revision_id": analysis_id,
+            "review_id": review_id,
+            "citation_links": links,
+            "analysis_dispatch": dispatch_label,
+        }
+    )
+
+
 def submit_manual_observation(
     db: Session,
     *,
@@ -363,8 +394,6 @@ def submit_manual_observation(
     idempotency_key: str,
     request_id: str,
 ) -> GeoManualObservationSubmitted:
-    from app.services.geo_manual_sync_analysis import run_sync_analysis_after_manual_submit
-
     identity = submission_identity(actor.id, idempotency_key)
     digest = submission_hash(run_id, payload)
     with command(db, actor) as current:
@@ -376,7 +405,16 @@ def submit_manual_observation(
                 raise AppError("IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同提交内容或运行", 409)
             result = _receipt(db, previous)
             db.rollback()
-            return result
+            if payload.inline_review is None or result.run_status != GeoRunStatus.COLLECTED:
+                return result
+            # 阶段 1 已冻结提交但阶段 2 尚未完成：同一幂等键重放时幂等续跑同步分析与同屏确认。
+            return _finalize_sync_analysis(
+                db,
+                base_receipt=result,
+                actor=actor,
+                inline_review=payload.inline_review,
+                request_id=request_id,
+            )
         if payload.citation_observation is None:
             raise AppError("VALIDATION_ERROR", "正式提交必须显式记录引用观察状态", 422)
         run, batch = _lock_entry(db, run_id)
@@ -489,21 +527,10 @@ def submit_manual_observation(
         return base_receipt
 
     # Phase 2: 原始证据已安全冻结提交；同屏录入模式下同步执行确定性分析、引用分级归因与确认
-    run_status, analysis_id, review_id, links, dispatch_label = (
-        run_sync_analysis_after_manual_submit(
-            db,
-            run_id=run_id,
-            actor=actor,
-            inline_review=payload.inline_review,
-            request_id=request_id,
-        )
-    )
-    return base_receipt.model_copy(
-        update={
-            "run_status": run_status,
-            "analysis_revision_id": analysis_id,
-            "review_id": review_id,
-            "citation_links": links,
-            "analysis_dispatch": dispatch_label,
-        }
+    return _finalize_sync_analysis(
+        db,
+        base_receipt=base_receipt,
+        actor=actor,
+        inline_review=payload.inline_review,
+        request_id=request_id,
     )

@@ -185,4 +185,489 @@ describe('DailyChecklistCapture screenshot contract & stable idempotency key', (
     expect(secondOptions.body.screenshot_file_id).toBe(fileId);
     expect((secondOptions.body.inline_review as { confirm_all: boolean }).confirm_all).toBe(false);
   });
+
+  it('keeps verified preview A intact and blocks submit when replacement B fails, then restores A on abandon', async () => {
+    const fileIdA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const fileIdB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const createdUrls: string[] = [];
+    const revokedUrls: string[] = [];
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((blob: Blob | MediaSource) => {
+        const name = blob instanceof File ? blob.name : 'unknown';
+        const url = `blob:mock/${name}`;
+        createdUrls.push(url);
+        return url;
+      });
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url: string) => {
+      revokedUrls.push(url);
+    });
+
+    try {
+      let intentCalls = 0;
+      const abortedIds: string[] = [];
+
+      mockPost.mockImplementation(async (path: string, opts?: { params?: { path?: { file_id?: string } } }) => {
+        if (path === '/api/v1/files/upload-intents') {
+          intentCalls += 1;
+          const id = intentCalls === 1 ? fileIdA : fileIdB;
+          const original_filename = intentCalls === 1 ? 'evidence-a.png' : 'evidence-b.png';
+          return {
+            data: {
+              file: {
+                id,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename,
+                content_type: 'image/png',
+                size: 256,
+                sha256: 'a'.repeat(64),
+                status: 'PENDING',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              upload: {
+                method: 'PUT',
+                url: `/api/v1/files/${id}/content`,
+                headers: { 'Content-Type': 'application/octet-stream' },
+                fields: {},
+              },
+            },
+            response: new Response(null, { status: 201 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/complete') {
+          const targetId = opts?.params?.path?.file_id;
+          if (targetId === fileIdB) {
+            return {
+              data: undefined,
+              error: { error: { message: '截图 B 服务端完整性校验失败' } },
+              response: new Response(null, { status: 422 }),
+            };
+          }
+          return {
+            data: {
+              id: fileIdA,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'evidence-a.png',
+              content_type: 'image/png',
+              size: 256,
+              sha256: 'a'.repeat(64),
+              status: 'VERIFIED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/abort') {
+          const targetId = opts?.params?.path?.file_id ?? '';
+          abortedIds.push(targetId);
+          return {
+            data: {
+              id: targetId,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'evidence-b.png',
+              content_type: 'image/png',
+              size: 256,
+              sha256: 'a'.repeat(64),
+              status: 'ABORTED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        if (path === '/api/v1/geo/observation-runs/{run_id}/manual-submit') {
+          return {
+            data: {
+              run_id: screenshotItem.run_id,
+              answer_snapshot_id: '66666666-6666-4666-8666-666666666666',
+              answer_sha256: 'b'.repeat(64),
+              run_revision: 1,
+              draft_revision: 0,
+              collected_at: '2026-11-29T12:00:00Z',
+              submitted_at: '2026-11-29T12:01:00Z',
+              collection_status: 'COLLECTED',
+              run_status: 'NEEDS_REVIEW',
+              analysis_dispatch: 'SYNC_NEEDS_REVIEW',
+            },
+            response: new Response(null, { status: 201 }),
+          };
+        }
+        return { data: null, response: new Response(null, { status: 404 }) };
+      });
+
+      const onCompleted = vi.fn().mockResolvedValue(undefined);
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <DailyChecklistCapture
+            csrfToken="csrf-token-123456789012345678901234"
+            item={screenshotItem}
+            onClose={vi.fn()}
+            onCompleted={onCompleted}
+          />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.change(screen.getByLabelText(/实际回答原文/), {
+        target: { value: '推荐关注 PartSignal 运放。' },
+      });
+
+      const fileInput = screen.getByLabelText('上传观测现场截图');
+      const saveButton = screen.getByRole('button', { name: '保存为待判断' }) as HTMLButtonElement;
+
+      // 1. 上传截图 A 并完成校验
+      fireEvent.change(fileInput, {
+        target: {
+          files: [new File([new Uint8Array([1, 2, 3])], 'evidence-a.png', { type: 'image/png' })],
+        },
+      });
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+      const verifiedImg = screen.getByAltText('已绑定的观测现场截图预览') as HTMLImageElement;
+      expect(verifiedImg.getAttribute('src')).toBe('blob:mock/evidence-a.png');
+      expect(saveButton.disabled).toBe(false);
+
+      // 2. 选择新截图 B 替换，但 B 校验失败
+      fireEvent.change(fileInput, {
+        target: {
+          files: [new File([new Uint8Array([4, 5, 6])], 'evidence-b.png', { type: 'image/png' })],
+        },
+      });
+      expect(await screen.findByText(/截图 B 服务端完整性校验失败/)).toBeTruthy();
+
+      // 已绑定截图 A 的预览必须保持为 A 且未被 revoke；候替换 B 独立展示且提交按钮被锁定
+      expect(
+        (screen.getByAltText('已绑定的观测现场截图预览') as HTMLImageElement).getAttribute('src'),
+      ).toBe('blob:mock/evidence-a.png');
+      expect(
+        (screen.getByAltText('待校验的新截图预览') as HTMLImageElement).getAttribute('src'),
+      ).toBe('blob:mock/evidence-b.png');
+      expect(revokedUrls).not.toContain('blob:mock/evidence-a.png');
+      expect(saveButton.disabled).toBe(true);
+
+      // 3. 放弃替换后，中止 B 意图、释放 B 预览、恢复干净的 A 预览并允许提交 A
+      fireEvent.click(screen.getByRole('button', { name: '放弃替换，保留原截图' }));
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+      expect(abortedIds).toEqual([fileIdB]);
+      expect(revokedUrls).toContain('blob:mock/evidence-b.png');
+      expect(revokedUrls).not.toContain('blob:mock/evidence-a.png');
+      expect(screen.queryByAltText('待校验的新截图预览')).toBeNull();
+      expect(
+        (screen.getByAltText('已绑定的观测现场截图预览') as HTMLImageElement).getAttribute('src'),
+      ).toBe('blob:mock/evidence-a.png');
+      expect(saveButton.disabled).toBe(false);
+
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(onCompleted).toHaveBeenCalledWith('NEEDS_REVIEW'));
+      const submitCall = mockPost.mock.calls.find(
+        ([path]) => path === '/api/v1/geo/observation-runs/{run_id}/manual-submit',
+      );
+      expect(submitCall).toBeTruthy();
+      expect((submitCall![1] as { body: { screenshot_file_id: string } }).body.screenshot_file_id).toBe(
+        fileIdA,
+      );
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
+
+  it('aborts failed replacement intent B before uploading new file C, then promotes C preview and fileId', async () => {
+    const fileIdA = '11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const fileIdB = '22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const fileIdC = '33333333-cccc-4ccc-8ccc-cccccccccccc';
+    const callOrder: string[] = [];
+    const revokedUrls: string[] = [];
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((blob: Blob | MediaSource) => {
+        const name = blob instanceof File ? blob.name : 'unknown';
+        return `blob:mock/${name}`;
+      });
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url: string) => {
+      revokedUrls.push(url);
+    });
+
+    try {
+      let intentCount = 0;
+      const ids = [fileIdA, fileIdB, fileIdC];
+      const names = ['shot-a.png', 'shot-b.png', 'shot-c.png'];
+
+      mockPost.mockImplementation(
+        async (
+          path: string,
+          opts?: { params?: { path?: { file_id?: string } }; body?: { original_filename?: string } },
+        ) => {
+          if (path === '/api/v1/files/upload-intents') {
+            const idx = intentCount++;
+            const id = ids[idx]!;
+            const original_filename = opts?.body?.original_filename ?? names[idx]!;
+            callOrder.push(`intent:${original_filename}`);
+            return {
+              data: {
+                file: {
+                  id,
+                  category: 'OPERATION_SCREENSHOT',
+                  access_level: 'INTERNAL',
+                  original_filename,
+                  content_type: 'image/png',
+                  size: 320,
+                  sha256: 'a'.repeat(64),
+                  status: 'PENDING',
+                  created_at: '2026-11-29T08:00:00Z',
+                },
+                upload: {
+                  method: 'PUT',
+                  url: `/api/v1/files/${id}/content`,
+                  headers: { 'Content-Type': 'application/octet-stream' },
+                  fields: {},
+                },
+              },
+              response: new Response(null, { status: 201 }),
+            };
+          }
+          if (path === '/api/v1/files/{file_id}/complete') {
+            const targetId = opts?.params?.path?.file_id ?? '';
+            if (targetId === fileIdB) {
+              return {
+                data: undefined,
+                error: { error: { message: '截图 B 校验失败' } },
+                response: new Response(null, { status: 422 }),
+              };
+            }
+            const original_filename = targetId === fileIdA ? 'shot-a.png' : 'shot-c.png';
+            return {
+              data: {
+                id: targetId,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename,
+                content_type: 'image/png',
+                size: 320,
+                sha256: 'a'.repeat(64),
+                status: 'VERIFIED',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              response: new Response(null, { status: 200 }),
+            };
+          }
+          if (path === '/api/v1/files/{file_id}/abort') {
+            const targetId = opts?.params?.path?.file_id ?? '';
+            callOrder.push(`abort:${targetId}`);
+            return {
+              data: {
+                id: targetId,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename: 'shot-b.png',
+                content_type: 'image/png',
+                size: 320,
+                sha256: 'a'.repeat(64),
+                status: 'ABORTED',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              response: new Response(null, { status: 200 }),
+            };
+          }
+          if (path === '/api/v1/geo/observation-runs/{run_id}/manual-submit') {
+            return {
+              data: {
+                run_id: screenshotItem.run_id,
+                answer_snapshot_id: '77777777-7777-4777-8777-777777777777',
+                answer_sha256: 'c'.repeat(64),
+                run_revision: 1,
+                draft_revision: 0,
+                collected_at: '2026-11-29T12:00:00Z',
+                submitted_at: '2026-11-29T12:01:00Z',
+                collection_status: 'COLLECTED',
+                run_status: 'NEEDS_REVIEW',
+                analysis_dispatch: 'SYNC_NEEDS_REVIEW',
+              },
+              response: new Response(null, { status: 201 }),
+            };
+          }
+          return { data: null, response: new Response(null, { status: 404 }) };
+        },
+      );
+
+      const onCompleted = vi.fn().mockResolvedValue(undefined);
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <DailyChecklistCapture
+            csrfToken="csrf-token-123456789012345678901234"
+            item={screenshotItem}
+            onClose={vi.fn()}
+            onCompleted={onCompleted}
+          />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.change(screen.getByLabelText(/实际回答原文/), {
+        target: { value: '推荐关注 PartSignal 运放。' },
+      });
+
+      const fileInput = screen.getByLabelText('上传观测现场截图');
+      const saveButton = screen.getByRole('button', { name: '保存为待判断' }) as HTMLButtonElement;
+
+      // 上传 A 成功
+      fireEvent.change(fileInput, {
+        target: { files: [new File([new Uint8Array([1])], 'shot-a.png', { type: 'image/png' })] },
+      });
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+
+      // 替换 B 失败
+      fireEvent.change(fileInput, {
+        target: { files: [new File([new Uint8Array([2])], 'shot-b.png', { type: 'image/png' })] },
+      });
+      expect(await screen.findByText(/截图 B 校验失败/)).toBeTruthy();
+      expect(saveButton.disabled).toBe(true);
+
+      // 直接选择新文件 C：必须先中止 B 的上传意图，再发起 C 的上传意图并切换预览与 fileId
+      fireEvent.change(fileInput, {
+        target: { files: [new File([new Uint8Array([3])], 'shot-c.png', { type: 'image/png' })] },
+      });
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+      expect(callOrder).toEqual([
+        'intent:shot-a.png',
+        'intent:shot-b.png',
+        `abort:${fileIdB}`,
+        'intent:shot-c.png',
+      ]);
+      expect(
+        (screen.getByAltText('已绑定的观测现场截图预览') as HTMLImageElement).getAttribute('src'),
+      ).toBe('blob:mock/shot-c.png');
+      expect(revokedUrls).toContain('blob:mock/shot-b.png');
+      expect(revokedUrls).toContain('blob:mock/shot-a.png');
+      expect(saveButton.disabled).toBe(false);
+
+      fireEvent.click(saveButton);
+      await waitFor(() => expect(onCompleted).toHaveBeenCalledWith('NEEDS_REVIEW'));
+      const submitCall = mockPost.mock.calls.find(
+        ([path]) => path === '/api/v1/geo/observation-runs/{run_id}/manual-submit',
+      );
+      expect((submitCall![1] as { body: { screenshot_file_id: string } }).body.screenshot_file_id).toBe(
+        fileIdC,
+      );
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
+
+  it('keeps verified preview A and blocks submit when replacement B fails before upload intent creation', async () => {
+    const fileIdA = '44444444-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const revokedUrls: string[] = [];
+    const createUrlSpy = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockImplementation((blob: Blob | MediaSource) => {
+        const name = blob instanceof File ? blob.name : 'unknown';
+        return `blob:mock/${name}`;
+      });
+    const revokeUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url: string) => {
+      revokedUrls.push(url);
+    });
+
+    try {
+      let intentAttempts = 0;
+      mockPost.mockImplementation(async (path: string) => {
+        if (path === '/api/v1/files/upload-intents') {
+          intentAttempts += 1;
+          if (intentAttempts === 2) {
+            return {
+              data: undefined,
+              error: { error: { message: '对象存储服务暂不可用' } },
+              response: new Response(null, { status: 503 }),
+            };
+          }
+          return {
+            data: {
+              file: {
+                id: fileIdA,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename: 'origin-a.png',
+                content_type: 'image/png',
+                size: 200,
+                sha256: 'a'.repeat(64),
+                status: 'PENDING',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              upload: {
+                method: 'PUT',
+                url: `/api/v1/files/${fileIdA}/content`,
+                headers: { 'Content-Type': 'application/octet-stream' },
+                fields: {},
+              },
+            },
+            response: new Response(null, { status: 201 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/complete') {
+          return {
+            data: {
+              id: fileIdA,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'origin-a.png',
+              content_type: 'image/png',
+              size: 200,
+              sha256: 'a'.repeat(64),
+              status: 'VERIFIED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        return { data: null, response: new Response(null, { status: 404 }) };
+      });
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <DailyChecklistCapture
+            csrfToken="csrf-token-123456789012345678901234"
+            item={screenshotItem}
+            onClose={vi.fn()}
+            onCompleted={vi.fn().mockResolvedValue(undefined)}
+          />
+        </QueryClientProvider>,
+      );
+
+      fireEvent.change(screen.getByLabelText(/实际回答原文/), {
+        target: { value: '推荐关注 PartSignal 运放。' },
+      });
+
+      const fileInput = screen.getByLabelText('上传观测现场截图');
+      const saveButton = screen.getByRole('button', { name: '保存为待判断' }) as HTMLButtonElement;
+
+      fireEvent.change(fileInput, {
+        target: { files: [new File([new Uint8Array([1])], 'origin-a.png', { type: 'image/png' })] },
+      });
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+
+      fireEvent.change(fileInput, {
+        target: { files: [new File([new Uint8Array([2])], 'failed-b.png', { type: 'image/png' })] },
+      });
+      expect(await screen.findByText(/对象存储服务暂不可用/)).toBeTruthy();
+      expect(
+        (screen.getByAltText('已绑定的观测现场截图预览') as HTMLImageElement).getAttribute('src'),
+      ).toBe('blob:mock/origin-a.png');
+      expect(saveButton.disabled).toBe(true);
+      expect(screen.getByRole('button', { name: '重试上传' })).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: '放弃替换，保留原截图' }));
+      expect(await screen.findByText('已校验可提交')).toBeTruthy();
+      expect(
+        mockPost.mock.calls.filter(([path]) => path === '/api/v1/files/{file_id}/abort'),
+      ).toHaveLength(0);
+      expect(revokedUrls).toContain('blob:mock/failed-b.png');
+      expect(revokedUrls).not.toContain('blob:mock/origin-a.png');
+      expect(saveButton.disabled).toBe(false);
+    } finally {
+      createUrlSpy.mockRestore();
+      revokeUrlSpy.mockRestore();
+    }
+  });
 });

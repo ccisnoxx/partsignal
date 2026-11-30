@@ -214,13 +214,19 @@ def get_daily_checklist(
         ).all()
     ]
     profiles = [
-        GeoDailyChecklistOption(id=pid, label=f"{sname} · {pname}", meta=policy)
-        for pid, pname, sname, policy in db.execute(
+        GeoDailyChecklistOption(
+            id=pid,
+            label=f"{sname} · {pname}",
+            meta=policy,
+            require_screenshot=bool((settings_json or {}).get("require_screenshot", True)),
+        )
+        for pid, pname, sname, policy, settings_json in db.execute(
             select(
                 GeoCollectionProfile.id,
                 GeoCollectionProfile.name,
                 GeoEngineSurface.name,
                 GeoCollectionProfile.web_search_policy,
+                GeoCollectionProfile.settings_json,
             )
             .join(GeoEngineSurface, GeoEngineSurface.id == GeoCollectionProfile.engine_surface_id)
             .where(

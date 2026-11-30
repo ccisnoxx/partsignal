@@ -18,6 +18,8 @@ export type ReportSnapshotKind = components['schemas']['GeoReportSnapshotKind'];
 export type LeadershipDashboardQueryParams = {
   period_from?: string;
   period_to?: string;
+  period_from_date?: string;
+  period_to_date?: string;
   bucket_granularity?: 'DAY' | 'WEEK';
   product_id?: string;
   surface_id?: string;
@@ -32,6 +34,9 @@ export type LeadershipEvidenceQueryParams = {
   article_publication_id?: string;
   period_from?: string;
   period_to?: string;
+  period_from_date?: string;
+  period_to_date?: string;
+  timezone?: string;
   limit?: number;
 };
 

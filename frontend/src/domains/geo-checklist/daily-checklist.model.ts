@@ -1,4 +1,5 @@
 import type { components } from '@/shared/api/generated/schema';
+import { formatDateInTimeZone } from '@/shared/lib/business-time';
 
 export type PromptCategory = components['schemas']['GeoPromptCategory'];
 export type RunStatus = components['schemas']['GeoRunStatus'];
@@ -38,13 +39,34 @@ export const linkStatusLabels: Record<string, string> = {
 };
 
 export function todayLocalDate(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return formatDateInTimeZone(new Date());
 }
 
-export function makeIdempotencyKey(runId: string): string {
-  return `manual-${runId.slice(0, 8)}-${Date.now()}`;
+function randomToken(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * 为单次人工录入会话生成稳定幂等键；应在组件初始化时创建一次，仅在完成或重置后轮换。
+ */
+export function createStableManualIdempotencyKey(runId: string): string {
+  return `manual-${runId.slice(0, 8)}-${randomToken()}`;
+}
+
+/**
+ * 为单条直录弹窗生成稳定幂等键；网络超时重试复用同一键避免创建重复 Run。
+ */
+export function createDirectObservationIdempotencyKey(): string {
+  return `direct-${randomToken()}`;
+}
+
+/**
+ * 计算预判输入指纹，确保回答原文或引用列表变更后旧预判结果立即失效。
+ */
+export function buildPreviewFingerprint(answerText: string, urls: readonly string[]): string {
+  const normalizedUrls = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).sort();
+  return JSON.stringify({ answer: answerText, urls: normalizedUrls });
 }

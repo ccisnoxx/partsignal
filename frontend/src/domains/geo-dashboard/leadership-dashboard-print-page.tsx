@@ -12,7 +12,10 @@ import {
   type LeadershipDashboard,
   type LeadershipDashboardQueryParams,
 } from './leadership-dashboard.api';
-import { formatShortDateTime } from './leadership-dashboard.model';
+import {
+  formatBusinessPeriodRange,
+  formatShortDateTime,
+} from './leadership-dashboard.model';
 import { LeadershipDashboardView } from './leadership-dashboard-sections';
 
 export type DashboardPrintSearch = LeadershipDashboardQueryParams & {
@@ -35,6 +38,34 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
 
   const isLoading = isSnapshot ? snapshotQuery.isLoading : liveQuery.isLoading;
   const error = isSnapshot ? snapshotQuery.error : liveQuery.error;
+
+  const snapshotScope = snapshotQuery.data?.filter_scope as
+    | {
+        period_from_date?: string | null;
+        period_to_date?: string | null;
+        timezone?: string | null;
+      }
+    | undefined;
+  const activeTimezone = isSnapshot
+    ? (snapshotScope?.timezone ?? payload?.timezone ?? 'Asia/Shanghai')
+    : (search.timezone ?? payload?.timezone ?? 'Asia/Shanghai');
+  const periodRangeLabel = isSnapshot && snapshotQuery.data
+    ? formatBusinessPeriodRange({
+        periodFromDate: snapshotScope?.period_from_date,
+        periodToDate: snapshotScope?.period_to_date,
+        periodFromIso: snapshotQuery.data.period_from,
+        periodToIso: snapshotQuery.data.period_to,
+        timezone: activeTimezone,
+      })
+    : payload
+      ? formatBusinessPeriodRange({
+          periodFromDate: search.period_from_date,
+          periodToDate: search.period_to_date,
+          periodFromIso: payload.period_from,
+          periodToIso: payload.period_to,
+          timezone: activeTimezone,
+        })
+      : null;
 
   return (
     <div className="space-y-6">
@@ -74,9 +105,9 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
         </h1>
         <p className="text-xs leading-relaxed text-text-muted">
           {isSnapshot && snapshotQuery.data
-            ? `冻结版本 v${snapshotQuery.data.revision_no} · 数据截止 ${formatShortDateTime(snapshotQuery.data.data_cutoff_at)} · 证据样本 ${snapshotQuery.data.evidence_run_count} 条`
+            ? `冻结版本 v${snapshotQuery.data.revision_no} · 统计周期 ${periodRangeLabel} · 数据截止 ${formatShortDateTime(snapshotQuery.data.data_cutoff_at, activeTimezone)} · 证据样本 ${snapshotQuery.data.evidence_run_count} 条`
             : payload
-              ? `实时口径生成时间：${formatShortDateTime(payload.as_of)} · 统计区间 ${formatShortDateTime(payload.period_from)} — ${formatShortDateTime(payload.period_to)}`
+              ? `实时口径生成时间：${formatShortDateTime(payload.as_of, activeTimezone)} · 统计周期 ${periodRangeLabel}`
               : '正在准备汇报数据…'}
         </p>
         {isSnapshot && snapshotQuery.data?.summary_notes && (

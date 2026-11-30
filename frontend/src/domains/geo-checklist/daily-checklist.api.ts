@@ -16,6 +16,10 @@ export type DirectManualObservationOut = components['schemas']['GeoDirectManualO
 export type CitationPublicationLink = components['schemas']['GeoCitationPublicationLinkOut'];
 export type PromptCategory = components['schemas']['GeoPromptCategory'];
 export type RunStatus = components['schemas']['GeoRunStatus'];
+export type FileRecord = components['schemas']['FileRecord'];
+export type UploadIntent = components['schemas']['UploadIntent'];
+export type UploadIntentCreate = components['schemas']['UploadIntentCreate'];
+export type SignedUrl = components['schemas']['SignedUrl'];
 
 export type DailyChecklistQueryParams = {
   target_date?: string;
@@ -123,12 +127,69 @@ export async function failManualObservation(
 export async function createDirectObservation(
   body: DirectManualObservationCreate,
   csrfToken: string,
+  idempotencyKey?: string,
 ): Promise<DirectManualObservationOut> {
   const result = await api.POST('/api/v1/geo/direct-observations', {
-    params: { header: { 'X-CSRF-Token': csrfToken } },
+    params: {
+      header: {
+        'X-CSRF-Token': csrfToken,
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+      },
+    },
     body,
   });
   if (!result.data) throw unwrapError('单条直录', result);
+  return result.data;
+}
+
+export async function createChecklistScreenshotIntent(
+  body: UploadIntentCreate,
+  csrfToken: string,
+): Promise<UploadIntent> {
+  const result = await api.POST('/api/v1/files/upload-intents', {
+    params: { header: { 'X-CSRF-Token': csrfToken } },
+    body,
+  });
+  if (!result.data) throw unwrapError('创建截图上传意图', result);
+  return result.data;
+}
+
+export async function completeChecklistFileUpload(
+  fileId: string,
+  csrfToken: string,
+): Promise<FileRecord> {
+  const result = await api.POST('/api/v1/files/{file_id}/complete', {
+    params: { path: { file_id: fileId }, header: { 'X-CSRF-Token': csrfToken } },
+  });
+  if (!result.data) throw unwrapError('校验截图文件', result);
+  return result.data;
+}
+
+export async function getChecklistFileRecord(fileId: string): Promise<FileRecord> {
+  const result = await api.GET('/api/v1/files/{file_id}', {
+    params: { path: { file_id: fileId } },
+    cache: 'no-store',
+  });
+  if (!result.data) throw unwrapError('读取截图状态', result);
+  return result.data;
+}
+
+export async function abortChecklistFileUpload(
+  fileId: string,
+  csrfToken: string,
+): Promise<FileRecord> {
+  const result = await api.POST('/api/v1/files/{file_id}/abort', {
+    params: { path: { file_id: fileId }, header: { 'X-CSRF-Token': csrfToken } },
+  });
+  if (!result.data) throw unwrapError('放弃截图上传', result);
+  return result.data;
+}
+
+export async function getChecklistFileDownloadUrl(fileId: string): Promise<SignedUrl> {
+  const result = await api.GET('/api/v1/files/{file_id}/download-url', {
+    params: { path: { file_id: fileId } },
+  });
+  if (!result.data) throw unwrapError('获取截图预览链接', result);
   return result.data;
 }
 

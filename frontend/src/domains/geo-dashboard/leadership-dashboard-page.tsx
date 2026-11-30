@@ -32,6 +32,7 @@ import {
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { KeyValueList, MetricGrid, Panel } from '@/design-system/workspace/panel';
+import { BUSINESS_TIMEZONE, BUSINESS_TIMEZONE_LABEL } from '@/shared/lib/business-time';
 import { cn } from '@/shared/lib/utils';
 import {
   createReportSnapshot,
@@ -42,10 +43,9 @@ import {
   type ReportSnapshotKind,
 } from './leadership-dashboard.api';
 import {
+  buildDashboardDateRangeQuery,
   buildPresetDateInputs,
   collectionModeLabels,
-  dateInputToEndIso,
-  dateInputToStartIso,
 } from './leadership-dashboard.model';
 import { LeadershipDashboardView } from './leadership-dashboard-sections';
 import { LeadershipEvidenceDrawer, type EvidenceSelection } from './leadership-evidence-drawer';
@@ -78,8 +78,7 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const queryParams: LeadershipDashboardQueryParams = {
-    period_from: dateInputToStartIso(fromDate),
-    period_to: dateInputToEndIso(toDate),
+    ...buildDashboardDateRangeQuery(fromDate, toDate, BUSINESS_TIMEZONE),
     bucket_granularity: granularity,
     product_id: productId || undefined,
     surface_id: surfaceId || undefined,
@@ -97,8 +96,7 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
         {
           report_kind: snapshotKind,
           title,
-          period_from: dateInputToStartIso(fromDate),
-          period_to: dateInputToEndIso(toDate),
+          ...buildDashboardDateRangeQuery(fromDate, toDate, BUSINESS_TIMEZONE),
           bucket_granularity: granularity,
           product_id: productId || null,
           surface_id: surfaceId || null,
@@ -155,8 +153,9 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
             <Link
               className={buttonVariants({ variant: 'outline' })}
               search={{
-                period_from: queryParams.period_from,
-                period_to: queryParams.period_to,
+                period_from_date: fromDate,
+                period_to_date: toDate,
+                timezone: BUSINESS_TIMEZONE,
                 bucket_granularity: granularity,
                 product_id: productId || undefined,
                 surface_id: surfaceId || undefined,
@@ -443,7 +442,8 @@ export function LeadershipDashboardPage({ canOperate, csrfToken }: Props) {
               <Panel className="bg-surface-raised/50 shadow-none" title="冻结范围">
                 <KeyValueList
                   items={[
-                    { label: '统计周期', value: `${fromDate} – ${toDate}` },
+                    { label: '统计周期', value: `${fromDate} 至 ${toDate}` },
+                    { label: '统计时区', value: BUSINESS_TIMEZONE_LABEL },
                     { label: '趋势粒度', value: granularity === 'WEEK' ? '按周' : '按日' },
                     { label: '产品视角', value: selectedProductLabel },
                     { label: '平台范围', value: selectedPlatformLabel },

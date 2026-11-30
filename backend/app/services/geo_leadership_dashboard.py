@@ -38,6 +38,7 @@ from app.services.geo_leadership_calc import (
     build_trend_series,
     run_citation_judgeable,
     run_mentions_target,
+    validate_timezone,
 )
 from app.services.geo_leadership_evidence import load_window_facts
 from app.services.geo_statistics import wilson_confidence_interval
@@ -73,6 +74,7 @@ def get_leadership_dashboard(
     *,
     period_from: datetime,
     period_to: datetime,
+    prev_from: datetime | None = None,
     bucket_granularity: Literal["DAY", "WEEK"] = "DAY",
     product_id: UUID | None = None,
     surface_id: UUID | None = None,
@@ -80,11 +82,12 @@ def get_leadership_dashboard(
     tz_name: str = "Asia/Shanghai",
 ) -> GeoLeadershipDashboardOut:
     """在单次一致快照中计算领导效果看板全部核心指标、趋势、平台对比、矩阵与文章首引。"""
+    validate_timezone(tz_name)
     if period_to <= period_from:
         raise AppError("VALIDATION_ERROR", "结束时间必须晚于开始时间", 422)
     as_of = db.scalar(select(func.now())) or datetime.now(UTC)
     span = period_to - period_from
-    prev_from = period_from - span
+    effective_prev_from = prev_from if prev_from is not None else (period_from - span)
 
     cur_runs = load_window_facts(
         db,
@@ -95,7 +98,7 @@ def get_leadership_dashboard(
     )
     prev_runs = load_window_facts(
         db,
-        period_from=prev_from,
+        period_from=effective_prev_from,
         period_to=period_from,
         surface_id=surface_id,
         collection_mode=collection_mode,
@@ -405,6 +408,7 @@ def get_leadership_dashboard(
         as_of=as_of,
         period_from=period_from,
         period_to=period_to,
+        timezone=tz_name,
         bucket_granularity=bucket_granularity,
         comparability_warnings=warnings,
         summary_cards=summary_cards,

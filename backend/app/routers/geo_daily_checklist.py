@@ -6,7 +6,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.deps import CsrfProtected, DbSession, EngineerUser
 from app.errors import error_responses
@@ -87,9 +87,17 @@ def create_direct_manual_observation_route(
     db: DbSession,
     user: EngineerUser,
     _csrf: CsrfProtected,
+    idempotency_key: Annotated[
+        str | None,
+        Header(alias="Idempotency-Key", min_length=1, max_length=160, pattern=r"^[\x21-\x7E]+$"),
+    ] = None,
 ) -> GeoDirectManualObservationOut:
     return direct_service.create_direct_manual_observation(
-        db, payload=payload, actor=user, request_id=request.state.request_id
+        db,
+        payload=payload,
+        actor=user,
+        request_id=request.state.request_id,
+        idempotency_key=idempotency_key,
     )
 
 

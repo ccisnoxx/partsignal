@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, field_validator
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from app.schemas.base import ContractModel
 from app.schemas.geo_daily_checklist import GeoCitationPublicationLinkOut
@@ -173,6 +173,7 @@ class GeoLeadershipDashboardOut(ContractModel):
     as_of: datetime
     period_from: datetime
     period_to: datetime
+    timezone: str = "Asia/Shanghai"
     bucket_granularity: Literal["DAY", "WEEK"]
     comparability_warnings: list[str]
     summary_cards: GeoLeadershipSummaryCards
@@ -222,8 +223,11 @@ class GeoLeadershipEvidenceList(ContractModel):
 class GeoReportSnapshotCreateRequest(ContractModel):
     report_kind: GeoReportSnapshotKind = GeoReportSnapshotKind.WEEKLY
     title: str = Field(min_length=1, max_length=200)
-    period_from: AwareDatetime
-    period_to: AwareDatetime
+    period_from: AwareDatetime | None = None
+    period_to: AwareDatetime | None = None
+    period_from_date: date | None = None
+    period_to_date: date | None = None
+    timezone: str = Field(default="Asia/Shanghai", min_length=1, max_length=64)
     bucket_granularity: Literal["DAY", "WEEK"] = "DAY"
     product_id: UUID | None = None
     surface_id: UUID | None = None
@@ -236,6 +240,26 @@ class GeoReportSnapshotCreateRequest(ContractModel):
     @classmethod
     def strip_text(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def validate_period_pair(self) -> Self:
+        has_dates = self.period_from_date is not None or self.period_to_date is not None
+        has_ts = self.period_from is not None or self.period_to is not None
+        if has_dates and has_ts:
+            raise ValueError("业务日期参数与精确时间戳参数不能混用")
+        if not has_dates and not has_ts:
+            raise ValueError("必须提供统计起止日期或精确起止时间")
+        if has_dates:
+            if self.period_from_date is None or self.period_to_date is None:
+                raise ValueError("起止业务日期必须同时提供")
+            if self.period_to_date < self.period_from_date:
+                raise ValueError("结束日期不能早于开始日期")
+        else:
+            if self.period_from is None or self.period_to is None:
+                raise ValueError("起止时间必须同时提供")
+            if self.period_to <= self.period_from:
+                raise ValueError("快照结束时间必须晚于开始时间")
+        return self
 
 
 class GeoReportSnapshotOut(ContractModel):

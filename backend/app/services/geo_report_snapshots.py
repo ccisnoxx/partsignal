@@ -24,6 +24,7 @@ from app.schemas.geo_leadership_dashboard import (
     GeoReportSnapshotOut,
 )
 from app.services.current_actor import current_actor_command
+from app.services.geo_leadership_calc import resolve_period_bounds
 from app.services.geo_leadership_dashboard import get_leadership_dashboard
 
 
@@ -97,8 +98,14 @@ def create_report_snapshot(
     request_id: str,
 ) -> GeoReportSnapshotDetail:
     """在一致读视角下冻结周/月报快照；支持以 supersedes_snapshot_id 追加更正新版。"""
-    if payload.period_to <= payload.period_from:
-        raise AppError("VALIDATION_ERROR", "快照结束时间必须晚于开始时间", 422)
+    start_utc, end_utc, prev_start_utc = resolve_period_bounds(
+        period_from=payload.period_from,
+        period_to=payload.period_to,
+        period_from_date=payload.period_from_date,
+        period_to_date=payload.period_to_date,
+        tz_name=payload.timezone,
+        require_explicit=True,
+    )
     reason = (payload.correction_reason or "").strip() if payload.correction_reason else None
     if payload.supersedes_snapshot_id is not None and not reason:
         raise AppError("VALIDATION_ERROR", "创建更正新版快照必须填写更正说明", 422)
@@ -119,12 +126,14 @@ def create_report_snapshot(
 
         dashboard = get_leadership_dashboard(
             db,
-            period_from=payload.period_from.astimezone(UTC),
-            period_to=payload.period_to.astimezone(UTC),
+            period_from=start_utc,
+            period_to=end_utc,
+            prev_from=prev_start_utc,
             bucket_granularity=payload.bucket_granularity,
             product_id=payload.product_id,
             surface_id=payload.surface_id,
             collection_mode=payload.collection_mode,
+            tz_name=payload.timezone,
         )
         core_plans = list(
             db.execute(
@@ -151,11 +160,18 @@ def create_report_snapshot(
         snap = GeoReportSnapshot(
             report_kind=payload.report_kind.value,
             title=payload.title,
-            period_from=payload.period_from.astimezone(UTC),
-            period_to=payload.period_to.astimezone(UTC),
+            period_from=start_utc,
+            period_to=end_utc,
             data_cutoff_at=dashboard.as_of,
             filter_scope={
                 "bucket_granularity": payload.bucket_granularity,
+                "timezone": payload.timezone,
+                "period_from_date": (
+                    payload.period_from_date.isoformat() if payload.period_from_date else None
+                ),
+                "period_to_date": (
+                    payload.period_to_date.isoformat() if payload.period_to_date else None
+                ),
                 "product_id": str(payload.product_id) if payload.product_id else None,
                 "surface_id": str(payload.surface_id) if payload.surface_id else None,
                 "collection_mode": payload.collection_mode,

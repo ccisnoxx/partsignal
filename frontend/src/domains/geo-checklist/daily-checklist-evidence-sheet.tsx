@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { ExternalLinkIcon } from 'lucide-react';
+import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Badge } from '@/design-system/primitives/badge';
-import { Button } from '@/design-system/primitives/button';
+import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
   Sheet,
   SheetBody,
@@ -14,31 +17,63 @@ import {
 } from '@/design-system/primitives/sheet';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { KeyValueList } from '@/design-system/workspace/panel';
+import { formatBusinessDateTime } from '@/shared/lib/business-time';
 import {
+  checklistKeys,
   dailyChecklistEvidenceQueryOptions,
+  decideCitationLink,
+  getChecklistFileDownloadUrl,
   type DailyChecklistItem,
 } from './daily-checklist.api';
 import { linkStatusLabels, promptCategoryLabels, runStatusLabels } from './daily-checklist.model';
 
 type Props = {
   item: DailyChecklistItem | null;
+  csrfToken: string | null;
   onClose: () => void;
 };
 
-function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('zh-CN', { hour12: false });
-}
-
-export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
+export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props) {
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
   const query = useQuery(dailyChecklistEvidenceQueryOptions(item?.run_id ?? '', Boolean(item)));
   const record = query.data?.items[0];
+  const screenshotId = record?.screenshot_file_id ?? null;
+
+  const screenshotQuery = useQuery({
+    queryKey: ['geo-checklist-screenshot-url', screenshotId],
+    queryFn: () => getChecklistFileDownloadUrl(screenshotId!),
+    enabled: Boolean(screenshotId),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const decideLinkMutation = useMutation({
+    mutationFn: async (input: {
+      linkId: string;
+      revision: number;
+      status: 'CONFIRMED' | 'REJECTED';
+    }) => {
+      if (!csrfToken) throw new Error('缺少 CSRF 令牌');
+      return decideCitationLink(input.linkId, input.revision, input.status, csrfToken);
+    },
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
+      if (item) {
+        await queryClient.invalidateQueries({ queryKey: checklistKeys.evidence(item.run_id) });
+      }
+    },
+    onError: (err) => setActionError(err instanceof Error ? err.message : '更新引用归因失败'),
+  });
 
   return (
     <Sheet
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          setActionError(null);
+          onClose();
+        }
       }}
       open={Boolean(item)}
     >
@@ -53,6 +88,8 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
         </SheetHeader>
 
         <SheetBody className="space-y-4">
+          {actionError && <InlineBanner role="alert" tone="danger">{actionError}</InlineBanner>}
+
           {query.isLoading && (
             <div className="space-y-3" aria-busy="true">
               <Skeleton className="h-28" />
@@ -111,6 +148,23 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                 {record.query_modified && <Badge variant="warning">实际已改问</Badge>}
               </div>
 
+              {record.status === 'NEEDS_REVIEW' && (
+                <InlineBanner
+                  actions={
+                    <Link
+                      className={buttonVariants({ size: 'xs', variant: 'default' })}
+                      search={{ view: 'runs', run_id: record.run_id }}
+                      to="/geo/runs"
+                    >
+                      前往完整人工复核
+                    </Link>
+                  }
+                  tone="warning"
+                >
+                  该记录尚未完成人工确认，当前不计入领导效果看板。可先在下方确认候选引用，或前往运行中心完成最终人工复核。
+                </InlineBanner>
+              )}
+
               <div className="space-y-2">
                 <p className="text-base font-semibold leading-snug text-text-primary">
                   {record.prompt_text}
@@ -132,6 +186,36 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                 </blockquote>
               ) : (
                 <p className="text-xs text-text-muted">暂无文本回答快照。</p>
+              )}
+
+              {screenshotId && (
+                <div className="space-y-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-raised/40 p-3.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-text-secondary">回答现场截图证据</span>
+                    {screenshotQuery.data?.url && (
+                      <a
+                        className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                        href={screenshotQuery.data.url}
+                        rel="noreferrer"
+                        target="_blank"
+                      >
+                        新窗口查看原图
+                        <ExternalLinkIcon aria-hidden="true" className="size-3" />
+                      </a>
+                    )}
+                  </div>
+                  {screenshotQuery.isLoading ? (
+                    <Skeleton className="h-36 w-full" />
+                  ) : screenshotQuery.data?.url ? (
+                    <img
+                      alt="人工观测现场截图"
+                      className="max-h-64 rounded border border-border-subtle object-contain"
+                      src={screenshotQuery.data.url}
+                    />
+                  ) : (
+                    <p className="text-xs text-text-muted">已留存截图证据，暂无法加载预览。</p>
+                  )}
+                </div>
               )}
 
               <div className="grid gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-raised/40 p-4 sm:grid-cols-2">
@@ -163,8 +247,11 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                 />
                 <KeyValueList
                   items={[
-                    { label: '实际采集', value: formatDateTime(record.collected_at ?? record.effective_at) },
-                    { label: '系统登记', value: formatDateTime(record.registered_at) },
+                    {
+                      label: '实际采集（北京时间）',
+                      value: formatBusinessDateTime(record.collected_at ?? record.effective_at),
+                    },
+                    { label: '系统登记（北京时间）', value: formatBusinessDateTime(record.registered_at) },
                     { label: '记录人', value: record.recorder_name ?? '未指定' },
                   ]}
                 />
@@ -176,7 +263,7 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                   <ul className="space-y-2 text-xs">
                     {record.citation_links.map((link) => (
                       <li
-                        className="space-y-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel p-3"
+                        className="space-y-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel p-3"
                         key={link.id}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,6 +285,40 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
                         <p className="break-all font-mono text-[11px] text-text-muted">
                           {link.citation_url}
                         </p>
+                        {link.link_status === 'CANDIDATE' && csrfToken && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <Button
+                              disabled={decideLinkMutation.isPending}
+                              onClick={() =>
+                                decideLinkMutation.mutate({
+                                  linkId: link.id,
+                                  revision: link.revision,
+                                  status: 'CONFIRMED',
+                                })
+                              }
+                              size="xs"
+                              type="button"
+                              variant="outline"
+                            >
+                              确认为我方文章
+                            </Button>
+                            <Button
+                              disabled={decideLinkMutation.isPending}
+                              onClick={() =>
+                                decideLinkMutation.mutate({
+                                  linkId: link.id,
+                                  revision: link.revision,
+                                  status: 'REJECTED',
+                                })
+                              }
+                              size="xs"
+                              type="button"
+                              variant="ghost"
+                            >
+                              排除此匹配
+                            </Button>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -208,6 +329,15 @@ export function DailyChecklistEvidenceSheet({ item, onClose }: Props) {
         </SheetBody>
 
         <SheetFooter>
+          {record?.status === 'NEEDS_REVIEW' && (
+            <Link
+              className={buttonVariants({ variant: 'default' })}
+              search={{ view: 'runs', run_id: record.run_id }}
+              to="/geo/runs"
+            >
+              前往完整人工复核
+            </Link>
+          )}
           <Button onClick={onClose} type="button" variant="outline">
             关闭
           </Button>

@@ -18795,6 +18795,8 @@ export interface components {
             label: string;
             /** Meta */
             meta?: string | null;
+            /** Require Screenshot */
+            require_screenshot?: boolean | null;
         };
         /** GeoDailyChecklistOut */
         GeoDailyChecklistOut: {
@@ -18989,7 +18991,7 @@ export interface components {
         GeoManualInlineReview: {
             /**
              * Confirm All
-             * @default true
+             * @default false
              */
             confirm_all: boolean;
             /** Subject Decisions */
@@ -19257,6 +19259,11 @@ export interface components {
              */
             period_to: string;
             /**
+             * Timezone
+             * @default Asia/Shanghai
+             */
+            timezone: string;
+            /**
              * Bucket Granularity
              * @enum {string}
              */
@@ -19485,16 +19492,19 @@ export interface components {
             report_kind: components["schemas"]["GeoReportSnapshotKind"];
             /** Title */
             title: string;
+            /** Period From */
+            period_from?: string | null;
+            /** Period To */
+            period_to?: string | null;
+            /** Period From Date */
+            period_from_date?: string | null;
+            /** Period To Date */
+            period_to_date?: string | null;
             /**
-             * Period From
-             * Format: date-time
+             * Timezone
+             * @default Asia/Shanghai
              */
-            period_from: string;
-            /**
-             * Period To
-             * Format: date-time
-             */
-            period_to: string;
+            timezone: string;
             /**
              * Bucket Granularity
              * @default DAY
@@ -30957,6 +30967,7 @@ export interface operations {
             query?: never;
             header: {
                 "X-CSRF-Token": string;
+                "Idempotency-Key"?: string | null;
                 "X-Request-ID"?: components["parameters"]["RequestIdHeader"];
             };
             path?: never;
@@ -31190,6 +31201,8 @@ export interface operations {
             query?: {
                 period_from?: string | null;
                 period_to?: string | null;
+                period_from_date?: string | null;
+                period_to_date?: string | null;
                 bucket_granularity?: "DAY" | "WEEK";
                 product_id?: string | null;
                 surface_id?: string | null;
@@ -31229,6 +31242,9 @@ export interface operations {
                 article_publication_id?: string | null;
                 period_from?: string | null;
                 period_to?: string | null;
+                period_from_date?: string | null;
+                period_to_date?: string | null;
+                timezone?: string;
                 limit?: number;
             };
             header?: {

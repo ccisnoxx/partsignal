@@ -323,7 +323,9 @@ def run_sync_analysis_after_manual_submit(
     force_needs_review = (
         bool(result.review_required_reasons)
         or has_pending_candidates
-        or (inline_review is not None and (not inline_review.confirm_all or has_unknown))
+        or inline_review is None
+        or not inline_review.confirm_all
+        or has_unknown
     )
     run.status = run_transition(
         run_state(db, run),
@@ -338,8 +340,13 @@ def run_sync_analysis_after_manual_submit(
     run.revision += 1
     db.flush()
 
+    # 仅在人工明确确认或显式提交修正时写入 GeoRunReview，避免将未审阅规则结果伪造为已人工确认。
+    should_record_review = inline_review is not None and (
+        inline_review.confirm_all or correction_payload is not None
+    )
     review_id: UUID | None = None
-    if inline_review is not None:
+    if should_record_review:
+        assert inline_review is not None
         decision = (
             GeoReviewDecision.CORRECTED
             if correction_payload is not None

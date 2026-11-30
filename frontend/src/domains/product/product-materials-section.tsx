@@ -67,6 +67,30 @@ function shortMimeLabel(contentType: string): string {
   }
 }
 
+type UploadPhase =
+  | 'IDLE'
+  | 'HASHING'
+  | 'INTENT_CREATED'
+  | 'TRANSFERRED'
+  | 'COMPLETED'
+  | 'ATTACHED';
+
+type PendingUploadRecovery = {
+  fileId: string;
+  label: string;
+  filename: string;
+  phase: 'TRANSFERRED' | 'COMPLETED';
+};
+
+const phaseLabels: Record<UploadPhase, string | null> = {
+  IDLE: null,
+  HASHING: '正在计算 SHA-256 摘要…',
+  INTENT_CREATED: '正在申请限时上传意图…',
+  TRANSFERRED: '正在完成服务端校验…',
+  COMPLETED: '正在挂接到产品资料库…',
+  ATTACHED: null,
+};
+
 type ProductMaterialsSectionProps = {
   canOperate: boolean;
   csrfToken: string | null;
@@ -84,12 +108,9 @@ export function ProductMaterialsSection({
 
   const [displayLabel, setDisplayLabel] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [uploadStage, setUploadStage] = useState<string | null>(null);
+  const [uploadPhase, setUploadPhase] = useState<UploadPhase>('IDLE');
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [pendingVerify, setPendingVerify] = useState<{
-    fileId: string;
-    label: string;
-  } | null>(null);
+  const [pendingRecovery, setPendingRecovery] = useState<PendingUploadRecovery | null>(null);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
@@ -107,10 +128,10 @@ export function ProductMaterialsSection({
 
       setUploadError(null);
       setActionMessage(null);
-      setUploadStage('正在计算 SHA-256 摘要…');
+      setUploadPhase('HASHING');
       const sha256 = await sha256File(selectedFile);
 
-      setUploadStage('正在申请限时上传意图…');
+      setUploadPhase('INTENT_CREATED');
       const intent = await createProductDatasheetUploadIntent(
         {
           original_filename: selectedFile.name,
@@ -121,7 +142,6 @@ export function ProductMaterialsSection({
         csrfToken,
       );
 
-      setUploadStage('正在传输文件内容…');
       try {
         await transferFile(selectedFile, intent, csrfToken);
       } catch (err) {
@@ -130,15 +150,22 @@ export function ProductMaterialsSection({
       }
 
       const label = displayLabel.trim() || selectedFile.name;
-      setUploadStage('正在完成服务端校验…');
-      try {
-        await completeProductFileUpload(intent.file.id, csrfToken);
-      } catch (err) {
-        setPendingVerify({ fileId: intent.file.id, label });
-        throw err;
-      }
+      setUploadPhase('TRANSFERRED');
+      setPendingRecovery({
+        fileId: intent.file.id,
+        label,
+        filename: selectedFile.name,
+        phase: 'TRANSFERRED',
+      });
+      await completeProductFileUpload(intent.file.id, csrfToken);
 
-      setUploadStage('正在挂接到产品资料库…');
+      setUploadPhase('COMPLETED');
+      setPendingRecovery({
+        fileId: intent.file.id,
+        label,
+        filename: selectedFile.name,
+        phase: 'COMPLETED',
+      });
       return attachProductMaterial(
         productId,
         { file_id: intent.file.id, display_label: label },
@@ -148,40 +175,49 @@ export function ProductMaterialsSection({
     onSuccess: async (attached) => {
       setSelectedFile(null);
       setDisplayLabel('');
-      setPendingVerify(null);
-      setUploadStage(null);
+      setPendingRecovery(null);
+      setUploadPhase('ATTACHED');
       setUploadError(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       setActionMessage(`已上传并挂接附件「${attached.display_label || attached.original_filename}」。`);
       await queryClient.invalidateQueries({ queryKey: productsKeys.materials(productId) });
     },
     onError: (err) => {
-      setUploadStage(null);
+      setUploadPhase('IDLE');
       setUploadError(err instanceof Error ? err.message : '上传产品资料附件失败');
     },
   });
 
-  const retryCompleteMutation = useMutation({
+  const retryRecoveryMutation = useMutation({
     mutationFn: async () => {
-      if (!pendingVerify) throw new Error('没有待重试校验的文件');
+      if (!pendingRecovery) throw new Error('没有待续做的上传文件');
+      if (!csrfToken) throw new Error('缺少会话安全令牌，无法续做挂接');
       setUploadError(null);
-      await completeProductFileUpload(pendingVerify.fileId, csrfToken);
+      const { fileId, label, filename, phase } = pendingRecovery;
+      if (phase === 'TRANSFERRED') {
+        setUploadPhase('TRANSFERRED');
+        await completeProductFileUpload(fileId, csrfToken);
+        setPendingRecovery({ fileId, label, filename, phase: 'COMPLETED' });
+      }
+      setUploadPhase('COMPLETED');
       return attachProductMaterial(
         productId,
-        { file_id: pendingVerify.fileId, display_label: pendingVerify.label },
+        { file_id: fileId, display_label: label },
         csrfToken,
       );
     },
     onSuccess: async (attached) => {
-      setPendingVerify(null);
+      setPendingRecovery(null);
       setSelectedFile(null);
       setDisplayLabel('');
+      setUploadPhase('ATTACHED');
       if (fileInputRef.current) fileInputRef.current.value = '';
-      setActionMessage(`校验通过并已挂接「${attached.display_label || attached.original_filename}」。`);
+      setActionMessage(`已续做完成并挂接「${attached.display_label || attached.original_filename}」。`);
       await queryClient.invalidateQueries({ queryKey: productsKeys.materials(productId) });
     },
     onError: (err) => {
-      setUploadError(err instanceof Error ? err.message : '重试校验失败');
+      setUploadPhase('IDLE');
+      setUploadError(err instanceof Error ? err.message : '重试挂接失败');
     },
   });
 
@@ -218,6 +254,8 @@ export function ProductMaterialsSection({
   }
 
   const items = materialsQuery.data?.items ?? [];
+  const isBusy = uploadMutation.isPending || retryRecoveryMutation.isPending;
+  const currentStageLabel = phaseLabels[uploadPhase];
 
   return (
     <DetailSection
@@ -241,21 +279,48 @@ export function ProductMaterialsSection({
 
         {uploadError && (
           <InlineBanner
-            actions={pendingVerify ? (
-              <Button
-                disabled={retryCompleteMutation.isPending}
-                size="xs"
-                type="button"
-                variant="outline"
-                onClick={() => retryCompleteMutation.mutate()}
-              >
-                {retryCompleteMutation.isPending ? '重试中…' : '重试校验并挂接'}
-              </Button>
+            actions={pendingRecovery ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Button
+                  disabled={isBusy}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                  onClick={() => retryRecoveryMutation.mutate()}
+                >
+                  {retryRecoveryMutation.isPending
+                    ? '处理中…'
+                    : pendingRecovery.phase === 'COMPLETED'
+                      ? '重试挂接'
+                      : '重试校验并挂接'}
+                </Button>
+                <Button
+                  disabled={isBusy}
+                  size="xs"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setPendingRecovery(null);
+                    setUploadError(null);
+                  }}
+                >
+                  放弃续做
+                </Button>
+              </div>
             ) : undefined}
             role="alert"
             tone="danger"
           >
-            {uploadError}
+            <div className="space-y-0.5">
+              <p>{uploadError}</p>
+              {pendingRecovery && (
+                <p className="text-[11px] opacity-90">
+                  {pendingRecovery.phase === 'COMPLETED'
+                    ? `文件「${pendingRecovery.label}」已完成服务端校验，可直接点击“重试挂接”，无需重新上传字节。`
+                    : `文件「${pendingRecovery.label}」已完成字节传输，可直接点击“重试校验并挂接”。`}
+                </p>
+              )}
+            </div>
           </InlineBanner>
         )}
 
@@ -268,12 +333,12 @@ export function ProductMaterialsSection({
                 accept=".pdf,.md,.markdown,.txt,.docx,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                 aria-label="上传产品手册文件"
                 className="block w-full cursor-pointer rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-2.5 py-1.5 text-xs text-text-primary file:mr-2.5 file:rounded file:border-0 file:bg-surface-selected file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary"
-                disabled={uploadMutation.isPending}
+                disabled={isBusy}
                 type="file"
                 onChange={(e) => {
                   const file = e.target.files?.[0] ?? null;
                   setSelectedFile(file);
-                  setPendingVerify(null);
+                  setPendingRecovery(null);
                   setUploadError(null);
                   if (file && !displayLabel) {
                     setDisplayLabel(file.name.replace(/\.[^.]+$/, ''));
@@ -286,7 +351,7 @@ export function ProductMaterialsSection({
               <span className="font-medium text-text-primary">资料展示名称（可选）</span>
               <Input
                 aria-label="资料展示名称"
-                disabled={uploadMutation.isPending}
+                disabled={isBusy}
                 placeholder="例如：Datasheet Rev 2.1（选型参数）"
                 value={displayLabel}
                 onChange={(e) => setDisplayLabel(e.target.value)}
@@ -294,12 +359,12 @@ export function ProductMaterialsSection({
             </label>
 
             <Button
-              disabled={!selectedFile || uploadMutation.isPending}
+              disabled={!selectedFile || isBusy}
               type="button"
               onClick={() => uploadMutation.mutate()}
             >
               <UploadIcon aria-hidden="true" className="size-4" />
-              {uploadMutation.isPending ? (uploadStage ?? '上传中…') : '上传并挂接'}
+              {isBusy ? (currentStageLabel ?? '上传中…') : '上传并挂接'}
             </Button>
           </div>
         )}

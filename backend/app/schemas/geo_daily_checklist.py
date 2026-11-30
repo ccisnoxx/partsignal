@@ -128,7 +128,7 @@ class GeoManualInlineCitationDecision(ContractModel):
 class GeoManualInlineReview(ContractModel):
     """同屏人工确认；仅在明确选择确认/修正时写入 GeoRunReview 并完成 Run。"""
 
-    confirm_all: bool = True
+    confirm_all: bool = False
     subject_decisions: list[GeoManualInlineSubjectDecision] = Field(
         default_factory=list, max_length=100
     )
@@ -163,6 +163,7 @@ class GeoDailyChecklistOption(ContractModel):
     id: UUID
     label: str
     meta: str | None = None
+    require_screenshot: bool | None = None
 
 
 class GeoDailyChecklistItem(ContractModel):

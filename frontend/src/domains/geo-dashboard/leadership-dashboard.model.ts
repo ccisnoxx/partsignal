@@ -1,4 +1,10 @@
 import type { components } from '@/shared/api/generated/schema';
+import {
+  BUSINESS_TIMEZONE,
+  buildPresetBusinessDateRange,
+  formatBusinessDateTime,
+  formatDateInTimeZone,
+} from '@/shared/lib/business-time';
 
 type RateCi = components['schemas']['GeoRateCiOut'];
 type DiffCi = components['schemas']['GeoDiffCiOut'];
@@ -25,37 +31,57 @@ export function formatDiffCi(ci: DiffCi | null | undefined): string | null {
   return `差值 CI [${ci.lower_pp.toFixed(1)}, ${ci.upper_pp.toFixed(1)}] pp · ${sig}`;
 }
 
-export function formatDateInput(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+export function formatDateInput(date: Date, timeZone = BUSINESS_TIMEZONE): string {
+  return formatDateInTimeZone(date, timeZone);
 }
 
-export function buildPresetDateInputs(days: number): { fromDate: string; toDate: string } {
-  const end = new Date();
-  const start = new Date(end.getTime() - Math.max(days - 1, 0) * 86_400_000);
-  return { fromDate: formatDateInput(start), toDate: formatDateInput(end) };
+export function buildPresetDateInputs(
+  days: number,
+  now?: Date,
+): { fromDate: string; toDate: string } {
+  return buildPresetBusinessDateRange(days, now, BUSINESS_TIMEZONE);
 }
 
-export function dateInputToStartIso(dateStr: string): string {
-  return `${dateStr}T00:00:00Z`;
+export function buildDashboardDateRangeQuery(
+  fromDate: string,
+  toDate: string,
+  timezone = BUSINESS_TIMEZONE,
+): { period_from_date: string; period_to_date: string; timezone: string } {
+  return {
+    period_from_date: fromDate,
+    period_to_date: toDate,
+    timezone,
+  };
 }
 
-export function dateInputToEndIso(dateStr: string): string {
-  return `${dateStr}T23:59:59Z`;
+export function formatShortDateTime(
+  iso: string | null | undefined,
+  timeZone = BUSINESS_TIMEZONE,
+): string {
+  return formatBusinessDateTime(
+    iso,
+    {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    },
+    timeZone,
+  );
 }
 
-export function formatShortDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+export function formatBusinessPeriodRange(options: {
+  periodFromDate?: string | null;
+  periodToDate?: string | null;
+  periodFromIso?: string | null;
+  periodToIso?: string | null;
+  timezone?: string | null;
+}): string {
+  const tz = options.timezone || BUSINESS_TIMEZONE;
+  if (options.periodFromDate && options.periodToDate) {
+    return `${options.periodFromDate} 至 ${options.periodToDate}（${tz}）`;
+  }
+  return `${formatShortDateTime(options.periodFromIso, tz)} — ${formatShortDateTime(options.periodToIso, tz)}（${tz}）`;
 }
 
 export const collectionModeLabels: Record<string, string> = {

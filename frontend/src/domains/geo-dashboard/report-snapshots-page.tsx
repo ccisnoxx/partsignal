@@ -27,7 +27,11 @@ import {
   reportSnapshotsQueryOptions,
   type LeadershipDashboard,
 } from './leadership-dashboard.api';
-import { formatShortDateTime, snapshotKindLabels } from './leadership-dashboard.model';
+import {
+  formatBusinessPeriodRange,
+  formatShortDateTime,
+  snapshotKindLabels,
+} from './leadership-dashboard.model';
 import { LeadershipDashboardView } from './leadership-dashboard-sections';
 import { LeadershipEvidenceDrawer, type EvidenceSelection } from './leadership-evidence-drawer';
 
@@ -58,16 +62,28 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
       const base = detailQuery.data;
       const scope = base.filter_scope as {
         bucket_granularity?: 'DAY' | 'WEEK';
+        timezone?: string | null;
+        period_from_date?: string | null;
+        period_to_date?: string | null;
         product_id?: string | null;
         surface_id?: string | null;
         collection_mode?: 'MANUAL' | 'API' | 'BROWSER' | null;
       };
+      const hasBusinessDates = Boolean(scope.period_from_date && scope.period_to_date);
       return createReportSnapshot(
         {
           report_kind: base.report_kind,
           title: base.title,
-          period_from: base.period_from,
-          period_to: base.period_to,
+          ...(hasBusinessDates
+            ? {
+                period_from_date: scope.period_from_date,
+                period_to_date: scope.period_to_date,
+              }
+            : {
+                period_from: base.period_from,
+                period_to: base.period_to,
+              }),
+          timezone: scope.timezone ?? 'Asia/Shanghai',
           bucket_granularity: scope.bucket_granularity ?? 'DAY',
           product_id: scope.product_id ?? null,
           surface_id: scope.surface_id ?? null,
@@ -92,6 +108,13 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
   });
 
   const frozenPayload = detailQuery.data?.dashboard_payload as LeadershipDashboard | undefined;
+  const detailScope = detailQuery.data?.filter_scope as
+    | {
+        timezone?: string | null;
+        period_from_date?: string | null;
+        period_to_date?: string | null;
+      }
+    | undefined;
 
   return (
     <div className="space-y-6">
@@ -223,7 +246,13 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
                   },
                   {
                     label: '统计周期',
-                    value: `${formatShortDateTime(detailQuery.data.period_from)} — ${formatShortDateTime(detailQuery.data.period_to)}`,
+                    value: formatBusinessPeriodRange({
+                      periodFromDate: detailScope?.period_from_date,
+                      periodToDate: detailScope?.period_to_date,
+                      periodFromIso: detailQuery.data.period_from,
+                      periodToIso: detailQuery.data.period_to,
+                      timezone: detailScope?.timezone ?? frozenPayload?.timezone,
+                    }),
                   },
                   {
                     label: '数据截止',

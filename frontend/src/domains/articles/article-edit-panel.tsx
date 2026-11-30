@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { MarkdownEditor } from '@/design-system/editor/markdown-editor';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
@@ -26,6 +26,24 @@ type ArticleEditPanelProps = {
   onSaved: (updated: ArticleDetail) => void;
 };
 
+type DraftSnapshot = {
+  title: string;
+  summary: string;
+  bodyMarkdown: string;
+  keywordsText: string;
+  status: ArticleStatus;
+};
+
+function buildDraftFingerprint(draft: DraftSnapshot): string {
+  return JSON.stringify([
+    draft.title,
+    draft.summary,
+    draft.bodyMarkdown,
+    draft.keywordsText,
+    draft.status,
+  ]);
+}
+
 export function ArticleEditPanel({
   article,
   csrfToken,
@@ -34,6 +52,7 @@ export function ArticleEditPanel({
   onSaved,
 }: ArticleEditPanelProps) {
   const queryClient = useQueryClient();
+  const [committedArticle, setCommittedArticle] = useState(article);
   const [baseRevision, setBaseRevision] = useState(article.revision);
   const [title, setTitle] = useState(article.title);
   const [summary, setSummary] = useState(article.summary);
@@ -43,39 +62,86 @@ export function ArticleEditPanel({
   const [changeSummary, setChangeSummary] = useState('');
   const [conflictMessage, setConflictMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [pendingContinuationNotice, setPendingContinuationNotice] = useState<string | null>(null);
+
+  // 实时跟踪最新编辑草稿（仅在事件回调中更新），防止慢请求返回时误关编辑器丢弃保存期间的新增输入。
+  const latestDraftRef = useRef<DraftSnapshot>({
+    title: article.title,
+    summary: article.summary,
+    bodyMarkdown: article.body_markdown,
+    keywordsText: article.target_keywords.join(', '),
+    status: article.status,
+  });
+
+  function setDraftTitle(next: string) {
+    latestDraftRef.current = { ...latestDraftRef.current, title: next };
+    setTitle(next);
+  }
+  function setDraftSummary(next: string) {
+    latestDraftRef.current = { ...latestDraftRef.current, summary: next };
+    setSummary(next);
+  }
+  function setDraftBodyMarkdown(next: string) {
+    latestDraftRef.current = { ...latestDraftRef.current, bodyMarkdown: next };
+    setBodyMarkdown(next);
+  }
+  function setDraftKeywordsText(next: string) {
+    latestDraftRef.current = { ...latestDraftRef.current, keywordsText: next };
+    setKeywordsText(next);
+  }
+  function setDraftStatus(next: ArticleStatus) {
+    latestDraftRef.current = { ...latestDraftRef.current, status: next };
+    setStatus(next);
+  }
 
   const isDirty = (
-    title !== article.title
-    || summary !== article.summary
-    || bodyMarkdown !== article.body_markdown
-    || keywordsText !== article.target_keywords.join(', ')
-    || status !== article.status
+    title !== committedArticle.title
+    || summary !== committedArticle.summary
+    || bodyMarkdown !== committedArticle.body_markdown
+    || keywordsText !== committedArticle.target_keywords.join(', ')
+    || status !== committedArticle.status
   );
 
   const saveMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (snapshot: DraftSnapshot) => {
       if (!csrfToken) throw new Error('缺少会话 CSRF 令牌，无法保存修订');
-      if (!title.trim()) throw new Error('文章标题不能为空');
-      if (!bodyMarkdown.trim()) throw new Error('文章正文 Markdown 不能为空');
-      return updateArticle(
+      if (!snapshot.title.trim()) throw new Error('文章标题不能为空');
+      if (!snapshot.bodyMarkdown.trim()) throw new Error('文章正文 Markdown 不能为空');
+      const submittedFingerprint = buildDraftFingerprint(snapshot);
+      const updated = await updateArticle(
         article.id,
         {
           expected_revision: baseRevision,
-          title: title.trim(),
-          summary: summary.trim(),
-          body_markdown: bodyMarkdown,
-          target_keywords: splitKeywords(keywordsText),
-          status,
+          title: snapshot.title.trim(),
+          summary: snapshot.summary.trim(),
+          body_markdown: snapshot.bodyMarkdown,
+          target_keywords: splitKeywords(snapshot.keywordsText),
+          status: snapshot.status,
           change_summary: changeSummary.trim() || '正文与元数据修订',
         },
         csrfToken,
       );
+      return { updated, submittedFingerprint };
     },
-    onSuccess: async (updated) => {
+    onSuccess: async ({ updated, submittedFingerprint }) => {
       setConflictMessage(null);
       setSaveError(null);
+      setCommittedArticle(updated);
+      setBaseRevision(updated.revision);
+      setChangeSummary('');
       queryClient.setQueryData(articleKeys.detail(article.id), updated);
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
+
+      const currentFingerprint = buildDraftFingerprint(latestDraftRef.current);
+      if (currentFingerprint !== submittedFingerprint) {
+        // 保存期间用户继续输入：推进基准 revision 并保持编辑态，绝不丢弃新内容。
+        setPendingContinuationNotice(
+          `上一版已保存（v${updated.current_revision}，Revision ${updated.revision}），当前仍有未保存的新修改，可继续编辑或再次保存。`,
+        );
+        return;
+      }
+
+      setPendingContinuationNotice(null);
       onSaved(updated);
     },
     onError: (err) => {
@@ -92,14 +158,24 @@ export function ArticleEditPanel({
   async function handleReloadLatest() {
     const latest = await onReloadCanonical();
     if (!latest) return;
+    const nextKeywords = latest.target_keywords.join(', ');
+    latestDraftRef.current = {
+      title: latest.title,
+      summary: latest.summary,
+      bodyMarkdown: latest.body_markdown,
+      keywordsText: nextKeywords,
+      status: latest.status,
+    };
+    setCommittedArticle(latest);
     setBaseRevision(latest.revision);
     setTitle(latest.title);
     setSummary(latest.summary);
     setBodyMarkdown(latest.body_markdown);
-    setKeywordsText(latest.target_keywords.join(', '));
+    setKeywordsText(nextKeywords);
     setStatus(latest.status);
     setConflictMessage(null);
     setSaveError(null);
+    setPendingContinuationNotice(null);
   }
 
   return (
@@ -119,7 +195,15 @@ export function ArticleEditPanel({
             disabled={saveMutation.isPending}
             size="sm"
             type="button"
-            onClick={() => saveMutation.mutate()}
+            onClick={() =>
+              saveMutation.mutate({
+                title,
+                summary,
+                bodyMarkdown,
+                keywordsText,
+                status,
+              })
+            }
           >
             {saveMutation.isPending ? '保存修订中…' : '保存新修订'}
           </Button>
@@ -134,6 +218,11 @@ export function ArticleEditPanel({
             {saveError}
           </InlineBanner>
         )}
+        {pendingContinuationNotice && (
+          <InlineBanner role="status" tone="info">
+            {pendingContinuationNotice}
+          </InlineBanner>
+        )}
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5 text-[13px] sm:col-span-2">
@@ -141,7 +230,7 @@ export function ArticleEditPanel({
             <Input
               aria-label="编辑文章标题"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => setDraftTitle(e.target.value)}
             />
           </label>
 
@@ -151,7 +240,7 @@ export function ArticleEditPanel({
               aria-label="编辑文章摘要"
               placeholder="简要概括核心结论与适用场景"
               value={summary}
-              onChange={(e) => setSummary(e.target.value)}
+              onChange={(e) => setDraftSummary(e.target.value)}
             />
           </label>
 
@@ -161,7 +250,7 @@ export function ArticleEditPanel({
               aria-label="编辑目标关键词"
               placeholder="例如：低功耗运放, 工业控制"
               value={keywordsText}
-              onChange={(e) => setKeywordsText(e.target.value)}
+              onChange={(e) => setDraftKeywordsText(e.target.value)}
             />
           </label>
 
@@ -171,7 +260,7 @@ export function ArticleEditPanel({
               aria-label="编辑文章状态"
               className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
               value={status}
-              onChange={(e) => setStatus(e.target.value as ArticleStatus)}
+              onChange={(e) => setDraftStatus(e.target.value as ArticleStatus)}
             >
               {(Object.entries(articleStatusLabels) as [ArticleStatus, string][]).map(([key, label]) => (
                 <option key={key} value={key}>{label}</option>
@@ -199,7 +288,7 @@ export function ArticleEditPanel({
           }
           defaultMode="edit"
           dirty={isDirty}
-          onChange={setBodyMarkdown}
+          onChange={setDraftBodyMarkdown}
           revision={baseRevision}
           value={bodyMarkdown}
         />

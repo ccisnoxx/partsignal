@@ -17674,6 +17674,17 @@ paths:
           type: string
           minLength: 32
           title: X-Csrf-Token
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 160
+            minLength: 1
+            pattern: ^[\x21-\x7E]+$
+          - type: 'null'
+          title: Idempotency-Key
       - $ref: '#/components/parameters/RequestIdHeader'
       requestBody:
         required: true
@@ -18005,6 +18016,24 @@ paths:
             format: date-time
           - type: 'null'
           title: Period To
+      - name: period_from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period From Date
+      - name: period_to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period To Date
       - name: bucket_granularity
         in: query
         required: false
@@ -18137,6 +18166,32 @@ paths:
             format: date-time
           - type: 'null'
           title: Period To
+      - name: period_from_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period From Date
+      - name: period_to_date
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period To Date
+      - name: timezone
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 64
+          default: Asia/Shanghai
+          title: Timezone
       - name: limit
         in: query
         required: false
@@ -50044,6 +50099,11 @@ components:
           - type: string
           - type: 'null'
           title: Meta
+        require_screenshot:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Require Screenshot
       additionalProperties: false
       type: object
       required:
@@ -50389,7 +50449,7 @@ components:
         confirm_all:
           type: boolean
           title: Confirm All
-          default: true
+          default: false
         subject_decisions:
           items:
             $ref: '#/components/schemas/GeoManualInlineSubjectDecision'
@@ -50900,6 +50960,10 @@ components:
           type: string
           format: date-time
           title: Period To
+        timezone:
+          type: string
+          title: Timezone
+          default: Asia/Shanghai
         bucket_granularity:
           type: string
           enum:
@@ -51402,13 +51466,35 @@ components:
           minLength: 1
           title: Title
         period_from:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Period From
         period_to:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Period To
+        period_from_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period From Date
+        period_to_date:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Period To Date
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+          default: Asia/Shanghai
         bucket_granularity:
           type: string
           enum:
@@ -51458,8 +51544,6 @@ components:
       type: object
       required:
       - title
-      - period_from
-      - period_to
       title: GeoReportSnapshotCreateRequest
     GeoReportSnapshotDetail:
       properties:

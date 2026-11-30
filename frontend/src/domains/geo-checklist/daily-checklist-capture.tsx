@@ -1,87 +1,129 @@
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangleIcon, ArrowLeftIcon, CopyIcon, SparklesIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
 import { Textarea } from '@/design-system/primitives/textarea';
-import { KeyValueList, Panel } from '@/design-system/workspace/panel';
-import { Timeline } from '@/design-system/workspace/timeline';
+import { Panel } from '@/design-system/workspace/panel';
+import type { components } from '@/shared/api/generated/schema';
 import {
-  failManualObservation,
+  BUSINESS_TIMEZONE_LABEL,
+  formatDateTimeLocalInTimeZone,
+  parseBusinessDateTimeLocalToIso,
+} from '@/shared/lib/business-time';
+import {
   previewManualObservation,
   submitManualObservation,
   type DailyChecklistItem,
   type ManualPreviewOut,
+  type RunStatus,
 } from './daily-checklist.api';
 import {
-  linkStatusLabels,
-  makeIdempotencyKey,
-  manualFailLabels,
+  buildPreviewFingerprint,
+  createStableManualIdempotencyKey,
   promptCategoryLabels,
-  type ManualFailCode,
 } from './daily-checklist.model';
+import { DailyChecklistFailDialog } from './daily-checklist-fail-dialog';
+import {
+  createInitialCitationDecisions,
+  createInitialSubjectDecisions,
+  DailyChecklistReviewPanel,
+  type CitationDecisionDraft,
+  type SubjectDecisionDraft,
+} from './daily-checklist-review-panel';
+import { DailyChecklistScreenshotField } from './daily-checklist-screenshot';
 
 type Props = {
   item: DailyChecklistItem;
   csrfToken: string | null;
-  onCompleted: () => Promise<void>;
+  onCompleted: (finalStatus: RunStatus) => Promise<void>;
   onClose: () => void;
 };
 
 const selectClass =
   'h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
 
+function parseUrls(raw: string): string[] {
+  return raw
+    .split(/[\n,]/)
+    .map((u) => u.trim())
+    .filter((u) => u.startsWith('http://') || u.startsWith('https://'));
+}
+
 export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }: Props) {
   const [answerText, setAnswerText] = useState('');
   const [actualPrompt, setActualPrompt] = useState('');
-  const [collectedAt, setCollectedAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [collectedAt, setCollectedAt] = useState(() => formatDateTimeLocalInTimeZone(new Date()));
   const [webSearch, setWebSearch] = useState<'UNKNOWN' | 'YES' | 'NO'>('YES');
   const [citStatus, setCitStatus] = useState<'COMPLETE' | 'NONE' | 'PARTIAL' | 'UNKNOWN'>('NONE');
   const [missingReason, setMissingReason] = useState('');
   const [citationsText, setCitationsText] = useState('');
-  const [confirmAll, setConfirmAll] = useState(true);
+  const [screenshotFileId, setScreenshotFileId] = useState<string | null>(null);
+  const [screenshotBusy, setScreenshotBusy] = useState(false);
+
+  // 真实人工确认：默认 false，仅在运行最新预判后才允许显式勾选确认
+  const [confirmAll, setConfirmAll] = useState(false);
   const [comment, setComment] = useState('');
   const [preview, setPreview] = useState<ManualPreviewOut | null>(null);
-  const [failCode, setFailCode] = useState<ManualFailCode>('MANUAL_TIMEOUT');
-  const [failSummary, setFailSummary] = useState('');
+  const [previewFingerprint, setPreviewFingerprint] = useState<string | null>(null);
+  const [subjectDecisions, setSubjectDecisions] = useState<Record<string, SubjectDecisionDraft>>({});
+  const [citationDecisions, setCitationDecisions] = useState<Record<string, CitationDecisionDraft>>({});
+
+  // 稳定幂等键：同一次录入会话内固定不变，确保响应丢失后重试可命中服务端原回执
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    createStableManualIdempotencyKey(item.run_id),
+  );
+
   const [showFail, setShowFail] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedHint, setCopiedHint] = useState(false);
 
-  const parsedUrls = citationsText
-    .split(/[\n,]/)
-    .map((u) => u.trim())
-    .filter((u) => u.startsWith('http://') || u.startsWith('https://'));
+  const parsedUrls = useMemo(() => parseUrls(citationsText), [citationsText]);
+  const currentFingerprint = useMemo(
+    () => buildPreviewFingerprint(answerText, parsedUrls),
+    [answerText, parsedUrls],
+  );
+  const isPreviewFresh = Boolean(preview && previewFingerprint === currentFingerprint);
+  const effectiveConfirmAll = isPreviewFresh && confirmAll;
+  const missingRequiredScreenshot = item.require_screenshot && !screenshotFileId;
+
+  function invalidateConfirmationIfStale(nextAnswer: string, nextCitations: string) {
+    const nextFp = buildPreviewFingerprint(nextAnswer, parseUrls(nextCitations));
+    if (previewFingerprint && nextFp !== previewFingerprint) {
+      setConfirmAll(false);
+    }
+  }
 
   const previewMutation = useMutation({
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
-      return previewManualObservation(
+      const snapshotAnswer = answerText;
+      const snapshotUrls = parsedUrls;
+      const data = await previewManualObservation(
         item.run_id,
         {
-          answer_text: answerText,
-          citations: parsedUrls.map((original_url) => ({ original_url })),
+          answer_text: snapshotAnswer,
+          citations: snapshotUrls.map((original_url) => ({ original_url })),
         },
         csrfToken,
       );
+      return { data, snapshotAnswer, snapshotUrls };
     },
-    onSuccess: (data) => {
-      setPreview(data);
-      if (data.extracted_urls.length > 0 && parsedUrls.length === 0) {
+    onSuccess: ({ data, snapshotAnswer, snapshotUrls }) => {
+      let boundUrls = snapshotUrls;
+      if (data.extracted_urls.length > 0 && snapshotUrls.length === 0) {
+        boundUrls = data.extracted_urls;
         setCitationsText(data.extracted_urls.join('\n'));
         setCitStatus('COMPLETE');
       }
+      setPreview(data);
+      setPreviewFingerprint(buildPreviewFingerprint(snapshotAnswer, boundUrls));
+      setSubjectDecisions(createInitialSubjectDecisions(data));
+      setCitationDecisions(createInitialCitationDecisions(data));
+      setConfirmAll(false);
       setErrorMsg(null);
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : '规则预判失败'),
@@ -91,15 +133,62 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
       if (!answerText.trim()) throw new Error('请粘贴模型回答原文');
-      const finalUrls =
-        parsedUrls.length > 0 ? parsedUrls : (preview?.extracted_urls ?? []);
+      if (screenshotBusy) throw new Error('截图正在上传或存在未完成校验，请先完成截图处理');
+      if (item.require_screenshot && !screenshotFileId) {
+        throw new Error('当前采集配置要求上传截图证据，请先上传或粘贴截图');
+      }
+      const finalUrls = parsedUrls;
       const effectiveCitStatus =
         finalUrls.length > 0 && citStatus === 'NONE' ? 'COMPLETE' : citStatus;
       const needReason = effectiveCitStatus === 'PARTIAL' || effectiveCitStatus === 'UNKNOWN';
       if (needReason && !missingReason.trim()) {
         throw new Error('部分可见或未检查引用必须填写原因说明');
       }
-      const isoCollected = collectedAt ? new Date(collectedAt).toISOString() : new Date().toISOString();
+      const isoCollected = parseBusinessDateTimeLocalToIso(collectedAt);
+
+      const inlineSubjectDecisions: components['schemas']['GeoManualInlineSubjectDecision'][] =
+        isPreviewFresh && preview
+          ? preview.subjects.map((sub) => {
+              const draft = subjectDecisions[sub.subject_id];
+              const parsedRank =
+                draft?.recommendation === 'RECOMMENDED' && draft.rank.trim()
+                  ? Number.parseInt(draft.rank.trim(), 10)
+                  : null;
+              if (
+                parsedRank !== null
+                && (Number.isNaN(parsedRank) || parsedRank < 1 || parsedRank > 100)
+              ) {
+                throw new Error(`「${sub.display_name}」的推荐排名必须为 1 到 100 的整数`);
+              }
+              return {
+                subject_id: sub.subject_id,
+                mentioned: !draft || draft.mentioned === 'UNKNOWN' ? null : draft.mentioned === 'YES',
+                recommendation: draft ? draft.recommendation : sub.recommendation,
+                rank: parsedRank,
+              };
+            })
+          : [];
+
+      const inlineCitationDecisions: components['schemas']['GeoManualInlineCitationDecision'][] =
+        isPreviewFresh && preview
+          ? preview.citation_suggestions.flatMap((c) => {
+              if (!c.suggested_article_publication_id || c.suggested_link_status !== 'CANDIDATE') {
+                return [];
+              }
+              const decision = citationDecisions[c.normalized_url];
+              if (decision === 'CONFIRM' || decision === 'REJECT') {
+                return [
+                  {
+                    normalized_url: c.normalized_url,
+                    article_publication_id: c.suggested_article_publication_id,
+                    action: decision,
+                  },
+                ];
+              }
+              return [];
+            })
+          : [];
+
       return submitManualObservation(
         item.run_id,
         {
@@ -107,6 +196,7 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
           answer_text: answerText,
           answer_format: 'TEXT',
           web_search_observed: webSearch === 'UNKNOWN' ? null : webSearch === 'YES',
+          screenshot_file_id: screenshotFileId,
           citations: finalUrls.map((original_url, idx) => ({
             original_url,
             position: idx + 1,
@@ -119,43 +209,22 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
           collected_at: isoCollected,
           actual_prompt_text: actualPrompt.trim() || null,
           inline_review: {
-            confirm_all: confirmAll,
-            subject_decisions: [],
-            citation_decisions: [],
+            confirm_all: effectiveConfirmAll,
+            subject_decisions: inlineSubjectDecisions,
+            citation_decisions: inlineCitationDecisions,
             comment: comment.trim(),
           },
         },
-        makeIdempotencyKey(item.run_id),
+        idempotencyKey,
         csrfToken,
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (receipt) => {
       setErrorMsg(null);
-      await onCompleted();
+      setIdempotencyKey(createStableManualIdempotencyKey(item.run_id));
+      await onCompleted(receipt.run_status ?? 'NEEDS_REVIEW');
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : '提交人工观测失败'),
-  });
-
-  const failMutation = useMutation({
-    mutationFn: async () => {
-      if (!csrfToken) throw new Error('缺少 CSRF 令牌');
-      if (!failSummary.trim()) throw new Error('请填写采集异常说明');
-      return failManualObservation(
-        item.run_id,
-        {
-          expected_run_revision: item.revision,
-          error_code: failCode,
-          error_summary: failSummary.trim(),
-        },
-        csrfToken,
-      );
-    },
-    onSuccess: async () => {
-      setShowFail(false);
-      setErrorMsg(null);
-      await onCompleted();
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : '标记采集异常失败'),
   });
 
   async function copyPrompt() {
@@ -168,6 +237,9 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
     }
   }
 
+  const submitDisabled =
+    submitMutation.isPending || !answerText.trim() || screenshotBusy || missingRequiredScreenshot;
+
   return (
     <section aria-label="记录一次人工观测" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -175,6 +247,7 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
           <h2 className="text-lg font-semibold text-text-primary">记录一次人工观测</h2>
           <p className="text-xs text-text-muted">
             {item.platform_name} · {item.profile_name} · {promptCategoryLabels[item.prompt_category]}
+            {item.is_backfill && ` · 历史补录（${item.backfill_source ?? '历史证据'}）`}
           </p>
         </div>
         <Button onClick={onClose} size="sm" type="button" variant="outline">
@@ -185,8 +258,8 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
 
       {errorMsg && !showFail && <InlineBanner role="alert" tone="danger">{errorMsg}</InlineBanner>}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.72fr)_minmax(19rem,1fr)]">
-        <Panel title="问题与原始回答">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(20rem,1fr)]">
+        <Panel title="问题、回答与现场截图">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
               <Badge variant="info">{promptCategoryLabels[item.prompt_category]}</Badge>
@@ -205,21 +278,34 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
               </Button>
             </div>
 
-            <div className="border-t border-border-subtle pt-4 space-y-1.5">
+            <div className="space-y-1.5 border-t border-border-subtle pt-4">
               <label className="block text-xs font-medium text-text-secondary" htmlFor="capture-answer-text">
                 实际回答原文 <span className="text-danger">*</span>
               </label>
               <Textarea
                 className="min-h-48"
                 id="capture-answer-text"
-                onChange={(e) => setAnswerText(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAnswerText(next);
+                  invalidateConfirmationIfStale(next, citationsText);
+                }}
                 placeholder="前往平台新建对话查询后，直接把完整回答粘贴到这里…"
                 value={answerText}
               />
               <p className="text-[11px] text-text-muted">
-                请保留回答原文（系统自动存为文本证据）。没有命中也应如实登记。
+                请保留回答原文（系统自动存为不可变文本证据）。没有命中也应如实登记。
               </p>
             </div>
+
+            <DailyChecklistScreenshotField
+              csrfToken={csrfToken}
+              disabled={submitMutation.isPending}
+              onBusyChange={setScreenshotBusy}
+              onScreenshotChange={setScreenshotFileId}
+              requireScreenshot={item.require_screenshot}
+              screenshotFileId={screenshotFileId}
+            />
 
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-text-secondary" htmlFor="capture-citations">
@@ -228,23 +314,44 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
               <Textarea
                 className="min-h-20 font-mono text-xs"
                 id="capture-citations"
-                onChange={(e) => setCitationsText(e.target.value)}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setCitationsText(next);
+                  invalidateConfirmationIfStale(answerText, next);
+                }}
                 placeholder="https://..."
                 value={citationsText}
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
-              <label className="flex items-center gap-2 text-xs text-text-secondary">
+            <div className="space-y-3 border-t border-border-subtle pt-4">
+              <label className="flex items-start gap-2 text-xs text-text-secondary">
                 <input
-                  checked={confirmAll}
-                  className="size-4 accent-[var(--interaction-primary)]"
+                  checked={effectiveConfirmAll}
+                  className="mt-0.5 size-4 accent-[var(--interaction-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={!isPreviewFresh}
                   onChange={(e) => setConfirmAll(e.target.checked)}
                   type="checkbox"
                 />
-                <span>同屏确认分析结果（无候选待审时立即计入看板）</span>
+                <span>
+                  <strong className="font-medium text-text-primary">
+                    我已核对预判结果并确认本次分析（确认后方可计入领导看板）
+                  </strong>
+                  <span className="mt-0.5 block text-[11px] text-text-muted">
+                    {isPreviewFresh
+                      ? '勾选后将以您的核对结果为准；若暂不勾选，记录将保存为“待判断（NEEDS_REVIEW）”。'
+                      : '请先点击“自动规则预判”并核对右侧结果，回答或引用变更后需重新预判。'}
+                  </span>
+                </span>
               </label>
-              <div className="flex flex-wrap items-center gap-2">
+
+              {missingRequiredScreenshot && (
+                <InlineBanner tone="warning">
+                  当前采集配置要求上传截图证据，请先完成截图上传与校验后再保存。
+                </InlineBanner>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <Button
                   onClick={() => {
                     setErrorMsg(null);
@@ -268,11 +375,15 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
                   {previewMutation.isPending ? '预判中…' : '自动规则预判'}
                 </Button>
                 <Button
-                  disabled={submitMutation.isPending || !answerText.trim()}
+                  disabled={submitDisabled}
                   onClick={() => submitMutation.mutate()}
                   type="button"
                 >
-                  {submitMutation.isPending ? '提交中…' : '保存并进入下一条'}
+                  {submitMutation.isPending
+                    ? '提交中…'
+                    : effectiveConfirmAll
+                      ? '确认分析并保存'
+                      : '保存为待判断'}
                 </Button>
               </div>
             </div>
@@ -283,8 +394,11 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
           <Panel title="采集条件">
             <div className="space-y-3.5">
               <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-text-secondary">实际查询时间</span>
+                <span className="font-medium text-text-secondary">
+                  实际查询时间（{BUSINESS_TIMEZONE_LABEL}）
+                </span>
                 <Input
+                  aria-label="实际查询时间"
                   onChange={(e) => setCollectedAt(e.target.value)}
                   type="datetime-local"
                   value={collectedAt}
@@ -348,134 +462,28 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
             </div>
           </Panel>
 
-          <Panel title="预判结果 · 请人工确认">
-            {preview ? (
-              <div className="space-y-4">
-                <KeyValueList
-                  items={preview.subjects.map((sub) => ({
-                    key: sub.subject_id,
-                    label: sub.display_name,
-                    value: (
-                      <div className="flex flex-wrap gap-1.5">
-                        <Badge variant={sub.mentioned ? 'success' : 'secondary'}>
-                          {sub.mentioned ? `提及 ${sub.mention_count} 次` : '未提及'}
-                        </Badge>
-                        {sub.recommendation === 'RECOMMENDED' && (
-                          <Badge variant="info">明确推荐</Badge>
-                        )}
-                      </div>
-                    ),
-                  }))}
-                />
-                {preview.citation_suggestions.length > 0 && (
-                  <div className="space-y-2 border-t border-border-subtle pt-3">
-                    <p className="text-xs font-medium text-text-secondary">引用归因建议</p>
-                    <ul className="space-y-1.5 text-xs">
-                      {preview.citation_suggestions.map((c) => (
-                        <li
-                          className="space-y-1 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/60 p-2.5"
-                          key={c.normalized_url}
-                        >
-                          <p className="truncate font-mono text-[11px] text-text-muted">{c.original_url}</p>
-                          {c.suggested_link_status ? (
-                            <Badge variant={c.suggested_link_status === 'AUTO_EXACT' ? 'success' : 'warning'}>
-                              {linkStatusLabels[c.suggested_link_status]} · {c.suggested_publication_title}
-                            </Badge>
-                          ) : (
-                            <span className="text-[11px] text-text-muted">未匹配我方发布台账</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs leading-relaxed text-text-muted">
-                粘贴回答原文后，可点击“自动规则预判”自动识别品牌/产品别名提及与发布台账 URL 匹配。
-              </p>
-            )}
-            <InlineBanner className="mt-4" tone="neutral">
-              规则预判仅用于辅助。本次保存以人工确认的结果为准。
-            </InlineBanner>
-          </Panel>
+          <DailyChecklistReviewPanel
+            citationDecisions={citationDecisions}
+            isPreviewFresh={isPreviewFresh}
+            onCitationChange={(url, next) =>
+              setCitationDecisions((prev) => ({ ...prev, [url]: next }))
+            }
+            onSubjectChange={(subId, next) =>
+              setSubjectDecisions((prev) => ({ ...prev, [subId]: next }))
+            }
+            preview={preview}
+            subjectDecisions={subjectDecisions}
+          />
         </div>
       </div>
 
-      <Dialog onOpenChange={setShowFail} open={showFail}>
-        <DialogContent className="sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>记录采集异常</DialogTitle>
-            <DialogDescription>采集失败不等同于产品未被提及，系统将单独记录失败原因。</DialogDescription>
-          </DialogHeader>
-          {errorMsg && <InlineBanner role="alert" tone="danger">{errorMsg}</InlineBanner>}
-          <div className="grid gap-5 md:grid-cols-[minmax(0,1.4fr)_minmax(14rem,1fr)]">
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="space-y-1.5 text-xs">
-                  <span className="font-medium text-text-secondary">平台</span>
-                  <Input readOnly value={`${item.platform_name} · ${item.profile_name}`} />
-                </label>
-                <label className="space-y-1.5 text-xs">
-                  <span className="font-medium text-text-secondary">异常类型</span>
-                  <select
-                    aria-label="异常类型"
-                    className={selectClass}
-                    onChange={(e) => setFailCode(e.target.value as ManualFailCode)}
-                    value={failCode}
-                  >
-                    {Object.entries(manualFailLabels).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-text-secondary">原问题</span>
-                <Textarea className="min-h-16" readOnly value={item.prompt_text} />
-              </label>
-              <label className="block space-y-1.5 text-xs">
-                <span className="font-medium text-text-secondary">
-                  原因与现场备注 <span className="text-danger">*</span>
-                </span>
-                <Textarea
-                  className="min-h-24"
-                  onChange={(e) => setFailSummary(e.target.value)}
-                  placeholder="记录异常原因（独立统计，不伪装为未命中）"
-                  value={failSummary}
-                />
-              </label>
-            </div>
-
-            <Panel className="bg-surface-raised/50 shadow-none" title="统计处理">
-              <InlineBanner className="mb-4" tone="warning">
-                该记录不会作为“未提及”或“未引用”进入有效分母。
-              </InlineBanner>
-              <Timeline
-                items={[
-                  { id: 'keep', title: '保留异常原因', description: '用于跟踪日常采样完成情况与平台稳定性。' },
-                  { id: 'retry', title: '重新安排采样', description: '后续新的查询将保存为独立观测记录。' },
-                ]}
-              />
-            </Panel>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setShowFail(false)} type="button" variant="outline">
-              取消
-            </Button>
-            <Button
-              disabled={failMutation.isPending}
-              onClick={() => failMutation.mutate()}
-              type="button"
-              variant="destructive"
-            >
-              {failMutation.isPending ? '保存中…' : '确认标记失败'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DailyChecklistFailDialog
+        csrfToken={csrfToken}
+        item={item}
+        onFailed={() => onCompleted('FAILED')}
+        onOpenChange={setShowFail}
+        open={showFail}
+      />
     </section>
   );
 }

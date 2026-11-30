@@ -23,7 +23,6 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
-import { Textarea } from '@/design-system/primitives/textarea';
 import { EmptyState, KeyValueList, Panel } from '@/design-system/workspace/panel';
 import { cn } from '@/shared/lib/utils';
 import {
@@ -37,7 +36,12 @@ import {
 } from './daily-checklist.api';
 import { DailyChecklistCapture } from './daily-checklist-capture';
 import { DailyChecklistEvidenceSheet } from './daily-checklist-evidence-sheet';
-import { promptCategoryLabels, runStatusLabels, todayLocalDate } from './daily-checklist.model';
+import {
+  createDirectObservationIdempotencyKey,
+  promptCategoryLabels,
+  runStatusLabels,
+  todayLocalDate,
+} from './daily-checklist.model';
 
 type Props = {
   csrfToken: string | null;
@@ -68,6 +72,7 @@ export function DailyChecklistPage({ csrfToken }: Props) {
   const [statusFilter, setStatusFilter] = useState<RunStatus | ''>('');
   const [searchText, setSearchText] = useState('');
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [directPendingItem, setDirectPendingItem] = useState<DailyChecklistItem | null>(null);
   const [evidenceItem, setEvidenceItem] = useState<DailyChecklistItem | null>(null);
 
   const [directOpen, setDirectOpen] = useState(false);
@@ -76,8 +81,9 @@ export function DailyChecklistPage({ csrfToken }: Props) {
   const [directProfileId, setDirectProfileId] = useState('');
   const [directBackfillSource, setDirectBackfillSource] = useState('');
   const [directPubId, setDirectPubId] = useState('');
-  const [directCollectedAt, setDirectCollectedAt] = useState(() => new Date().toISOString().slice(0, 16));
-  const [directAnswer, setDirectAnswer] = useState('');
+  const [directIdempotencyKey, setDirectIdempotencyKey] = useState(() =>
+    createDirectObservationIdempotencyKey(),
+  );
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -112,6 +118,7 @@ export function DailyChecklistPage({ csrfToken }: Props) {
       if (directKind === 'BACKFILL' && !directBackfillSource.trim()) {
         throw new Error('历史补录必须填写来源说明');
       }
+      // 两阶段直录：第一步仅幂等创建 PENDING 运行，随后复用标准录入页完成截图、北京时间、预判与显式确认。
       return createDirectObservation(
         {
           entry_kind: directKind,
@@ -120,25 +127,64 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           backfill_source: directKind === 'BACKFILL' ? directBackfillSource.trim() : null,
           target_article_publication_id:
             directKind === 'ARTICLE_LOOKUP' && directPubId ? directPubId : null,
-          answer_text: directAnswer.trim() || null,
-          collected_at: directAnswer.trim() ? new Date(directCollectedAt).toISOString() : null,
-          inline_review: directAnswer.trim()
-            ? { confirm_all: true, subject_decisions: [], citation_decisions: [], comment: '直录提交' }
-            : null,
         },
         csrfToken,
+        directIdempotencyKey,
       );
     },
-    onSuccess: async (data) => {
+    onSuccess: async (created) => {
+      const selectedPrompt = checklistQuery.data?.prompts.find((p) => p.id === directPromptId);
+      const selectedProfile = checklistQuery.data?.profiles.find((p) => p.id === directProfileId);
+      const [metaCategory, metaPriority] = (selectedPrompt?.meta ?? 'NATURAL_DEMAND:STANDARD').split(':');
+      const [platformName = '人工平台', profileName = selectedProfile?.label ?? '人工配置'] = (
+        selectedProfile?.label ?? ''
+      ).split(' · ');
+
+      const syntheticItem: DailyChecklistItem = {
+        run_id: created.run_id,
+        batch_id: created.batch_id,
+        plan_id: null,
+        plan_name: null,
+        prompt_variant_id: directPromptId,
+        prompt_text: selectedPrompt?.label ?? '单条人工直录问题',
+        prompt_category:
+          metaCategory === 'BRAND_MODEL' || metaCategory === 'ARTICLE_LOOKUP'
+            ? metaCategory
+            : 'NATURAL_DEMAND',
+        prompt_priority: metaPriority || 'STANDARD',
+        collection_profile_id: directProfileId,
+        profile_name: profileName,
+        platform_name: platformName,
+        web_search_policy: selectedProfile?.meta ?? 'OPTIONAL',
+        require_screenshot: selectedProfile?.require_screenshot ?? true,
+        status: created.run_status,
+        revision: 0,
+        entry_kind: created.entry_kind,
+        is_backfill: created.is_backfill,
+        backfill_source: directKind === 'BACKFILL' ? directBackfillSource.trim() : null,
+        assignee_id: null,
+        assignee_name: null,
+        target_article_publication_id:
+          directKind === 'ARTICLE_LOOKUP' && directPubId ? directPubId : null,
+        effective_at: new Date().toISOString(),
+        collected_at: null,
+        query_modified: false,
+        error_code: null,
+        error_summary: null,
+        has_answer: false,
+        has_brand_or_product_mention: null,
+        linked_article_count: 0,
+        pending_candidate_link_count: 0,
+      };
+
       setDirectOpen(false);
-      setDirectAnswer('');
       setDirectBackfillSource('');
+      setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
       setErrorMsg(null);
-      setFeedback(`已登记单条观测（当前状态：${runStatusLabels[data.run_status]}）`);
+      setFeedback('已创建单条直录任务，请在下方完成截图上传、粘贴回答与人工确认。');
+      setDirectPendingItem(syntheticItem);
+      setActiveRunId(created.run_id);
       await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
-      if (data.run_status === 'PENDING') {
-        setActiveRunId(data.run_id);
-      }
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : '单条直录失败'),
   });
@@ -153,17 +199,27 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           .includes(normalizedSearch),
       )
     : allItems;
-  const activeItem: DailyChecklistItem | undefined = allItems.find((i) => i.run_id === activeRunId);
+  const activeItem: DailyChecklistItem | undefined =
+    allItems.find((i) => i.run_id === activeRunId)
+    ?? (directPendingItem && directPendingItem.run_id === activeRunId ? directPendingItem : undefined);
+  const selectedDirectProfile = data?.profiles.find((p) => p.id === directProfileId);
 
   const plannedTotal = data?.summary.planned_total ?? 0;
   const completedCount = data?.summary.completed_count ?? 0;
   const progressPct = plannedTotal > 0 ? Math.round((completedCount / plannedTotal) * 100) : 0;
 
-  async function handleRunCompleted() {
+  async function handleRunCompleted(finalStatus: RunStatus) {
     await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
     const nextPending = allItems.find((i) => i.run_id !== activeRunId && i.status === 'PENDING');
+    setDirectPendingItem(null);
     setActiveRunId(nextPending ? nextPending.run_id : null);
-    setFeedback('已保存当前记录并同步完成分析');
+    if (finalStatus === 'COMPLETED') {
+      setFeedback('已确认分析并保存当前观测记录，已计入效果看板。');
+    } else if (finalStatus === 'FAILED') {
+      setFeedback('已记录采集异常，该样本不会混入未命中分母。');
+    } else {
+      setFeedback('已保存当前观测记录（状态：待判断），待人工复核确认后才会进入领导看板。');
+    }
   }
 
   const statusTabs: Array<{ value: RunStatus | ''; label: string; count?: number }> = [
@@ -278,7 +334,10 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           csrfToken={csrfToken}
           item={activeItem}
           key={activeItem.run_id}
-          onClose={() => setActiveRunId(null)}
+          onClose={() => {
+            setDirectPendingItem(null);
+            setActiveRunId(null);
+          }}
           onCompleted={handleRunCompleted}
         />
       )}
@@ -451,7 +510,11 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                           type="button"
                           variant="outline"
                         >
-                          {row.status === 'FAILED' ? '查看异常' : '查看记录'}
+                          {row.status === 'FAILED'
+                            ? '查看异常'
+                            : row.status === 'NEEDS_REVIEW'
+                              ? '去判断 / 复核'
+                              : '查看记录'}
                         </Button>
                       )}
                     </td>
@@ -483,12 +546,15 @@ export function DailyChecklistPage({ csrfToken }: Props) {
             <div className="grid gap-5 md:grid-cols-[minmax(0,1.5fr)_minmax(14rem,1fr)]">
               <div className="space-y-4">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-1.5 text-xs">
+                  <label className="space-y-1.5 text-xs sm:col-span-2">
                     <span className="font-medium text-text-secondary">记录类型</span>
                     <select
                       aria-label="记录类型"
                       className={cn(selectClass, 'w-full')}
-                      onChange={(e) => setDirectKind(e.target.value as typeof directKind)}
+                      onChange={(e) => {
+                        setDirectKind(e.target.value as typeof directKind);
+                        setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
+                      }}
                       value={directKind}
                     >
                       <option value="BACKFILL">历史补录（保留原采集时间）</option>
@@ -497,21 +563,16 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                     </select>
                   </label>
                   <label className="space-y-1.5 text-xs">
-                    <span className="font-medium text-text-secondary">实际采集时间</span>
-                    <Input
-                      onChange={(e) => setDirectCollectedAt(e.target.value)}
-                      type="datetime-local"
-                      value={directCollectedAt}
-                    />
-                  </label>
-                  <label className="space-y-1.5 text-xs">
                     <span className="font-medium text-text-secondary">
                       选择问题 <span className="text-danger">*</span>
                     </span>
                     <select
                       aria-label="选择问题"
                       className={cn(selectClass, 'w-full')}
-                      onChange={(e) => setDirectPromptId(e.target.value)}
+                      onChange={(e) => {
+                        setDirectPromptId(e.target.value);
+                        setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
+                      }}
                       value={directPromptId}
                     >
                       <option value="">请选择问题…</option>
@@ -529,7 +590,10 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                     <select
                       aria-label="选择平台入口"
                       className={cn(selectClass, 'w-full')}
-                      onChange={(e) => setDirectProfileId(e.target.value)}
+                      onChange={(e) => {
+                        setDirectProfileId(e.target.value);
+                        setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
+                      }}
                       value={directProfileId}
                     >
                       <option value="">请选择平台…</option>
@@ -542,13 +606,24 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                   </label>
                 </div>
 
+                {selectedDirectProfile && (
+                  <InlineBanner tone={selectedDirectProfile.require_screenshot ? 'warning' : 'neutral'}>
+                    {selectedDirectProfile.require_screenshot
+                      ? '该平台入口要求上传现场截图；创建后将在标准录入面板中上传截图并完成预判确认。'
+                      : '创建后将直接进入标准录入面板填写北京时间、粘贴回答并由人工核对确认。'}
+                  </InlineBanner>
+                )}
+
                 {directKind === 'BACKFILL' && (
                   <label className="block space-y-1.5 text-xs">
                     <span className="font-medium text-text-secondary">
                       补录来源说明 <span className="text-danger">*</span>
                     </span>
                     <Input
-                      onChange={(e) => setDirectBackfillSource(e.target.value)}
+                      onChange={(e) => {
+                        setDirectBackfillSource(e.target.value);
+                        setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
+                      }}
                       placeholder="如：上周豆包聊天记录截图"
                       value={directBackfillSource}
                     />
@@ -561,7 +636,10 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                     <select
                       aria-label="目标发布文章"
                       className={cn(selectClass, 'w-full')}
-                      onChange={(e) => setDirectPubId(e.target.value)}
+                      onChange={(e) => {
+                        setDirectPubId(e.target.value);
+                        setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
+                      }}
                       value={directPubId}
                     >
                       <option value="">不限定</option>
@@ -573,23 +651,11 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                     </select>
                   </label>
                 )}
-
-                <label className="block space-y-1.5 text-xs">
-                  <span className="font-medium text-text-secondary">
-                    回答原文（可选：留空则先加入待监测队列，填写则立即分析入库）
-                  </span>
-                  <Textarea
-                    className="min-h-28"
-                    onChange={(e) => setDirectAnswer(e.target.value)}
-                    placeholder="可直接粘贴当时的模型回答原文…"
-                    value={directAnswer}
-                  />
-                </label>
               </div>
 
-              <Panel className="bg-surface-raised/50 shadow-none" title="记录口径">
+              <Panel className="bg-surface-raised/50 shadow-none" title="两阶段直录说明">
                 <InlineBanner className="mb-4" tone="info">
-                  历史补录保留实际采集时间；登记时间由系统自动记录，不会改写已冻结周报。
+                  第一步仅幂等创建待录入任务（网络超时重试不产生重复记录）；第二步在录入面板补齐北京时间、截图、原文与人工确认。
                 </InlineBanner>
                 <KeyValueList
                   items={[
@@ -610,13 +676,14 @@ export function DailyChecklistPage({ csrfToken }: Props) {
               onClick={() => directMutation.mutate()}
               type="button"
             >
-              {directMutation.isPending ? '保存中…' : '确认直录'}
+              {directMutation.isPending ? '创建中…' : '创建并进入录入'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <DailyChecklistEvidenceSheet
+        csrfToken={csrfToken}
         item={evidenceItem}
         onClose={() => setEvidenceItem(null)}
       />

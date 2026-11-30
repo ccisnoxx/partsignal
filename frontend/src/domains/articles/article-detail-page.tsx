@@ -22,6 +22,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/design-system/primit
 import { Textarea } from '@/design-system/primitives/textarea';
 import { KeyValueList, Panel } from '@/design-system/workspace/panel';
 import { Timeline } from '@/design-system/workspace/timeline';
+import {
+  BUSINESS_TIMEZONE_LABEL,
+  formatDateTimeLocalInTimeZone,
+  parseBusinessDateTimeLocalToIso,
+} from '@/shared/lib/business-time';
 import { ArticleEditPanel } from './article-edit-panel';
 import {
   articleDetailQueryOptions,
@@ -65,7 +70,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
   const [platformName, setPlatformName] = useState('');
   const [actualTitle, setActualTitle] = useState('');
   const [finalUrl, setFinalUrl] = useState('');
-  const [publishedAt, setPublishedAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [publishedAt, setPublishedAt] = useState(() => formatDateTimeLocalInTimeZone(new Date()));
   const [notes, setNotes] = useState('');
   const [pubError, setPubError] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -77,7 +82,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
         throw new Error('请选择平台档案或填写平台名称');
       }
       if (!finalUrl.trim()) throw new Error('请填写已发布 URL');
-      const isoPublished = new Date(publishedAt).toISOString();
+      const isoPublished = parseBusinessDateTimeLocalToIso(publishedAt);
       return createArticlePublication(
         articleId,
         {
@@ -203,6 +208,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                 type="button"
                 onClick={() => {
                   setPubError(null);
+                  setPublishedAt(formatDateTimeLocalInTimeZone(new Date()));
                   setPubDialogOpen(true);
                 }}
               >
@@ -425,6 +431,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                 type="button"
                 onClick={() => {
                   setPubError(null);
+                  setPublishedAt(formatDateTimeLocalInTimeZone(new Date()));
                   setPubDialogOpen(true);
                 }}
               >
@@ -638,7 +645,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
             </label>
 
             <label className="block space-y-1.5 text-[13px]">
-              <span className="font-medium text-text-primary">发布时间 *</span>
+              <span className="font-medium text-text-primary">发布时间（{BUSINESS_TIMEZONE_LABEL}） *</span>
               <Input
                 aria-label="发布时间"
                 type="datetime-local"

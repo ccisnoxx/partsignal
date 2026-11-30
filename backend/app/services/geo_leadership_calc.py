@@ -5,11 +5,12 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any, Literal
 from uuid import UUID
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.errors import AppError
 from app.schemas.geo_leadership_dashboard import (
     GeoDiffCiOut,
     GeoRateCiOut,
@@ -17,6 +18,79 @@ from app.schemas.geo_leadership_dashboard import (
     GeoTrendBucketOut,
 )
 from app.services.geo_statistics import newcombe_wilson_diff_ci, wilson_confidence_interval
+
+
+def validate_timezone(tz_name: str) -> ZoneInfo:
+    """校验 IANA 时区名称；非法时区返回 422 而非内部错误。"""
+    try:
+        return ZoneInfo(tz_name)
+    except (ZoneInfoNotFoundError, ValueError, KeyError) as error:
+        raise AppError("VALIDATION_ERROR", f"不支持的时区标识：{tz_name}", 422) from error
+
+
+def _to_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def resolve_period_bounds(
+    *,
+    period_from: datetime | None = None,
+    period_to: datetime | None = None,
+    period_from_date: date | None = None,
+    period_to_date: date | None = None,
+    tz_name: str = "Asia/Shanghai",
+    require_explicit: bool = False,
+) -> tuple[datetime, datetime, datetime]:
+    """按业务时区解析统计区间，返回左闭右开 UTC [start, end) 及等长上期起点 prev_start。"""
+    tz = validate_timezone(tz_name)
+    has_dates = period_from_date is not None or period_to_date is not None
+    has_timestamps = period_from is not None or period_to is not None
+    if has_dates and has_timestamps:
+        raise AppError("VALIDATION_ERROR", "业务日期参数与精确时间戳参数不能混用", 422)
+
+    if has_dates:
+        if period_from_date is None or period_to_date is None:
+            raise AppError("VALIDATION_ERROR", "起止业务日期必须同时提供", 422)
+        if period_to_date < period_from_date:
+            raise AppError("VALIDATION_ERROR", "结束日期不能早于开始日期", 422)
+        start_local = datetime.combine(period_from_date, time.min, tzinfo=tz)
+        end_local = datetime.combine(period_to_date + timedelta(days=1), time.min, tzinfo=tz)
+        day_span = (period_to_date - period_from_date).days + 1
+        prev_start_local = datetime.combine(
+            period_from_date - timedelta(days=day_span), time.min, tzinfo=tz
+        )
+        return (
+            start_local.astimezone(UTC),
+            end_local.astimezone(UTC),
+            prev_start_local.astimezone(UTC),
+        )
+
+    if has_timestamps:
+        if require_explicit and (period_from is None or period_to is None):
+            raise AppError("VALIDATION_ERROR", "必须同时提供开始时间与结束时间", 422)
+        end_utc = _to_utc(period_to) if period_to is not None else datetime.now(UTC)
+        start_utc = (
+            _to_utc(period_from) if period_from is not None else (end_utc - timedelta(days=7))
+        )
+        if end_utc <= start_utc:
+            raise AppError("VALIDATION_ERROR", "结束时间必须晚于开始时间", 422)
+        return start_utc, end_utc, start_utc - (end_utc - start_utc)
+
+    if require_explicit:
+        raise AppError("VALIDATION_ERROR", "必须提供统计起止日期或时间范围", 422)
+
+    today_local = datetime.now(tz).date()
+    from_local_date = today_local - timedelta(days=6)
+    start_local = datetime.combine(from_local_date, time.min, tzinfo=tz)
+    end_local = datetime.combine(today_local + timedelta(days=1), time.min, tzinfo=tz)
+    prev_start_local = datetime.combine(from_local_date - timedelta(days=7), time.min, tzinfo=tz)
+    return (
+        start_local.astimezone(UTC),
+        end_local.astimezone(UTC),
+        prev_start_local.astimezone(UTC),
+    )
 
 
 @dataclass(frozen=True)
@@ -111,7 +185,7 @@ def run_citation_judgeable(run: EffectiveRunFacts) -> bool:
 def bucket_key_and_label(
     dt: datetime, granularity: Literal["DAY", "WEEK"], tz_name: str
 ) -> tuple[str, str]:
-    local_dt = dt.astimezone(ZoneInfo(tz_name))
+    local_dt = dt.astimezone(validate_timezone(tz_name))
     if granularity == "WEEK":
         iso_year, iso_week, _ = local_dt.isocalendar()
         key = f"{iso_year}-W{iso_week:02d}"
@@ -127,18 +201,19 @@ def enumerate_buckets(
     tz_name: str,
 ) -> list[tuple[str, str]]:
     """按自然日或自然周生成连续分桶，无样本桶返回 null，绝不补 0。"""
-    tz = ZoneInfo(tz_name)
-    cur = period_from.astimezone(tz)
-    end = period_to.astimezone(tz)
+    tz = validate_timezone(tz_name)
+    start_local = period_from.astimezone(tz)
+    end_local = period_to.astimezone(tz)
+    cur_date = start_local.date()
     seen: set[str] = set()
     ordered: list[tuple[str, str]] = []
-    step = timedelta(days=1)
-    while cur < end:
-        key, label = bucket_key_and_label(cur, granularity, tz_name)
+    while datetime.combine(cur_date, time.min, tzinfo=tz) < end_local:
+        bucket_dt = datetime.combine(cur_date, time.min, tzinfo=tz)
+        key, label = bucket_key_and_label(bucket_dt, granularity, tz_name)
         if key not in seen:
             seen.add(key)
             ordered.append((key, label))
-        cur += step
+        cur_date += timedelta(days=1)
     if not ordered:
         key, label = bucket_key_and_label(period_from.astimezone(UTC), granularity, tz_name)
         ordered.append((key, label))

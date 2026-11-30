@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { sha256File, transferFile } from '@/shared/api/file-transfer';
 import type { DailyChecklistItem } from './daily-checklist.api';
 import { DailyChecklistCapture } from './daily-checklist-capture';
 
@@ -19,6 +20,9 @@ vi.mock('@/shared/api/file-transfer', () => ({
   sha256File: vi.fn().mockResolvedValue('a'.repeat(64)),
   transferFile: vi.fn().mockResolvedValue(undefined),
 }));
+
+const mockSha256File = vi.mocked(sha256File);
+const mockTransferFile = vi.mocked(transferFile);
 
 const screenshotItem: DailyChecklistItem = {
   run_id: '11111111-1111-4111-8111-111111111111',
@@ -56,6 +60,10 @@ const screenshotItem: DailyChecklistItem = {
 beforeEach(() => {
   mockPost.mockReset();
   mockGet.mockReset();
+  mockSha256File.mockReset();
+  mockSha256File.mockResolvedValue('a'.repeat(64));
+  mockTransferFile.mockReset();
+  mockTransferFile.mockResolvedValue(undefined);
 });
 
 describe('DailyChecklistCapture screenshot contract & stable idempotency key', () => {
@@ -669,5 +677,196 @@ describe('DailyChecklistCapture screenshot contract & stable idempotency key', (
       createUrlSpy.mockRestore();
       revokeUrlSpy.mockRestore();
     }
+  });
+
+  it('aborts old intent and re-transfers bytes from local File when retrying after transferFile failure', async () => {
+    const fileId1 = '77777777-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const fileId2 = '88888888-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const callOrder: string[] = [];
+    let intentCount = 0;
+
+    mockTransferFile
+      .mockImplementationOnce(async () => {
+        callOrder.push('transfer:1:fail');
+        throw new Error('对象存储传输中断');
+      })
+      .mockImplementationOnce(async () => {
+        callOrder.push('transfer:2:ok');
+      });
+
+    mockPost.mockImplementation(
+      async (path: string, opts?: { params?: { path?: { file_id?: string } } }) => {
+        if (path === '/api/v1/files/upload-intents') {
+          intentCount += 1;
+          const id = intentCount === 1 ? fileId1 : fileId2;
+          callOrder.push(`intent:${id}`);
+          return {
+            data: {
+              file: {
+                id,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename: 'retry-shot.png',
+                content_type: 'image/png',
+                size: 256,
+                sha256: 'a'.repeat(64),
+                status: 'PENDING',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              upload: {
+                method: 'PUT',
+                url: `/api/v1/files/${id}/content`,
+                headers: { 'Content-Type': 'application/octet-stream' },
+                fields: {},
+              },
+            },
+            response: new Response(null, { status: 201 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/abort') {
+          const targetId = opts?.params?.path?.file_id ?? '';
+          callOrder.push(`abort:${targetId}`);
+          return {
+            data: {
+              id: targetId,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'retry-shot.png',
+              content_type: 'image/png',
+              size: 256,
+              sha256: 'a'.repeat(64),
+              status: 'ABORTED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/complete') {
+          const targetId = opts?.params?.path?.file_id ?? '';
+          callOrder.push(`complete:${targetId}`);
+          return {
+            data: {
+              id: targetId,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'retry-shot.png',
+              content_type: 'image/png',
+              size: 256,
+              sha256: 'a'.repeat(64),
+              status: 'VERIFIED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        return { data: null, response: new Response(null, { status: 404 }) };
+      },
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <DailyChecklistCapture
+          csrfToken="csrf-token-123456789012345678901234"
+          item={screenshotItem}
+          onClose={vi.fn()}
+          onCompleted={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>,
+    );
+
+    const fileInput = screen.getByLabelText('上传观测现场截图');
+    fireEvent.change(fileInput, {
+      target: { files: [new File([new Uint8Array([9, 8, 7])], 'retry-shot.png', { type: 'image/png' })] },
+    });
+
+    expect(await screen.findByText(/对象存储传输中断/)).toBeTruthy();
+    const retryBtn = screen.getByRole('button', { name: '重试上传' });
+    fireEvent.click(retryBtn);
+
+    expect(await screen.findByText('已校验可提交')).toBeTruthy();
+    expect(callOrder).toEqual([
+      `intent:${fileId1}`,
+      'transfer:1:fail',
+      `abort:${fileId1}`,
+      `intent:${fileId2}`,
+      'transfer:2:ok',
+      `complete:${fileId2}`,
+    ]);
+    expect(mockTransferFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('best-effort aborts unfinished pending upload intent when component unmounts', async () => {
+    const pendingFileId = '99999999-cccc-4ccc-8ccc-cccccccccccc';
+    const abortedIds: string[] = [];
+
+    mockTransferFile.mockRejectedValueOnce(new Error('传输超时'));
+    mockPost.mockImplementation(
+      async (path: string, opts?: { params?: { path?: { file_id?: string } } }) => {
+        if (path === '/api/v1/files/upload-intents') {
+          return {
+            data: {
+              file: {
+                id: pendingFileId,
+                category: 'OPERATION_SCREENSHOT',
+                access_level: 'INTERNAL',
+                original_filename: 'orphan-shot.png',
+                content_type: 'image/png',
+                size: 128,
+                sha256: 'a'.repeat(64),
+                status: 'PENDING',
+                created_at: '2026-11-29T08:00:00Z',
+              },
+              upload: {
+                method: 'PUT',
+                url: `/api/v1/files/${pendingFileId}/content`,
+                headers: { 'Content-Type': 'application/octet-stream' },
+                fields: {},
+              },
+            },
+            response: new Response(null, { status: 201 }),
+          };
+        }
+        if (path === '/api/v1/files/{file_id}/abort') {
+          const targetId = opts?.params?.path?.file_id ?? '';
+          abortedIds.push(targetId);
+          return {
+            data: {
+              id: targetId,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'orphan-shot.png',
+              content_type: 'image/png',
+              size: 128,
+              sha256: 'a'.repeat(64),
+              status: 'ABORTED',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            response: new Response(null, { status: 200 }),
+          };
+        }
+        return { data: null, response: new Response(null, { status: 404 }) };
+      },
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <DailyChecklistCapture
+          csrfToken="csrf-token-123456789012345678901234"
+          item={screenshotItem}
+          onClose={vi.fn()}
+          onCompleted={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('上传观测现场截图'), {
+      target: { files: [new File([new Uint8Array([1, 2])], 'orphan-shot.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/传输超时/)).toBeTruthy();
+
+    view.unmount();
+    await waitFor(() => expect(abortedIds).toEqual([pendingFileId]));
   });
 });

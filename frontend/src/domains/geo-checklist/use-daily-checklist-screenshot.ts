@@ -90,6 +90,8 @@ export function useDailyChecklistScreenshot({
   const inputRef = useRef<HTMLInputElement>(null);
   const verifiedObjectUrlRef = useRef<string | null>(null);
   const candidateObjectUrlRef = useRef<string | null>(null);
+  const pendingIntentIdRef = useRef<string | null>(null);
+  const csrfTokenRef = useRef<string | null>(csrfToken);
   const uploadSeqRef = useRef(0);
   const mountedRef = useRef(true);
 
@@ -110,6 +112,10 @@ export function useDailyChecklistScreenshot({
   const hasBlockingCandidate = candidateScreenshot !== null;
 
   useEffect(() => {
+    csrfTokenRef.current = csrfToken;
+  }, [csrfToken]);
+
+  useEffect(() => {
     onBusyChange?.(hasBlockingCandidate);
   }, [hasBlockingCandidate, onBusyChange]);
 
@@ -117,6 +123,13 @@ export function useDailyChecklistScreenshot({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      const pendingIntentId = pendingIntentIdRef.current;
+      const token = csrfTokenRef.current;
+      pendingIntentIdRef.current = null;
+      if (pendingIntentId && token) {
+        // 组件卸载时尽力中止尚未完成的 PENDING 意图，避免遗留孤儿待校验文件。
+        void abortChecklistFileUpload(pendingIntentId, token).catch(() => {});
+      }
       if (verifiedObjectUrlRef.current) {
         URL.revokeObjectURL(verifiedObjectUrlRef.current);
         verifiedObjectUrlRef.current = null;
@@ -136,12 +149,14 @@ export function useDailyChecklistScreenshot({
   }
 
   function clearCandidateState() {
+    pendingIntentIdRef.current = null;
     setCandidateObjectUrl(null);
     setCandidateScreenshot(null);
     onBusyChange?.(false);
   }
 
   function promoteCandidateToVerified(completed: FileRecord, candidatePreviewUrl: string | null) {
+    pendingIntentIdRef.current = null;
     if (verifiedObjectUrlRef.current && verifiedObjectUrlRef.current !== candidatePreviewUrl) {
       URL.revokeObjectURL(verifiedObjectUrlRef.current);
     }
@@ -184,6 +199,9 @@ export function useDailyChecklistScreenshot({
       onBusyChange?.(true);
       try {
         await abortIntentIfNeeded(previousCandidate.uploadIntentId, csrfToken);
+        if (pendingIntentIdRef.current === previousCandidate.uploadIntentId) {
+          pendingIntentIdRef.current = null;
+        }
       } catch (err) {
         if (!mountedRef.current || seq !== uploadSeqRef.current) return;
         setCandidateScreenshot({
@@ -234,8 +252,15 @@ export function useDailyChecklistScreenshot({
         },
         csrfToken,
       );
-      if (!mountedRef.current || seq !== uploadSeqRef.current) return;
+      if (!mountedRef.current || seq !== uploadSeqRef.current) {
+        const token = csrfTokenRef.current ?? csrfToken;
+        if (token) {
+          void abortChecklistFileUpload(intent.file.id, token).catch(() => {});
+        }
+        return;
+      }
 
+      pendingIntentIdRef.current = intent.file.id;
       currentCandidate = {
         ...currentCandidate,
         uploadIntentId: intent.file.id,
@@ -271,7 +296,8 @@ export function useDailyChecklistScreenshot({
 
   async function handleRetryCandidate() {
     if (!candidateScreenshot || !csrfToken || inFlight) return;
-    if (!candidateScreenshot.uploadIntentId) {
+    // 意图尚未创建，或字节传输未完成（transferFile 失败）：先中止旧意图，再基于本地 File 重建意图并重新传输。
+    if (!candidateScreenshot.uploadIntentId || !candidateScreenshot.transferred) {
       await runUpload(candidateScreenshot.file);
       return;
     }
@@ -340,6 +366,9 @@ export function useDailyChecklistScreenshot({
     onBusyChange?.(true);
     try {
       await abortIntentIfNeeded(candidateScreenshot.uploadIntentId, csrfToken);
+      if (pendingIntentIdRef.current === candidateScreenshot.uploadIntentId) {
+        pendingIntentIdRef.current = null;
+      }
       if (!mountedRef.current || seq !== uploadSeqRef.current) return;
       clearCandidateState();
     } catch (err) {
@@ -365,6 +394,9 @@ export function useDailyChecklistScreenshot({
       onBusyChange?.(true);
       try {
         await abortIntentIfNeeded(candidateScreenshot.uploadIntentId, csrfToken);
+        if (pendingIntentIdRef.current === candidateScreenshot.uploadIntentId) {
+          pendingIntentIdRef.current = null;
+        }
         if (!mountedRef.current || seq !== uploadSeqRef.current) return;
       } catch (err) {
         if (!mountedRef.current || seq !== uploadSeqRef.current) return;

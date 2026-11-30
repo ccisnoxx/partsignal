@@ -6,6 +6,7 @@ import type { components } from '@/shared/api/generated/schema';
 export type DailyChecklist = components['schemas']['GeoDailyChecklistOut'];
 export type DailyChecklistItem = components['schemas']['GeoDailyChecklistItem'];
 export type DailyChecklistEnsureOut = components['schemas']['GeoDailyChecklistEnsureOut'];
+export type ManualEntryContext = components['schemas']['GeoManualEntryContext'];
 export type ManualPreviewRequest = components['schemas']['GeoManualPreviewRequest'];
 export type ManualPreviewOut = components['schemas']['GeoManualPreviewOut'];
 export type ManualObservationSubmit = components['schemas']['GeoManualObservationSubmit'];
@@ -34,13 +35,46 @@ export type ChecklistEvidenceList = components['schemas']['GeoLeadershipEvidence
 export const checklistKeys = {
   all: ['geo-daily-checklist'] as const,
   list: (params: DailyChecklistQueryParams) => ['geo-daily-checklist', params] as const,
+  manualEntry: (runId: string) => ['geo-manual-entry', runId] as const,
   links: (runId: string) => ['geo-run-citation-links', runId] as const,
   evidence: (runId: string) => ['geo-daily-checklist', 'evidence', runId] as const,
 };
 
-function unwrapError(action: string, result: { error?: unknown; response: Response }): Error {
-  const err = result.error as { error?: { message?: string } } | undefined;
-  return new Error(err?.error?.message ?? `${action}失败（HTTP ${result.response.status}）`);
+export class ChecklistApiError extends Error {
+  status: number;
+  code: string | null;
+
+  constructor(message: string, status: number, code: string | null = null) {
+    super(message);
+    this.name = 'ChecklistApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function unwrapError(action: string, result: { error?: unknown; response: Response }): ChecklistApiError {
+  const err = result.error as { error?: { message?: string; code?: string } } | undefined;
+  return new ChecklistApiError(
+    err?.error?.message ?? `${action}失败（HTTP ${result.response.status}）`,
+    result.response.status,
+    err?.error?.code ?? null,
+  );
+}
+
+export function manualEntryContextQueryOptions(runId: string) {
+  return queryOptions({
+    queryKey: checklistKeys.manualEntry(runId),
+    queryFn: async (): Promise<ManualEntryContext> => {
+      const result = await api.GET('/api/v1/geo/observation-runs/{run_id}/manual-entry', {
+        params: { path: { run_id: runId } },
+        cache: 'no-store',
+      });
+      if (!result.data) throw unwrapError('读取人工录入上下文', result);
+      return result.data as ManualEntryContext;
+    },
+    staleTime: 0,
+    retry: false,
+  });
 }
 
 export function dailyChecklistQueryOptions(params: DailyChecklistQueryParams) {

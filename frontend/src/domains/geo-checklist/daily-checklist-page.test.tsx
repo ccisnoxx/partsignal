@@ -91,22 +91,31 @@ beforeEach(() => {
 });
 
 describe('DailyChecklistPage', () => {
-  it('renders checklist summary and pending row action without exposing UUIDs', async () => {
+  it('renders checklist summary and routes pending row action to recoverable manual-entry URL', async () => {
+    const onOpenRunEntry = vi.fn();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <DailyChecklistPage csrfToken="csrf-1c-token-1234567890123456789012" />
+        <DailyChecklistPage
+          csrfToken="csrf-1c-token-1234567890123456789012"
+          onOpenRunEntry={onOpenRunEntry}
+        />
       </QueryClientProvider>,
     );
     expect(await screen.findByText('工业控制用低功耗运放有哪些选择？')).toBeTruthy();
     expect(screen.getByText('豆包')).toBeTruthy();
-    expect(screen.getByRole('button', { name: '开始录入' })).toBeTruthy();
+    const startBtn = screen.getByRole('button', { name: '开始录入' });
+    expect(startBtn).toBeTruthy();
     expect(screen.getByRole('button', { name: '生成今日清单' })).toBeTruthy();
+
+    fireEvent.click(startBtn);
+    expect(onOpenRunEntry).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001');
   });
 
-  it('uses two-stage direct observation with stable Idempotency-Key across retry and opens capture view', async () => {
+  it('uses two-stage direct observation with stable Idempotency-Key and navigates to run manual-entry route', async () => {
     let attempts = 0;
     const directRunId = '00000000-0000-4000-8000-000000000099';
+    const onOpenRunEntry = vi.fn();
     mockPost.mockImplementation(async (path: string) => {
       if (path === '/api/v1/geo/direct-observations') {
         attempts += 1;
@@ -131,7 +140,10 @@ describe('DailyChecklistPage', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <DailyChecklistPage csrfToken="csrf-1c-token-1234567890123456789012" />
+        <DailyChecklistPage
+          csrfToken="csrf-1c-token-1234567890123456789012"
+          onOpenRunEntry={onOpenRunEntry}
+        />
       </QueryClientProvider>,
     );
 
@@ -148,11 +160,11 @@ describe('DailyChecklistPage', () => {
     // 第一次请求模拟响应超时
     fireEvent.click(screen.getByRole('button', { name: '创建并进入录入' }));
     expect(await screen.findByText('直录响应超时')).toBeTruthy();
+    expect(onOpenRunEntry).not.toHaveBeenCalled();
 
-    // 重试时必须携带同一个 Idempotency-Key，且不发送 confirm_all
+    // 重试时必须携带同一个 Idempotency-Key，成功后导航至可恢复的 run_id 路由
     fireEvent.click(screen.getByRole('button', { name: '创建并进入录入' }));
-    expect(await screen.findByText('记录一次人工观测')).toBeTruthy();
-    expect(screen.getByText('当前配置强制截图')).toBeTruthy();
+    await waitFor(() => expect(onOpenRunEntry).toHaveBeenCalledWith(directRunId));
 
     await waitFor(() => expect(mockPost).toHaveBeenCalledTimes(2));
     const firstOpts = mockPost.mock.calls[0]![1] as {

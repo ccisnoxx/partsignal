@@ -9,8 +9,16 @@ export const Route = createFileRoute('/_app/geo/today')({
 
 function GeoTodayRoute() {
   const { auth } = Route.useRouteContext();
+  const navigate = Route.useNavigate();
   if (auth.user?.account_type === 'VIEWER') {
     return <Navigate replace to="/geo/dashboard" />;
   }
-  return <DailyChecklistPage csrfToken={auth.csrfToken} />;
+  return (
+    <DailyChecklistPage
+      csrfToken={auth.csrfToken}
+      onOpenRunEntry={(runId) =>
+        void navigate({ to: '/geo/runs/$runId/manual-entry', params: { runId } })
+      }
+    />
+  );
 }

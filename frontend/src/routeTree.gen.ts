@@ -81,6 +81,7 @@ import { Route as AppAdminSettingsPlatformsTypesRouteImport } from './routes/_ap
 import { Route as AppContentTasksTaskIdEditorRouteImport } from './routes/_app/content/tasks/$taskId_.editor'
 import { Route as AppContentTasksTaskIdReviewRouteImport } from './routes/_app/content/tasks/$taskId_.review'
 import { Route as AppGeoObservationsObservationIdCorrectRouteImport } from './routes/_app/geo/observations/$observationId_.correct'
+import { Route as AppGeoRunsRunIdManualEntryRouteImport } from './routes/_app/geo/runs_.$runId.manual-entry'
 import { Route as AppProductsProductIdFactsReviewRouteImport } from './routes/_app/products/$productId_.facts_.review'
 import { Route as AppProductsProductIdFactsVersionsRouteImport } from './routes/_app/products/$productId_.facts_.versions'
 import { Route as AppProductsProductIdFactsVersionsVersionIdRouteImport } from './routes/_app/products/$productId_.facts_.versions_.$versionId'
@@ -467,6 +468,12 @@ const AppGeoObservationsObservationIdCorrectRoute =
     path: '/$observationId/correct',
     getParentRoute: () => AppGeoObservationsRouteRoute,
   } as any)
+const AppGeoRunsRunIdManualEntryRoute =
+  AppGeoRunsRunIdManualEntryRouteImport.update({
+    id: '/runs_/$runId/manual-entry',
+    path: '/runs/$runId/manual-entry',
+    getParentRoute: () => AppGeoRouteRoute,
+  } as any)
 const AppProductsProductIdFactsReviewRoute =
   AppProductsProductIdFactsReviewRouteImport.update({
     id: '/$productId_/facts_/review',
@@ -557,6 +564,7 @@ export interface FileRoutesByFullPath {
   '/content/tasks/$taskId/editor': typeof AppContentTasksTaskIdEditorRoute
   '/content/tasks/$taskId/review': typeof AppContentTasksTaskIdReviewRoute
   '/geo/observations/$observationId/correct': typeof AppGeoObservationsObservationIdCorrectRoute
+  '/geo/runs/$runId/manual-entry': typeof AppGeoRunsRunIdManualEntryRoute
   '/products/$productId/facts/review': typeof AppProductsProductIdFactsReviewRoute
   '/products/$productId/facts/versions': typeof AppProductsProductIdFactsVersionsRoute
   '/products/$productId/facts/versions/$versionId': typeof AppProductsProductIdFactsVersionsVersionIdRoute
@@ -621,6 +629,7 @@ export interface FileRoutesByTo {
   '/content/tasks/$taskId/editor': typeof AppContentTasksTaskIdEditorRoute
   '/content/tasks/$taskId/review': typeof AppContentTasksTaskIdReviewRoute
   '/geo/observations/$observationId/correct': typeof AppGeoObservationsObservationIdCorrectRoute
+  '/geo/runs/$runId/manual-entry': typeof AppGeoRunsRunIdManualEntryRoute
   '/products/$productId/facts/review': typeof AppProductsProductIdFactsReviewRoute
   '/products/$productId/facts/versions': typeof AppProductsProductIdFactsVersionsRoute
   '/products/$productId/facts/versions/$versionId': typeof AppProductsProductIdFactsVersionsVersionIdRoute
@@ -699,6 +708,7 @@ export interface FileRoutesById {
   '/_app/content/tasks/$taskId_/editor': typeof AppContentTasksTaskIdEditorRoute
   '/_app/content/tasks/$taskId_/review': typeof AppContentTasksTaskIdReviewRoute
   '/_app/geo/observations/$observationId_/correct': typeof AppGeoObservationsObservationIdCorrectRoute
+  '/_app/geo/runs_/$runId/manual-entry': typeof AppGeoRunsRunIdManualEntryRoute
   '/_app/products/$productId_/facts_/review': typeof AppProductsProductIdFactsReviewRoute
   '/_app/products/$productId_/facts_/versions': typeof AppProductsProductIdFactsVersionsRoute
   '/_app/products/$productId_/facts_/versions_/$versionId': typeof AppProductsProductIdFactsVersionsVersionIdRoute
@@ -776,6 +786,7 @@ export interface FileRouteTypes {
     | '/content/tasks/$taskId/editor'
     | '/content/tasks/$taskId/review'
     | '/geo/observations/$observationId/correct'
+    | '/geo/runs/$runId/manual-entry'
     | '/products/$productId/facts/review'
     | '/products/$productId/facts/versions'
     | '/products/$productId/facts/versions/$versionId'
@@ -840,6 +851,7 @@ export interface FileRouteTypes {
     | '/content/tasks/$taskId/editor'
     | '/content/tasks/$taskId/review'
     | '/geo/observations/$observationId/correct'
+    | '/geo/runs/$runId/manual-entry'
     | '/products/$productId/facts/review'
     | '/products/$productId/facts/versions'
     | '/products/$productId/facts/versions/$versionId'
@@ -917,6 +929,7 @@ export interface FileRouteTypes {
     | '/_app/content/tasks/$taskId_/editor'
     | '/_app/content/tasks/$taskId_/review'
     | '/_app/geo/observations/$observationId_/correct'
+    | '/_app/geo/runs_/$runId/manual-entry'
     | '/_app/products/$productId_/facts_/review'
     | '/_app/products/$productId_/facts_/versions'
     | '/_app/products/$productId_/facts_/versions_/$versionId'
@@ -1434,6 +1447,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGeoObservationsObservationIdCorrectRouteImport
       parentRoute: typeof AppGeoObservationsRouteRoute
     }
+    '/_app/geo/runs_/$runId/manual-entry': {
+      id: '/_app/geo/runs_/$runId/manual-entry'
+      path: '/runs/$runId/manual-entry'
+      fullPath: '/geo/runs/$runId/manual-entry'
+      preLoaderRoute: typeof AppGeoRunsRunIdManualEntryRouteImport
+      parentRoute: typeof AppGeoRouteRoute
+    }
     '/_app/products/$productId_/facts_/review': {
       id: '/_app/products/$productId_/facts_/review'
       path: '/$productId/facts/review'
@@ -1610,6 +1630,7 @@ interface AppGeoRouteRouteChildren {
   AppGeoDashboardSnapshotsRoute: typeof AppGeoDashboardSnapshotsRoute
   AppGeoReportsPrintRoute: typeof AppGeoReportsPrintRoute
   AppGeoReportsIndexRoute: typeof AppGeoReportsIndexRoute
+  AppGeoRunsRunIdManualEntryRoute: typeof AppGeoRunsRunIdManualEntryRoute
 }
 
 const AppGeoRouteRouteChildren: AppGeoRouteRouteChildren = {
@@ -1627,6 +1648,7 @@ const AppGeoRouteRouteChildren: AppGeoRouteRouteChildren = {
   AppGeoDashboardSnapshotsRoute: AppGeoDashboardSnapshotsRoute,
   AppGeoReportsPrintRoute: AppGeoReportsPrintRoute,
   AppGeoReportsIndexRoute: AppGeoReportsIndexRoute,
+  AppGeoRunsRunIdManualEntryRoute: AppGeoRunsRunIdManualEntryRoute,
 }
 
 const AppGeoRouteRouteWithChildren = AppGeoRouteRoute._addFileChildren(

@@ -34,7 +34,6 @@ import {
   type PromptCategory,
   type RunStatus,
 } from './daily-checklist.api';
-import { DailyChecklistCapture } from './daily-checklist-capture';
 import { DailyChecklistEvidenceSheet } from './daily-checklist-evidence-sheet';
 import {
   createDirectObservationIdempotencyKey,
@@ -45,6 +44,7 @@ import {
 
 type Props = {
   csrfToken: string | null;
+  onOpenRunEntry: (runId: string) => void;
 };
 
 const selectClass =
@@ -65,14 +65,12 @@ function statusBadgeTone(status: RunStatus): 'success' | 'warning' | 'info' | 'd
   return 'secondary';
 }
 
-export function DailyChecklistPage({ csrfToken }: Props) {
+export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
   const queryClient = useQueryClient();
   const [targetDate, setTargetDate] = useState(todayLocalDate);
   const [categoryFilter, setCategoryFilter] = useState<PromptCategory | ''>('');
   const [statusFilter, setStatusFilter] = useState<RunStatus | ''>('');
   const [searchText, setSearchText] = useState('');
-  const [activeRunId, setActiveRunId] = useState<string | null>(null);
-  const [directPendingItem, setDirectPendingItem] = useState<DailyChecklistItem | null>(null);
   const [evidenceItem, setEvidenceItem] = useState<DailyChecklistItem | null>(null);
 
   const [directOpen, setDirectOpen] = useState(false);
@@ -133,58 +131,12 @@ export function DailyChecklistPage({ csrfToken }: Props) {
       );
     },
     onSuccess: async (created) => {
-      const selectedPrompt = checklistQuery.data?.prompts.find((p) => p.id === directPromptId);
-      const selectedProfile = checklistQuery.data?.profiles.find((p) => p.id === directProfileId);
-      const [metaCategory, metaPriority] = (selectedPrompt?.meta ?? 'NATURAL_DEMAND:STANDARD').split(':');
-      const [platformName = '人工平台', profileName = selectedProfile?.label ?? '人工配置'] = (
-        selectedProfile?.label ?? ''
-      ).split(' · ');
-
-      const syntheticItem: DailyChecklistItem = {
-        run_id: created.run_id,
-        batch_id: created.batch_id,
-        plan_id: null,
-        plan_name: null,
-        prompt_variant_id: directPromptId,
-        prompt_text: selectedPrompt?.label ?? '单条人工直录问题',
-        prompt_category:
-          metaCategory === 'BRAND_MODEL' || metaCategory === 'ARTICLE_LOOKUP'
-            ? metaCategory
-            : 'NATURAL_DEMAND',
-        prompt_priority: metaPriority || 'STANDARD',
-        collection_profile_id: directProfileId,
-        profile_name: profileName,
-        platform_name: platformName,
-        web_search_policy: selectedProfile?.meta ?? 'OPTIONAL',
-        require_screenshot: selectedProfile?.require_screenshot ?? true,
-        status: created.run_status,
-        revision: 0,
-        entry_kind: created.entry_kind,
-        is_backfill: created.is_backfill,
-        backfill_source: directKind === 'BACKFILL' ? directBackfillSource.trim() : null,
-        assignee_id: null,
-        assignee_name: null,
-        target_article_publication_id:
-          directKind === 'ARTICLE_LOOKUP' && directPubId ? directPubId : null,
-        effective_at: new Date().toISOString(),
-        collected_at: null,
-        query_modified: false,
-        error_code: null,
-        error_summary: null,
-        has_answer: false,
-        has_brand_or_product_mention: null,
-        linked_article_count: 0,
-        pending_candidate_link_count: 0,
-      };
-
       setDirectOpen(false);
       setDirectBackfillSource('');
       setDirectIdempotencyKey(createDirectObservationIdempotencyKey());
       setErrorMsg(null);
-      setFeedback('已创建单条直录任务，请在下方完成截图上传、粘贴回答与人工确认。');
-      setDirectPendingItem(syntheticItem);
-      setActiveRunId(created.run_id);
       await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
+      onOpenRunEntry(created.run_id);
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : '单条直录失败'),
   });
@@ -199,28 +151,11 @@ export function DailyChecklistPage({ csrfToken }: Props) {
           .includes(normalizedSearch),
       )
     : allItems;
-  const activeItem: DailyChecklistItem | undefined =
-    allItems.find((i) => i.run_id === activeRunId)
-    ?? (directPendingItem && directPendingItem.run_id === activeRunId ? directPendingItem : undefined);
   const selectedDirectProfile = data?.profiles.find((p) => p.id === directProfileId);
 
   const plannedTotal = data?.summary.planned_total ?? 0;
   const completedCount = data?.summary.completed_count ?? 0;
   const progressPct = plannedTotal > 0 ? Math.round((completedCount / plannedTotal) * 100) : 0;
-
-  async function handleRunCompleted(finalStatus: RunStatus) {
-    await queryClient.invalidateQueries({ queryKey: checklistKeys.all });
-    const nextPending = allItems.find((i) => i.run_id !== activeRunId && i.status === 'PENDING');
-    setDirectPendingItem(null);
-    setActiveRunId(nextPending ? nextPending.run_id : null);
-    if (finalStatus === 'COMPLETED') {
-      setFeedback('已确认分析并保存当前观测记录，已计入效果看板。');
-    } else if (finalStatus === 'FAILED') {
-      setFeedback('已记录采集异常，该样本不会混入未命中分母。');
-    } else {
-      setFeedback('已保存当前观测记录（状态：待判断），待人工复核确认后才会进入领导看板。');
-    }
-  }
 
   const statusTabs: Array<{ value: RunStatus | ''; label: string; count?: number }> = [
     { value: '', label: '全部任务', count: data?.summary.planned_total },
@@ -327,19 +262,6 @@ export function DailyChecklistPage({ csrfToken }: Props) {
             </div>
           </dl>
         </section>
-      )}
-
-      {activeItem && activeItem.status === 'PENDING' && (
-        <DailyChecklistCapture
-          csrfToken={csrfToken}
-          item={activeItem}
-          key={activeItem.run_id}
-          onClose={() => {
-            setDirectPendingItem(null);
-            setActiveRunId(null);
-          }}
-          onCompleted={handleRunCompleted}
-        />
       )}
 
       <div className="space-y-4">
@@ -497,7 +419,7 @@ export function DailyChecklistPage({ csrfToken }: Props) {
                     <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       {row.status === 'PENDING' ? (
                         <Button
-                          onClick={() => setActiveRunId(row.run_id)}
+                          onClick={() => onOpenRunEntry(row.run_id)}
                           size="sm"
                           type="button"
                         >

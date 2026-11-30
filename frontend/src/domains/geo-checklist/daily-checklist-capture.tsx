@@ -39,6 +39,7 @@ import { DailyChecklistScreenshotField } from './daily-checklist-screenshot';
 type Props = {
   item: DailyChecklistItem;
   csrfToken: string | null;
+  expectedDraftRevision?: number;
   onCompleted: (finalStatus: RunStatus) => Promise<void>;
   onClose: () => void;
 };
@@ -53,7 +54,13 @@ function parseUrls(raw: string): string[] {
     .filter((u) => u.startsWith('http://') || u.startsWith('https://'));
 }
 
-export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }: Props) {
+export function DailyChecklistCapture({
+  item,
+  csrfToken,
+  expectedDraftRevision = 0,
+  onCompleted,
+  onClose,
+}: Props) {
   const [answerText, setAnswerText] = useState('');
   const [actualPrompt, setActualPrompt] = useState('');
   const [collectedAt, setCollectedAt] = useState(() => formatDateTimeLocalInTimeZone(new Date()));
@@ -192,7 +199,7 @@ export function DailyChecklistCapture({ item, csrfToken, onCompleted, onClose }:
       return submitManualObservation(
         item.run_id,
         {
-          expected_draft_revision: 0,
+          expected_draft_revision: expectedDraftRevision,
           answer_text: answerText,
           answer_format: 'TEXT',
           web_search_observed: webSearch === 'UNKNOWN' ? null : webSearch === 'YES',

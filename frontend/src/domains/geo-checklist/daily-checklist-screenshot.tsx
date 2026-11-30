@@ -196,11 +196,9 @@ export function DailyChecklistScreenshotField({
                     variant="outline"
                   >
                     <RefreshCwIcon aria-hidden="true" className="size-3" />
-                    {!candidateScreenshot.uploadIntentId
+                    {!candidateScreenshot.uploadIntentId || !candidateScreenshot.transferred
                       ? '重试上传'
-                      : candidateScreenshot.transferred
-                        ? '重试校验'
-                        : '核对状态'}
+                      : '重试校验'}
                   </Button>
                   <Button
                     disabled={disabled || inFlight}

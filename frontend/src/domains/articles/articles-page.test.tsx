@@ -85,7 +85,7 @@ describe('ArticlesListPage', () => {
     await waitFor(() => expect(screen.getByText('关联产品 *')).toBeInTheDocument());
   });
 
-  it('系统 AI 生成草稿支持管理员模型选择与 ENGINEER 权限边界提示并发送 Idempotency-Key', async () => {
+  it('非管理员使用脱敏模型接口下拉选择 AI 模型生成草稿，无需手工输入 UUID', async () => {
     const productId = '20000000-0000-4000-8000-000000000001';
     const modelId = '40000000-0000-4000-8000-000000000001';
     const get = vi.spyOn(api, 'GET').mockImplementation(async (path: string) => {
@@ -95,6 +95,22 @@ describe('ArticlesListPage', () => {
       if (path === '/api/v1/products') {
         return {
           data: { items: [{ id: productId, brand: 'PartSignal', part_number: 'PS-OPA2333' }], page: 1, page_size: 100, total: 1 },
+          response: new Response(null, { status: 200 }),
+        } as never;
+      }
+      if (path === '/api/v1/articles/generation-models') {
+        return {
+          data: {
+            items: [
+              {
+                id: modelId,
+                channel_id: '30000000-0000-4000-8000-000000000001',
+                channel_name: 'OpenAI 渠道',
+                display_name: 'GPT-4o 写作',
+                model_id: 'gpt-4o',
+              },
+            ],
+          },
           response: new Response(null, { status: 200 }),
         } as never;
       }
@@ -117,16 +133,17 @@ describe('ArticlesListPage', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <QueryClientProvider client={qc}>
-        <ArticlesListPage canOperate csrfToken="csrf-1" isAdmin={false} onArticleCreated={onArticleCreated} />
+        <ArticlesListPage canOperate csrfToken="csrf-1" onArticleCreated={onArticleCreated} />
       </QueryClientProvider>,
     );
 
     await userEvent.click(await screen.findByRole('button', { name: '系统 AI 生成草稿' }));
-    expect(await screen.findByText(/仅限管理员读取/)).toBeInTheDocument();
+    expect(await screen.findByText(/OpenAI 渠道 · GPT-4o 写作/)).toBeInTheDocument();
     expect(get).not.toHaveBeenCalledWith('/api/v1/ai-channels', expect.anything());
+    expect(screen.queryByLabelText('AI 模型 ID')).not.toBeInTheDocument();
 
     await userEvent.selectOptions(screen.getByLabelText('生成草稿关联产品'), productId);
-    await userEvent.type(screen.getByLabelText('AI 模型 ID'), modelId);
+    await userEvent.selectOptions(screen.getByLabelText('选择 AI 模型'), modelId);
     await userEvent.click(screen.getByRole('button', { name: '生成系统草稿' }));
 
     await waitFor(() => expect(post).toHaveBeenCalledWith(
@@ -145,6 +162,74 @@ describe('ArticlesListPage', () => {
       }),
     ));
     expect(onArticleCreated).toHaveBeenCalledWith('10000000-0000-4000-8000-000000000099');
+  });
+
+  it('产品总数超过 100 条时支持加载更多页与服务端关键词检索选择第 101+ 条产品', async () => {
+    const product1Id = '20000000-0000-4000-8000-000000000001';
+    const product101Id = '20000000-0000-4000-8000-000000000101';
+    const product500Id = '20000000-0000-4000-8000-000000000500';
+    vi.spyOn(api, 'GET').mockImplementation(
+      async (path: string, opts?: { params?: { query?: { page?: number; search?: string } } }) => {
+        if (path === '/api/v1/articles') {
+          return { data: { items: [], page: 1, page_size: 20, total: 0 }, response: new Response(null, { status: 200 }) } as never;
+        }
+        if (path === '/api/v1/products') {
+          const search = opts?.params?.query?.search;
+          const page = opts?.params?.query?.page ?? 1;
+          if (search === 'OPA500') {
+            return {
+              data: {
+                items: [{ id: product500Id, brand: 'PartSignal', part_number: 'PS-OPA500' }],
+                page: 1,
+                page_size: 100,
+                total: 1,
+              },
+              response: new Response(null, { status: 200 }),
+            } as never;
+          }
+          if (page === 2) {
+            return {
+              data: {
+                items: [{ id: product101Id, brand: 'PartSignal', part_number: 'PS-OPA101' }],
+                page: 2,
+                page_size: 100,
+                total: 125,
+              },
+              response: new Response(null, { status: 200 }),
+            } as never;
+          }
+          return {
+            data: {
+              items: [{ id: product1Id, brand: 'PartSignal', part_number: 'PS-OPA001' }],
+              page: 1,
+              page_size: 100,
+              total: 125,
+            },
+            response: new Response(null, { status: 200 }),
+          } as never;
+        }
+        return { data: { items: [] }, response: new Response(null, { status: 200 }) } as never;
+      },
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ArticlesListPage canOperate csrfToken="csrf-1" />
+      </QueryClientProvider>,
+    );
+
+    // 1. 分页加载更多，出现第 2 页的第 101 条产品
+    const loadMoreBtn = await screen.findByRole('button', { name: /加载更多产品（1\/125）/ });
+    await userEvent.click(loadMoreBtn);
+    expect(await screen.findByRole('option', { name: 'PartSignal PS-OPA101' })).toBeInTheDocument();
+
+    // 2. 关键词检索命中第 500 条产品并可选中筛选
+    const searchInput = screen.getByLabelText('搜索筛选产品');
+    await userEvent.type(searchInput, 'OPA500');
+    expect(await screen.findByRole('option', { name: 'PartSignal PS-OPA500' })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('按产品筛选'), product500Id);
+    expect((screen.getByLabelText('按产品筛选') as HTMLSelectElement).value).toBe(product500Id);
   });
 
   it('ArticleDetailPage 支持 Markdown 正文修订并在 409 冲突时保留用户输入', async () => {

@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, Field, field_validator
 
 from app.geo_citation_urls import normalize_citation_url
 from app.schemas.base import ContractModel
+from app.schemas.content import GenerationOptionModel
 
 
 class ArticleOriginType(StrEnum):
@@ -309,3 +310,9 @@ class ArticleGenerateDraftRequest(ContractModel):
     @classmethod
     def clean_kw(cls, value: list[str]) -> list[str]:
         return _normalize_keywords(value)
+
+
+class ArticleGenerationModelList(ContractModel):
+    """脱敏后的文章生稿可用 AI 模型选项列表（不含密钥、Header 或渠道内部配置）。"""
+
+    items: list[GenerationOptionModel]

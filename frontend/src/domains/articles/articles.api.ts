@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 import { api } from '@/shared/api/client';
 import type { components } from '@/shared/api/generated/schema';
@@ -16,9 +16,19 @@ export type ArticlePublicationCreateRequest = components['schemas']['ArticlePubl
 export type ArticlePublicationUpdateRequest = components['schemas']['ArticlePublicationUpdateRequest'];
 export type ProductPromptCopyBundleRequest = components['schemas']['ProductPromptCopyBundleRequest'];
 export type ProductPromptCopyBundleOut = components['schemas']['ProductPromptCopyBundleOut'];
-export type AIChannelListItem = components['schemas']['AIChannelList']['items'][number];
-export type AIModel = components['schemas']['AIModel'];
+export type ArticleGenerationModelOption = components['schemas']['GenerationOptionModel'];
 export type PlatformProfile = components['schemas']['PlatformProfile'];
+export type ArticleProductOption = {
+  id: string;
+  brand: string;
+  part_number: string;
+};
+export type ArticleProductPage = {
+  items: ArticleProductOption[];
+  page: number;
+  page_size: number;
+  total: number;
+};
 
 export type ArticlesFilterParams = {
   product_id?: string;
@@ -47,8 +57,8 @@ export const articleKeys = {
   details: () => ['articles', 'detail'] as const,
   detail: (id: string) => ['articles', 'detail', id] as const,
   publications: () => ['articles', 'publications'] as const,
-  aiChannels: () => ['articles', 'ai-channels', 'enabled'] as const,
-  aiChannelModels: (channelId: string) => ['articles', 'ai-channels', channelId, 'models'] as const,
+  generationModels: () => ['articles', 'generation-models'] as const,
+  productOptions: (search: string) => ['articles', 'product-options', search] as const,
   platformProfiles: () => ['articles', 'platform-profiles', 'enabled'] as const,
 };
 
@@ -89,14 +99,12 @@ export function articleDetailQueryOptions(articleId: string) {
   });
 }
 
-export function enabledAiChannelsQueryOptions() {
+export function articleGenerationModelsQueryOptions() {
   return queryOptions({
-    queryKey: articleKeys.aiChannels(),
-    queryFn: async (): Promise<AIChannelListItem[]> => {
-      const result = await api.GET('/api/v1/ai-channels', {
-        params: { query: { status: 'ENABLED', page: 1, page_size: 50 } },
-      });
-      if (!result.data) throw unwrapError('读取已启用 AI 渠道', result);
+    queryKey: articleKeys.generationModels(),
+    queryFn: async (): Promise<ArticleGenerationModelOption[]> => {
+      const result = await api.GET('/api/v1/articles/generation-models');
+      if (!result.data) throw unwrapError('读取可用 AI 模型列表', result);
       return result.data.items;
     },
     staleTime: 30_000,
@@ -104,18 +112,38 @@ export function enabledAiChannelsQueryOptions() {
   });
 }
 
-export function aiChannelModelsQueryOptions(channelId: string) {
-  return queryOptions({
-    queryKey: articleKeys.aiChannelModels(channelId),
-    queryFn: async (): Promise<AIModel[]> => {
-      const result = await api.GET('/api/v1/ai-channels/{channel_id}/models', {
-        params: { path: { channel_id: channelId } },
+const PRODUCT_OPTIONS_PAGE_SIZE = 100;
+
+export function articleProductOptionsInfiniteQueryOptions(search: string) {
+  const normalized = search.trim();
+  return infiniteQueryOptions({
+    queryKey: articleKeys.productOptions(normalized),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam }): Promise<ArticleProductPage> => {
+      const result = await api.GET('/api/v1/products', {
+        params: {
+          query: {
+            page: pageParam,
+            page_size: PRODUCT_OPTIONS_PAGE_SIZE,
+            ...(normalized ? { search: normalized } : {}),
+          },
+        },
       });
-      if (!result.data) throw unwrapError('读取渠道模型列表', result);
-      return result.data.items;
+      if (!result.data) throw unwrapError('读取产品选项列表', result);
+      return {
+        items: result.data.items.map((item) => ({
+          id: item.id,
+          brand: item.brand,
+          part_number: item.part_number,
+        })),
+        page: result.data.page,
+        page_size: result.data.page_size,
+        total: result.data.total,
+      };
     },
+    getNextPageParam: (lastPage) =>
+      lastPage.page * lastPage.page_size < lastPage.total ? lastPage.page + 1 : undefined,
     staleTime: 30_000,
-    retry: false,
   });
 }
 

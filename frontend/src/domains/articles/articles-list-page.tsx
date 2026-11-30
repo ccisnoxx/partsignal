@@ -26,8 +26,8 @@ import {
 } from '@/design-system/primitives/select';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { MetricStrip, MetricStripItem, Panel } from '@/design-system/workspace/panel';
-import { api } from '@/shared/api/client';
 import { ArticleGenerateDialog } from './article-generate-dialog';
+import { ArticleProductSelect } from './article-product-select';
 import {
   articleKeys,
   articlesListQueryOptions,
@@ -49,7 +49,6 @@ import {
 type Props = {
   csrfToken: string | null;
   canOperate: boolean;
-  isAdmin?: boolean;
   onArticleCreated?: (articleId: string) => void;
 };
 
@@ -64,7 +63,6 @@ const statusTabs: { value: '' | ArticleStatus; label: string }[] = [
 export function ArticlesListPage({
   csrfToken,
   canOperate,
-  isAdmin = false,
   onArticleCreated,
 }: Props) {
   const queryClient = useQueryClient();
@@ -75,14 +73,6 @@ export function ArticlesListPage({
   const [createdBanner, setCreatedBanner] = useState<ArticleDetail | null>(null);
 
   const listQuery = useQuery(articlesListQueryOptions(filters));
-  const productsQuery = useQuery({
-    queryKey: ['products', 'simple-options'],
-    queryFn: async () => {
-      const res = await api.GET('/api/v1/products', { params: { query: { page: 1, page_size: 100 } } });
-      return res.data?.items ?? [];
-    },
-    staleTime: 30_000,
-  });
 
   const [productId, setProductId] = useState('');
   const [title, setTitle] = useState('');
@@ -166,7 +156,6 @@ export function ArticlesListPage({
     },
   });
 
-  const products = productsQuery.data ?? [];
   const items = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
   const page = filters.page ?? 1;
@@ -180,13 +169,6 @@ export function ArticlesListPage({
   const pageSystemAiCount = items.filter((item) => item.origin_type === 'SYSTEM_AI').length;
   const pageExternalAiCount = items.filter((item) => item.origin_type === 'EXTERNAL_AI').length;
 
-  const productFilterItems = [
-    { value: 'ALL', label: '全部产品' },
-    ...products.map((product) => ({
-      value: product.id,
-      label: `${product.brand} ${product.part_number}`,
-    })),
-  ];
   const originFilterItems = [
     { value: 'ALL', label: '全部来源' },
     ...(Object.entries(originLabels) as [ArticleOriginType, string][]).map(([value, label]) => ({
@@ -331,28 +313,20 @@ export function ArticlesListPage({
             value={filters.q ?? ''}
             onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
           />
-          <Select
-            items={productFilterItems}
-            onValueChange={(next) =>
+          <ArticleProductSelect
+            ariaLabel="按产品筛选"
+            compact
+            emptyOptionLabel="全部产品"
+            searchAriaLabel="搜索筛选产品"
+            value={filters.product_id ?? ''}
+            onChange={(nextId) =>
               setFilters((prev) => ({
                 ...prev,
-                product_id: !next || next === 'ALL' ? undefined : next,
+                product_id: nextId || undefined,
                 page: 1,
               }))
             }
-            value={filters.product_id ?? 'ALL'}
-          >
-            <SelectTrigger aria-label="按产品筛选" className="min-w-[9.5rem]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {productFilterItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          />
           <Select
             items={originFilterItems}
             onValueChange={(next) =>
@@ -495,20 +469,17 @@ export function ArticlesListPage({
           </DialogHeader>
           <div className="space-y-3.5">
             {formError && <InlineBanner role="alert" tone="danger">{formError}</InlineBanner>}
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="font-medium text-text-primary">关联产品 *</span>
-              <select
-                aria-label="关联产品"
-                className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+            <div className="space-y-1.5 text-[13px]">
+              <span className="block font-medium text-text-primary">关联产品 *</span>
+              <ArticleProductSelect
+                ariaLabel="关联产品"
+                emptyOptionLabel="请选择产品"
+                enabled={pasteOpen}
+                searchAriaLabel="搜索关联产品"
                 value={productId}
-                onChange={(e) => setProductId(e.target.value)}
-              >
-                <option value="">请选择产品</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>{p.brand} {p.part_number}</option>
-                ))}
-              </select>
-            </label>
+                onChange={setProductId}
+              />
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block space-y-1.5 text-[13px]">
                 <span className="font-medium text-text-primary">文章来源</span>
@@ -589,20 +560,17 @@ export function ArticlesListPage({
           <div className="space-y-3.5">
             {copyError && <InlineBanner role="alert" tone="danger">{copyError}</InlineBanner>}
             {copyStatus && <InlineBanner role="status" tone="info">{copyStatus}</InlineBanner>}
-            <label className="block space-y-1.5 text-[13px]">
-              <span className="font-medium text-text-primary">选择产品 *</span>
-              <select
-                aria-label="复制包产品"
-                className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+            <div className="space-y-1.5 text-[13px]">
+              <span className="block font-medium text-text-primary">选择产品 *</span>
+              <ArticleProductSelect
+                ariaLabel="复制包产品"
+                emptyOptionLabel="请选择产品"
+                enabled={copyOpen}
+                searchAriaLabel="搜索复制包产品"
                 value={copyProductId}
-                onChange={(e) => setCopyProductId(e.target.value)}
-              >
-                <option value="">请选择产品</option>
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>{p.brand} {p.part_number}</option>
-                ))}
-              </select>
-            </label>
+                onChange={setCopyProductId}
+              />
+            </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
                 placeholder="写作目的（可选，如：知乎选型对比）"
@@ -659,14 +627,12 @@ export function ArticlesListPage({
 
       <ArticleGenerateDialog
         csrfToken={csrfToken}
-        isAdmin={isAdmin}
         onCreated={(article) => {
           setCreatedBanner(article);
           onArticleCreated?.(article.id);
         }}
         onOpenChange={setGenerateOpen}
         open={generateOpen}
-        products={products}
       />
     </div>
   );

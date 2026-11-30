@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import get_db
 from app.main import app
-from app.models.ai_generation import GenerationJob
+from app.models.ai_generation import AIChannel, AIModel, GenerationJob
 from app.models.identity import User
 from app.security import hash_password
 from tests.integration.test_identity_management import temporary_database
@@ -247,6 +248,92 @@ def test_0081_articles_publications_ledger_and_public_copy_bundle() -> None:
                     headers={"X-CSRF-Token": v_csrf},
                 )
                 assert denied.status_code == 403
+                # VIEWER 不得访问文章生稿模型选项接口（fail-closed 403）
+                assert v_client.get("/api/v1/articles/generation-models").status_code == 403
+
+            # 9. P3：非管理员（ENGINEER）可读取脱敏可用模型列表，无密钥/Header/URL 泄露
+            with session_factory() as db:
+                now = datetime.now(UTC)
+                ch_ok = AIChannel(
+                    name="测试生稿渠道",
+                    description="可用渠道",
+                    protocol_type="openai-compatible-chat-completions",
+                    provider_brand="OPENAI",
+                    base_url="https://secret.example.invalid/v1",
+                    api_key_ciphertext="enc-super-secret",
+                    api_key_updated_at=now,
+                    timeout_seconds=30,
+                    is_enabled=True,
+                    created_by=engineer.id,
+                )
+                ch_off = AIChannel(
+                    name="停用渠道",
+                    description="不可用渠道",
+                    protocol_type="openai-compatible-chat-completions",
+                    provider_brand="OPENAI",
+                    base_url="https://disabled.example.invalid/v1",
+                    api_key_ciphertext="enc-disabled-secret",
+                    api_key_updated_at=now,
+                    timeout_seconds=30,
+                    is_enabled=False,
+                    created_by=engineer.id,
+                )
+                db.add_all([ch_ok, ch_off])
+                db.flush()
+                m_ok = AIModel(
+                    channel_id=ch_ok.id,
+                    display_name="GPT-4o 写作",
+                    model_id="gpt-4o",
+                    request_parameters={},
+                    is_enabled=True,
+                    test_status="PASSED",
+                    created_by=engineer.id,
+                )
+                m_untested = AIModel(
+                    channel_id=ch_ok.id,
+                    display_name="未测试模型",
+                    model_id="gpt-untested",
+                    request_parameters={},
+                    is_enabled=True,
+                    test_status="UNTESTED",
+                    created_by=engineer.id,
+                )
+                m_off = AIModel(
+                    channel_id=ch_off.id,
+                    display_name="停用渠道模型",
+                    model_id="gpt-off",
+                    request_parameters={},
+                    is_enabled=True,
+                    test_status="PASSED",
+                    created_by=engineer.id,
+                )
+                db.add_all([m_ok, m_untested, m_off])
+                db.commit()
+                ok_model_id = str(m_ok.id)
+
+            with TestClient(app) as e_client:
+                e_login = e_client.post(
+                    "/api/v1/auth/login",
+                    json={"username": "ops_1b", "password": "OpsPass12345!"},
+                )
+                assert e_login.status_code == 200
+                # 非管理员依然无法直接访问管理员渠道目录
+                assert e_client.get("/api/v1/ai-channels").status_code == 403
+                models_resp = e_client.get("/api/v1/articles/generation-models")
+                assert models_resp.status_code == 200, models_resp.text
+                items = models_resp.json()["items"]
+                assert len(items) == 1
+                assert items[0]["id"] == ok_model_id
+                assert items[0]["channel_name"] == "测试生稿渠道"
+                assert items[0]["display_name"] == "GPT-4o 写作"
+                assert items[0]["model_id"] == "gpt-4o"
+                assert set(items[0].keys()) == {
+                    "id",
+                    "channel_id",
+                    "channel_name",
+                    "display_name",
+                    "model_id",
+                }
         finally:
             app.dependency_overrides.clear()
             engine.dispose()

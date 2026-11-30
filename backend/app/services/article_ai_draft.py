@@ -22,10 +22,13 @@ from app.models.product_facts import Product
 from app.schemas.articles import (
     ArticleDetail,
     ArticleGenerateDraftRequest,
+    ArticleGenerationModelList,
     ProductPromptCopyBundleOut,
     ProductPromptCopyBundleRequest,
 )
 from app.schemas.common import AccountType
+from app.schemas.configuration import AIProtocolType
+from app.schemas.content import GenerationOptionModel
 from app.schemas.geo_files import GeneratedDraft
 from app.services.ai_configuration import (
     build_snapshot_request_headers,
@@ -176,6 +179,33 @@ def build_product_prompt_copy_bundle(
         system_prompt=system_prompt,
         user_prompt=user_prompt,
         combined_copy_text=combined,
+    )
+
+
+def list_article_generation_models(db: Session) -> ArticleGenerationModelList:
+    """返回已启用、测试通过且协议受支持的脱敏 AI 模型选项，供管理员与运营人员安全选择。"""
+    rows = db.execute(
+        select(AIModel, AIChannel)
+        .join(AIChannel, AIChannel.id == AIModel.channel_id)
+        .where(
+            AIModel.is_enabled.is_(True),
+            AIModel.test_status == "PASSED",
+            AIChannel.is_enabled.is_(True),
+            AIChannel.protocol_type == AIProtocolType.OPENAI_COMPATIBLE_CHAT_COMPLETIONS.value,
+        )
+        .order_by(AIChannel.name, AIModel.display_name, AIChannel.id, AIModel.id)
+    ).all()
+    return ArticleGenerationModelList(
+        items=[
+            GenerationOptionModel(
+                id=model.id,
+                channel_id=channel.id,
+                channel_name=channel.name,
+                display_name=model.display_name,
+                model_id=model.model_id,
+            )
+            for model, channel in rows
+        ]
     )
 
 

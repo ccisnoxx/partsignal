@@ -17200,6 +17200,32 @@ paths:
           $ref: '#/components/responses/ErrorResponse'
         '400':
           $ref: '#/components/responses/ErrorResponse'
+  /api/v1/articles/generation-models:
+    get:
+      tags:
+      - articles
+      summary: List Article Generation Models Route
+      operationId: listArticleGenerationModels
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/RequestIdHeader'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArticleGenerationModelList'
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestIdResponseHeader'
+        '401':
+          $ref: '#/components/responses/ErrorResponse'
+        '403':
+          $ref: '#/components/responses/ErrorResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
   /api/v1/articles/generate-draft:
     post:
       tags:
@@ -49064,6 +49090,18 @@ components:
       - product_id
       - ai_model_id
       title: ArticleGenerateDraftRequest
+    ArticleGenerationModelList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/GenerationOptionModel'
+          type: array
+          title: Items
+      additionalProperties: false
+      type: object
+      required:
+      - items
+      title: ArticleGenerationModelList
     ArticleList:
       properties:
         items:

@@ -32,6 +32,7 @@ type DraftSnapshot = {
   bodyMarkdown: string;
   keywordsText: string;
   status: ArticleStatus;
+  changeSummary: string;
 };
 
 function buildDraftFingerprint(draft: DraftSnapshot): string {
@@ -41,6 +42,7 @@ function buildDraftFingerprint(draft: DraftSnapshot): string {
     draft.bodyMarkdown,
     draft.keywordsText,
     draft.status,
+    draft.changeSummary,
   ]);
 }
 
@@ -71,6 +73,7 @@ export function ArticleEditPanel({
     bodyMarkdown: article.body_markdown,
     keywordsText: article.target_keywords.join(', '),
     status: article.status,
+    changeSummary: '',
   });
 
   function setDraftTitle(next: string) {
@@ -92,6 +95,10 @@ export function ArticleEditPanel({
   function setDraftStatus(next: ArticleStatus) {
     latestDraftRef.current = { ...latestDraftRef.current, status: next };
     setStatus(next);
+  }
+  function setDraftChangeSummary(next: string) {
+    latestDraftRef.current = { ...latestDraftRef.current, changeSummary: next };
+    setChangeSummary(next);
   }
 
   const isDirty = (
@@ -117,24 +124,33 @@ export function ArticleEditPanel({
           body_markdown: snapshot.bodyMarkdown,
           target_keywords: splitKeywords(snapshot.keywordsText),
           status: snapshot.status,
-          change_summary: changeSummary.trim() || '正文与元数据修订',
+          change_summary: snapshot.changeSummary.trim() || '正文与元数据修订',
         },
         csrfToken,
       );
-      return { updated, submittedFingerprint };
+      return {
+        updated,
+        submittedFingerprint,
+        submittedChangeSummary: snapshot.changeSummary,
+      };
     },
-    onSuccess: async ({ updated, submittedFingerprint }) => {
+    onSuccess: async ({ updated, submittedFingerprint, submittedChangeSummary }) => {
       setConflictMessage(null);
       setSaveError(null);
       setCommittedArticle(updated);
       setBaseRevision(updated.revision);
-      setChangeSummary('');
+
+      const latestBeforeClear = latestDraftRef.current;
+      const hasPendingEdits = buildDraftFingerprint(latestBeforeClear) !== submittedFingerprint;
+      if (latestBeforeClear.changeSummary === submittedChangeSummary) {
+        setDraftChangeSummary('');
+      }
+
       queryClient.setQueryData(articleKeys.detail(article.id), updated);
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
 
-      const currentFingerprint = buildDraftFingerprint(latestDraftRef.current);
-      if (currentFingerprint !== submittedFingerprint) {
-        // 保存期间用户继续输入：推进基准 revision 并保持编辑态，绝不丢弃新内容。
+      if (hasPendingEdits) {
+        // 保存期间用户继续输入（含新修订说明）：推进基准 revision 并保持编辑态，绝不覆盖或清空新内容。
         setPendingContinuationNotice(
           `上一版已保存（v${updated.current_revision}，Revision ${updated.revision}），当前仍有未保存的新修改，可继续编辑或再次保存。`,
         );
@@ -165,6 +181,7 @@ export function ArticleEditPanel({
       bodyMarkdown: latest.body_markdown,
       keywordsText: nextKeywords,
       status: latest.status,
+      changeSummary: latestDraftRef.current.changeSummary,
     };
     setCommittedArticle(latest);
     setBaseRevision(latest.revision);
@@ -202,6 +219,7 @@ export function ArticleEditPanel({
                 bodyMarkdown,
                 keywordsText,
                 status,
+                changeSummary,
               })
             }
           >
@@ -274,7 +292,7 @@ export function ArticleEditPanel({
               aria-label="修订说明"
               placeholder="例如：补充 24V 工业采样温漂对比段落"
               value={changeSummary}
-              onChange={(e) => setChangeSummary(e.target.value)}
+              onChange={(e) => setDraftChangeSummary(e.target.value)}
             />
           </label>
         </div>

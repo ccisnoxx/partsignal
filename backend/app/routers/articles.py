@@ -13,6 +13,7 @@ from app.schemas.articles import (
     ArticleCreateRequest,
     ArticleDetail,
     ArticleGenerateDraftRequest,
+    ArticleGenerationModelList,
     ArticleList,
     ArticleOriginType,
     ArticlePublicationCreateRequest,
@@ -155,6 +156,20 @@ def create_article_route(
     return articles.create_article(
         db, payload=payload, actor=actor, request_id=request.state.request_id
     )
+
+
+@router.get(
+    "/articles/generation-models",
+    response_model=ArticleGenerationModelList,
+    operation_id="listArticleGenerationModels",
+    dependencies=[Depends(_repeatable_read)],
+    responses=error_responses(401, 403),
+)
+def list_article_generation_models_route(
+    db: DbSession,
+    _actor: EngineerUser,
+) -> ArticleGenerationModelList:
+    return article_ai_draft.list_article_generation_models(db)
 
 
 @router.post(

@@ -110,4 +110,70 @@ describe('ArticleEditPanel concurrent typing during slow save', () => {
     expect(secondPatchBody.expected_revision).toBe(2);
     expect(secondPatchBody.title).toBe('版本 B 新输入标题');
   });
+
+  it('preserves newly typed changeSummary during slow save and only clears unchanged summary', async () => {
+    mockPatch.mockReset();
+    let resolveFirstSave!: (value: unknown) => void;
+    const firstSavePromise = new Promise((resolve) => {
+      resolveFirstSave = resolve;
+    });
+
+    mockPatch
+      .mockImplementationOnce(() => firstSavePromise)
+      .mockImplementationOnce(async (_path: string, opts: { body: Record<string, unknown> }) => ({
+        data: {
+          ...baseArticle,
+          title: opts.body.title,
+          current_revision: 3,
+          revision: 3,
+        },
+        response: new Response(null, { status: 200 }),
+      }));
+
+    const onSaved = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ArticleEditPanel
+          article={baseArticle}
+          csrfToken="csrf-article-12345678901234567890123"
+          onCancel={vi.fn()}
+          onReloadCanonical={vi.fn()}
+          onSaved={onSaved}
+        />
+      </QueryClientProvider>,
+    );
+
+    const summaryInput = screen.getByLabelText('修订说明') as HTMLInputElement;
+    fireEvent.change(summaryInput, { target: { value: '第一版温漂参数修订' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存新修订' }));
+
+    // 慢请求期间用户输入了下一版的修订说明
+    fireEvent.change(summaryInput, { target: { value: '第二版补充低噪声对比' } });
+
+    resolveFirstSave({
+      data: {
+        ...baseArticle,
+        current_revision: 2,
+        revision: 2,
+      },
+      response: new Response(null, { status: 200 }),
+    });
+
+    // 第一版提交的修订说明应为"第一版温漂参数修订"，且返回后不得清空新输入的"第二版补充低噪声对比"
+    expect(await screen.findByText(/上一版已保存（v2，Revision 2）/)).toBeTruthy();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(summaryInput.value).toBe('第二版补充低噪声对比');
+    expect((mockPatch.mock.calls[0]![1] as { body: Record<string, unknown> }).body.change_summary).toBe(
+      '第一版温漂参数修订',
+    );
+
+    // 再次保存后（期间无新增输入）应提交第二版修订说明并正常清空与关闭
+    fireEvent.click(screen.getByRole('button', { name: '保存新修订' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    const secondBody = (mockPatch.mock.calls[1]![1] as { body: Record<string, unknown> }).body;
+    expect(secondBody.expected_revision).toBe(2);
+    expect(secondBody.change_summary).toBe('第二版补充低噪声对比');
+    expect(summaryInput.value).toBe('');
+  });
 });

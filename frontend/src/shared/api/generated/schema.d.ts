@@ -4405,6 +4405,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/articles/generation-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Article Generation Models Route */
+        get: operations["listArticleGenerationModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/articles/generate-draft": {
         parameters: {
             query?: never;
@@ -18211,6 +18228,11 @@ export interface components {
             /** Target Keywords */
             target_keywords?: string[];
         };
+        /** ArticleGenerationModelList */
+        ArticleGenerationModelList: {
+            /** Items */
+            items: components["schemas"]["GenerationOptionModel"][];
+        };
         /** ArticleList */
         ArticleList: {
             /** Items */
@@ -30684,6 +30706,32 @@ export interface operations {
             403: components["responses"]["ErrorResponse"];
             404: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
+        };
+    };
+    listArticleGenerationModels: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-ID"?: components["parameters"]["RequestIdHeader"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestIdResponseHeader"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleGenerationModelList"];
+                };
+            };
+            400: components["responses"]["ErrorResponse"];
+            401: components["responses"]["ErrorResponse"];
+            403: components["responses"]["ErrorResponse"];
         };
     };
     generateArticleDraftFromProduct: {

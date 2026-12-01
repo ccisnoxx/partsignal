@@ -278,9 +278,7 @@ def _merge_request_context_metadata(document: dict[str, Any]) -> None:
 app = FastAPI(title="PartSignal API", version="0.1.1")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()
-    ],
+    allow_origins=settings.parsed_allowed_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-CSRF-Token", "Idempotency-Key", "X-Request-ID"],

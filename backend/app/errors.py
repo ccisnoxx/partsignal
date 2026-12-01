@@ -28,12 +28,14 @@ class AppError(Exception):
         message: str,
         status_code: int = 400,
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
         self.details = details or {}
+        self.headers = headers or {}
 
 
 def error_response(request: Request, error: AppError) -> JSONResponse:
@@ -49,6 +51,7 @@ def error_response(request: Request, error: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=error.status_code,
         content=payload.model_dump(mode="json"),
+        headers=error.headers or None,
     )
 
 

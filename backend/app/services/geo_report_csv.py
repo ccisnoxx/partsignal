@@ -3,7 +3,6 @@
 import csv
 import io
 import json
-import unicodedata
 from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -20,6 +19,7 @@ from starlette.types import Receive, Scope, Send
 from app.models.geo_runs import GeoObservationRun as Run
 from app.schemas.geo_insights import GeoOverviewFilters
 from app.schemas.geo_reports import ExportKind
+from app.services.csv_safety import safe_cell as safe_cell
 from app.services.geo_answer_insights import _cells
 from app.services.geo_insight_details import citation_events, claim_events
 from app.services.geo_metrics import FORMULA_VERSION
@@ -108,25 +108,6 @@ COLUMNS = {
         "severity",
     ),
 }
-
-
-def safe_cell(value: object) -> str:
-    """只修改传输值；跳过Unicode空白/控制后检测公式，保留完整原始文本。"""
-    if value is None:
-        return ""
-    if isinstance(value, datetime):
-        return value.astimezone(UTC).isoformat()
-    text = str(value)
-    control_prefix = False
-    for char in text:
-        control = unicodedata.category(char).startswith("C")
-        if char.isspace() or control:
-            control_prefix = control_prefix or control or char in "\t\r\n"
-            continue
-        if control_prefix or char in "=+-@":
-            return "'" + text
-        return text
-    return "'" + text if control_prefix else text
 
 
 def encode_row(columns: Sequence[str], row: Mapping[str, object]) -> bytes:

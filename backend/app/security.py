@@ -13,6 +13,7 @@ from argon2.exceptions import VerificationError
 from app.config import settings
 
 password_hasher = PasswordHasher()
+_DUMMY_PASSWORD_HASH: str | None = None
 
 
 def hash_password(password: str) -> str:
@@ -26,6 +27,14 @@ def verify_password(password_hash: str, password: str) -> bool:
         return password_hasher.verify(password_hash, password)
     except VerificationError:
         return False
+
+
+def verify_dummy_password(password: str) -> None:
+    """对不存在或停用账号执行同等 Argon2id 校验，消除时序账号枚举信号。"""
+    global _DUMMY_PASSWORD_HASH
+    if _DUMMY_PASSWORD_HASH is None:
+        _DUMMY_PASSWORD_HASH = password_hasher.hash("partsignal-dummy-timing-guard-secret")
+    verify_password(_DUMMY_PASSWORD_HASH, password)
 
 
 def generate_token() -> str:

@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
@@ -14,14 +16,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
 from app.config import settings
+from app.services.file_content_validation import content_disposition_for
 from app.services.storage import storage_request_valid
 
 app = FastAPI(title="PartSignal Development Object Storage", version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        origin.strip() for origin in settings.allowed_origins.split(",") if origin.strip()
-    ],
+    allow_origins=settings.parsed_allowed_origins,
     allow_methods=["GET", "HEAD", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "x-meta-sha256"],
 )
@@ -49,23 +50,36 @@ async def put_object(
     signature: str = Query(),
     x_meta_sha256: str = Header(alias="x-meta-sha256"),
 ) -> Response:
-    """校验内部上传签名和哈希后保存应用后端传来的字节。"""
+    """校验内部上传签名后流式落盘并核对哈希，避免大文件整块驻留内存。"""
     if operation != "upload" or not storage_request_valid(
         operation, object_key, expires, signature
     ):
         raise HTTPException(status_code=403, detail="上传签名无效或已过期")
-    data = await request.body()
-    digest = hashlib.sha256(data).hexdigest()
-    if digest != x_meta_sha256:
-        raise HTTPException(status_code=422, detail="对象 SHA-256 不匹配")
     path = resolve_object_path(object_key)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    temp_path = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+    hasher = hashlib.sha256()
+    total_size = 0
+    try:
+        with temp_path.open("wb") as handle:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                hasher.update(chunk)
+                total_size += len(chunk)
+                handle.write(chunk)
+        digest = hasher.hexdigest()
+        if digest != x_meta_sha256:
+            raise HTTPException(status_code=422, detail="对象 SHA-256 不匹配")
+        os.replace(temp_path, path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
     metadata_path(path).write_text(
         json.dumps(
             {
                 "sha256": digest,
-                "size": len(data),
+                "size": total_size,
                 "content_type": request.headers.get("content-type", "application/octet-stream"),
             }
         ),
@@ -115,7 +129,11 @@ def get_object(
     if not path.is_file() or not meta_path.is_file():
         raise HTTPException(status_code=404, detail="对象不存在")
     metadata = json.loads(meta_path.read_text(encoding="utf-8"))
-    return FileResponse(path, media_type=metadata["content_type"])
+    headers = {"X-Content-Type-Options": "nosniff"}
+    disposition = content_disposition_for(metadata["content_type"])
+    if disposition is not None:
+        headers["Content-Disposition"] = disposition
+    return FileResponse(path, media_type=metadata["content_type"], headers=headers)
 
 
 @app.delete("/objects/{object_key:path}", status_code=204)

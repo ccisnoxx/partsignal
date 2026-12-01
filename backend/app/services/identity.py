@@ -94,7 +94,20 @@ from app.schemas.common import (
     UserSummary,
     UserUpdate,
 )
-from app.security import generate_token, hash_password, hash_token, verify_password
+from app.security import (
+    generate_token,
+    hash_password,
+    hash_token,
+    verify_dummy_password,
+    verify_password,
+)
+from app.services.auth_login_protection import (
+    append_login_success,
+    check_login_rate_limit,
+    normalize_login_username,
+    record_login_failure,
+)
+from app.services.csv_safety import safe_cell
 from app.services.current_actor import discard_auth_heartbeat
 
 _USER_STATE_LOCK = text("LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE")
@@ -403,16 +416,21 @@ def export_users(
     output = io.StringIO(newline="")
     output.write("\ufeff")
     writer = csv.writer(output)
-    writer.writerow(["用户名", "显示名称", "账号类型", "状态", "必须修改密码", "创建时间"])
+    writer.writerow(
+        [
+            safe_cell(column)
+            for column in ("用户名", "显示名称", "账号类型", "状态", "必须修改密码", "创建时间")
+        ]
+    )
     for user in users:
         writer.writerow(
             [
-                user.username,
-                user.display_name,
-                user.account_type,
-                "ENABLED" if user.is_active else "DISABLED",
-                "YES" if user.must_change_password else "NO",
-                user.created_at.astimezone(UTC).isoformat(),
+                safe_cell(user.username),
+                safe_cell(user.display_name),
+                safe_cell(user.account_type),
+                safe_cell("ENABLED" if user.is_active else "DISABLED"),
+                safe_cell("YES" if user.must_change_password else "NO"),
+                safe_cell(user.created_at),
             ]
         )
     csv_bytes = output.getvalue().encode("utf-8")
@@ -440,14 +458,53 @@ def export_users(
     return csv_bytes
 
 
-def login(db: Session, payload: LoginRequest) -> tuple[User, SessionRecord, str, str]:
-    """校验内部账号并创建可撤销的 PostgreSQL 会话。"""
-    user = db.scalar(select(User).where(User.username == payload.username.strip().lower()))
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(user.password_hash, payload.password)
-    ):
+def login(
+    db: Session,
+    payload: LoginRequest,
+    *,
+    client_ip: str = "unknown",
+    request_id: str = "unknown",
+) -> tuple[User, SessionRecord, str, str]:
+    """校验内部账号并创建可撤销的 PostgreSQL 会话，防爆破、防枚举并记录失败安全事件。"""
+    username_normalized = normalize_login_username(payload.username)
+    check_login_rate_limit(
+        db,
+        client_ip=client_ip,
+        username_normalized=username_normalized,
+        request_id=request_id,
+    )
+    user = db.scalar(select(User).where(User.username == username_normalized))
+    if user is None:
+        verify_dummy_password(payload.password)
+        record_login_failure(
+            db,
+            client_ip=client_ip,
+            username_normalized=username_normalized,
+            user_id=None,
+            reason="USER_NOT_FOUND",
+            request_id=request_id,
+        )
+        raise AppError("AUTH_REQUIRED", "用户名或密码错误", 401)
+    if not user.is_active:
+        verify_dummy_password(payload.password)
+        record_login_failure(
+            db,
+            client_ip=client_ip,
+            username_normalized=username_normalized,
+            user_id=user.id,
+            reason="ACCOUNT_DISABLED",
+            request_id=request_id,
+        )
+        raise AppError("AUTH_REQUIRED", "用户名或密码错误", 401)
+    if not verify_password(user.password_hash, payload.password):
+        record_login_failure(
+            db,
+            client_ip=client_ip,
+            username_normalized=username_normalized,
+            user_id=user.id,
+            reason="INVALID_PASSWORD",
+            request_id=request_id,
+        )
         raise AppError("AUTH_REQUIRED", "用户名或密码错误", 401)
     session_token = generate_token()
     csrf_token = generate_token()
@@ -458,6 +515,13 @@ def login(db: Session, payload: LoginRequest) -> tuple[User, SessionRecord, str,
         expires_at=datetime.now(UTC) + timedelta(seconds=settings.session_ttl_seconds),
     )
     db.add(session)
+    append_login_success(
+        db,
+        client_ip=client_ip,
+        username_normalized=username_normalized,
+        user_id=user.id,
+        request_id=request_id,
+    )
     db.commit()
     return user, session, session_token, csrf_token
 

@@ -50,6 +50,7 @@ from app.schemas.configuration import (
     PlatformTypeSummary,
     PlatformTypeUpdate,
 )
+from app.services.csv_safety import safe_cell
 from app.services.platform_logo_files import (
     lock_platform_logo_change,
     schedule_detached_platform_logo,
@@ -276,27 +277,30 @@ def export_platform_profiles(
     writer = csv.writer(output)
     writer.writerow(
         [
-            "平台名称",
-            "所属平台类型",
-            "官网",
-            "允许域名",
-            "平台状态",
-            "Prompt 状态",
-            "发布账号数量",
-            "更新时间",
+            safe_cell(column)
+            for column in (
+                "平台名称",
+                "所属平台类型",
+                "官网",
+                "允许域名",
+                "平台状态",
+                "Prompt 状态",
+                "发布账号数量",
+                "更新时间",
+            )
         ]
     )
     for item in items:
         writer.writerow(
             [
-                item.name,
-                item.platform_type.name if item.platform_type is not None else "",
-                str(item.website_url) if item.website_url is not None else "",
-                ";".join(item.allowed_domains),
-                "ENABLED" if item.is_active else "DISABLED",
-                "CONFIGURED" if item.platform_prompt is not None else "MISSING",
-                item.platform_account_count,
-                item.updated_at.isoformat() if item.updated_at is not None else "",
+                safe_cell(item.name),
+                safe_cell(item.platform_type.name if item.platform_type is not None else ""),
+                safe_cell(str(item.website_url) if item.website_url is not None else ""),
+                safe_cell(";".join(item.allowed_domains)),
+                safe_cell("ENABLED" if item.is_active else "DISABLED"),
+                safe_cell("CONFIGURED" if item.platform_prompt is not None else "MISSING"),
+                safe_cell(item.platform_account_count),
+                safe_cell(item.updated_at if item.updated_at is not None else ""),
             ]
         )
     return output.getvalue()

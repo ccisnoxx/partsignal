@@ -44,6 +44,7 @@ from app.security import hash_token, public_session_binding
 from app.services.audit_logs import audit_log_filter_options
 from app.services.audit_logs import get_audit_log as get_audit_log_query
 from app.services.audit_logs import list_audit_logs as list_audit_logs_query
+from app.services.auth_login_protection import extract_client_ip
 from app.services.identity import (
     bulk_update_user_status as bulk_update_user_status_command,
 )
@@ -120,11 +121,23 @@ def csrf_token_for_session(current: SessionRecord, request: Request) -> str:
 @router.post(
     "/auth/login",
     response_model=AuthSession,
-    responses=error_responses(401, 422),
+    responses=error_responses(401, 422, 429),
     operation_id="login",
 )
-def login(payload: LoginRequest, response: Response, db: DbSession) -> AuthSession:
-    _user, session, session_token, csrf_token = login_command(db, payload)
+def login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+    db: DbSession,
+) -> AuthSession:
+    _user, session, session_token, csrf_token = login_command(
+        db,
+        payload,
+        client_ip=extract_client_ip(
+            request, trust_proxy_headers=settings.trust_proxy_headers
+        ),
+        request_id=request.state.request_id,
+    )
     response.set_cookie(
         settings.session_cookie_name,
         session_token,

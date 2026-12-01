@@ -200,6 +200,7 @@ def test_production_requires_enabled_mode(mode: str) -> None:
         "AI_CREDENTIAL_ENCRYPTION_KEY": base64.b64encode(b"1" * 32).decode(),
         "AI_ALLOW_LOCAL_HTTP": False,
         "SESSION_COOKIE_SECURE": True,
+        "CORS_ALLOWED_ORIGINS": "https://app.example.invalid",
         "OBJECT_STORAGE_BACKEND": "aliyun_oss",
         "OSS_ENDPOINT": "https://oss.example.invalid",
         "OSS_BUCKET": "fixture",

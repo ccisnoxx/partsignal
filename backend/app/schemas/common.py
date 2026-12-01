@@ -106,9 +106,12 @@ class UserList(ContractModel):
     summary: UserSummary
 
 
+PASSWORD_MAX_LENGTH = 128
+
+
 class LoginRequest(ContractModel):
-    username: str = Field(min_length=1)
-    password: str = Field(min_length=8)
+    username: str = Field(min_length=1, max_length=100)
+    password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
 
 class AuthSession(ContractModel):
@@ -129,9 +132,9 @@ class SignedUrl(ContractModel):
 
 
 class UserCreate(ContractModel):
-    username: str = Field(min_length=3)
+    username: str = Field(min_length=3, max_length=100)
     display_name: str = Field(min_length=1)
-    temporary_password: str = Field(min_length=12)
+    temporary_password: str = Field(min_length=12, max_length=PASSWORD_MAX_LENGTH)
     account_type: AccountType
 
 
@@ -143,13 +146,13 @@ class UserUpdate(ContractModel):
 
 
 class ResetPasswordRequest(ContractModel):
-    temporary_password: str = Field(min_length=8)
+    temporary_password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
     expected_revision: int = Field(ge=0)
 
 
 class ChangePasswordRequest(ContractModel):
-    old_password: str = Field(min_length=8)
-    new_password: str = Field(min_length=8)
+    old_password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
+    new_password: str = Field(min_length=8, max_length=PASSWORD_MAX_LENGTH)
 
 
 class UserBulkStatusItem(ContractModel):

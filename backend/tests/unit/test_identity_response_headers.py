@@ -76,11 +76,18 @@ def test_login_keeps_two_independent_cookie_occurrences_and_security_attributes(
     monkeypatch.setattr(
         identity_router,
         "login_command",
-        lambda db, payload: (user, session_record, session_token, csrf_token),
+        lambda db, payload, **kwargs: (user, session_record, session_token, csrf_token),
     )
     response = Response()
+    request = SimpleNamespace(
+        client=SimpleNamespace(host="127.0.0.1"),
+        headers={},
+        state=SimpleNamespace(request_id="req-login-header-test"),
+    )
 
-    auth_session = identity_router.login(payload=Mock(), response=response, db=Mock())
+    auth_session = identity_router.login(
+        payload=Mock(), request=request, response=response, db=Mock()
+    )
 
     assert auth_session.user.id == user.id
     assert auth_session.csrf_token == csrf_token

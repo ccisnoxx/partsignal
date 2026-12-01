@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import base64
 import binascii
+import ipaddress
 import re
 from decimal import Decimal
 from functools import lru_cache
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from pydantic import AliasChoices, Field, model_validator
@@ -14,6 +16,65 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEVELOPMENT_SESSION_SECRET = "development-only-change-me-32-bytes"
 DEVELOPMENT_AI_CREDENTIAL_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+_LOCAL_CORS_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
+
+def parse_allowed_origins(raw: str, *, production: bool) -> list[str]:
+    """严格解析并校验 CORS Origin 列表，拒绝通配符、畸形 URL、路径与生产非 HTTPS 来源。"""
+    stripped = raw.strip()
+    if not stripped:
+        if production:
+            raise ValueError("生产环境必须配置至少一个合法的 HTTPS CORS_ALLOWED_ORIGINS")
+        return []
+
+    origins: list[str] = []
+    seen: set[str] = set()
+    for part in raw.split(","):
+        origin = part.strip()
+        if not origin:
+            if production:
+                raise ValueError("生产环境 CORS_ALLOWED_ORIGINS 不能包含空项或多余逗号")
+            continue
+        if "*" in origin:
+            raise ValueError("CORS_ALLOWED_ORIGINS 禁止使用通配符 *")
+        if origin.casefold() == "null":
+            raise ValueError("CORS_ALLOWED_ORIGINS 禁止使用 null 来源")
+        parsed = urlsplit(origin)
+        scheme = parsed.scheme.lower()
+        if scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("CORS_ALLOWED_ORIGINS 必须是合法的 scheme://host[:port] Origin")
+        if parsed.username is not None or parsed.password is not None:
+            raise ValueError("CORS_ALLOWED_ORIGINS 不能包含用户信息")
+        if parsed.path or parsed.query or parsed.fragment:
+            raise ValueError("CORS_ALLOWED_ORIGINS 不能包含路径、尾部斜杠、查询串或片段")
+        try:
+            port = parsed.port
+        except ValueError as error:
+            raise ValueError("CORS_ALLOWED_ORIGINS 端口号无效") from error
+
+        host = parsed.hostname.lower()
+        if production:
+            if scheme != "https":
+                raise ValueError("生产环境 CORS_ALLOWED_ORIGINS 必须使用 HTTPS")
+            if host in _LOCAL_CORS_HOSTS or host.endswith(".localhost"):
+                raise ValueError("生产环境 CORS_ALLOWED_ORIGINS 禁止使用本地或回环地址")
+            try:
+                addr = ipaddress.ip_address(host)
+            except ValueError:
+                addr = None
+            if addr is not None and (addr.is_loopback or addr.is_unspecified):
+                raise ValueError("生产环境 CORS_ALLOWED_ORIGINS 禁止使用本地或回环地址")
+
+        formatted_host = f"[{host}]" if ":" in host else host
+        canonical = f"{scheme}://{formatted_host}{f':{port}' if port is not None else ''}"
+        if canonical in seen:
+            raise ValueError("CORS_ALLOWED_ORIGINS 不得包含重复来源")
+        seen.add(canonical)
+        origins.append(canonical)
+
+    if production and not origins:
+        raise ValueError("生产环境必须配置至少一个合法的 HTTPS CORS_ALLOWED_ORIGINS")
+    return origins
 
 
 class Settings(BaseSettings):
@@ -55,6 +116,10 @@ class Settings(BaseSettings):
     allowed_origins: str = Field(
         "http://localhost:5173",
         validation_alias=AliasChoices("CORS_ALLOWED_ORIGINS", "PARTSIGNAL_ALLOWED_ORIGINS"),
+    )
+    trust_proxy_headers: bool = Field(
+        False,
+        validation_alias=AliasChoices("TRUST_PROXY_HEADERS"),
     )
     development_storage_internal_url: str = Field(
         "http://localhost:9000",
@@ -215,6 +280,7 @@ class Settings(BaseSettings):
             raise ValueError("AI_CREDENTIAL_ENCRYPTION_KEY 解码后必须为 32 字节")
         if self.ai_allow_local_http and self.environment not in {"development", "test"}:
             raise ValueError("AI_ALLOW_LOCAL_HTTP 仅允许在 development 或 test 环境启用")
+        parse_allowed_origins(self.allowed_origins, production=False)
         if self.environment != "production":
             return self
         if self.geo_browser_collection_enabled:
@@ -250,7 +316,15 @@ class Settings(BaseSettings):
         ]
         if missing:
             raise ValueError(f"生产 OSS 配置不完整：{', '.join(missing)}")
+        parse_allowed_origins(self.allowed_origins, production=True)
         return self
+
+    @property
+    def parsed_allowed_origins(self) -> list[str]:
+        """返回经严格规范化校验的 CORS Origin 列表。"""
+        return parse_allowed_origins(
+            self.allowed_origins, production=self.environment == "production"
+        )
 
 
 @lru_cache

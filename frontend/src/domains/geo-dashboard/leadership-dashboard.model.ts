@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import type { components } from '@/shared/api/generated/schema';
+import { canonicalUuidSchema } from '@/shared/lib/canonical-uuid';
 import {
   BUSINESS_TIMEZONE,
   buildPresetBusinessDateRange,
@@ -8,49 +9,77 @@ import {
   formatDateInTimeZone,
 } from '@/shared/lib/business-time';
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+export function isValidCalendarIsoDate(value: string): boolean {
+  const match = ISO_DATE_RE.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year
+    && dt.getUTCMonth() === month - 1
+    && dt.getUTCDate() === day
+  );
+}
 
 const optionalIsoDate = z
   .string()
-  .regex(ISO_DATE_RE)
+  .refine(isValidCalendarIsoDate)
   .optional()
   .catch(undefined);
 
-const optionalNonEmptyId = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .optional()
-  .catch(undefined);
+const optionalUuid = canonicalUuidSchema.optional().catch(undefined);
 
-export const dashboardSearchSchema = z.object({
-  period_from_date: optionalIsoDate,
-  period_to_date: optionalIsoDate,
-  bucket_granularity: z.enum(['DAY', 'WEEK']).optional().catch(undefined),
-  product_id: optionalNonEmptyId,
-  surface_id: optionalNonEmptyId,
-  collection_mode: z.enum(['MANUAL', 'API', 'BROWSER']).optional().catch(undefined),
-});
+export const dashboardSearchSchema = z
+  .object({
+    period_from_date: optionalIsoDate,
+    period_to_date: optionalIsoDate,
+    bucket_granularity: z.enum(['DAY', 'WEEK']).optional().catch(undefined),
+    product_id: optionalUuid,
+    surface_id: optionalUuid,
+    collection_mode: z.enum(['MANUAL', 'API', 'BROWSER']).optional().catch(undefined),
+  })
+  .transform((parsed) => cleanDashboardSearch(parsed));
 
-export type DashboardSearch = z.infer<typeof dashboardSearchSchema>;
+export type DashboardSearch = {
+  period_from_date?: string;
+  period_to_date?: string;
+  bucket_granularity?: 'DAY' | 'WEEK';
+  product_id?: string;
+  surface_id?: string;
+  collection_mode?: 'MANUAL' | 'API' | 'BROWSER';
+};
 
 export function cleanDashboardSearch(next: DashboardSearch): DashboardSearch {
   const cleaned: DashboardSearch = {};
-  if (next.period_from_date && ISO_DATE_RE.test(next.period_from_date)) {
-    cleaned.period_from_date = next.period_from_date;
-  }
-  if (next.period_to_date && ISO_DATE_RE.test(next.period_to_date)) {
-    cleaned.period_to_date = next.period_to_date;
+  const fromValid = Boolean(next.period_from_date && isValidCalendarIsoDate(next.period_from_date));
+  const toValid = Boolean(next.period_to_date && isValidCalendarIsoDate(next.period_to_date));
+  const bothPresentAndInverted =
+    fromValid
+    && toValid
+    && (next.period_from_date as string) > (next.period_to_date as string);
+
+  if (!bothPresentAndInverted) {
+    if (fromValid) {
+      cleaned.period_from_date = next.period_from_date;
+    }
+    if (toValid) {
+      cleaned.period_to_date = next.period_to_date;
+    }
   }
   if (next.bucket_granularity === 'DAY' || next.bucket_granularity === 'WEEK') {
     cleaned.bucket_granularity = next.bucket_granularity;
   }
-  if (next.product_id?.trim()) {
-    cleaned.product_id = next.product_id.trim();
+  const productParsed = canonicalUuidSchema.safeParse(next.product_id?.trim());
+  if (productParsed.success) {
+    cleaned.product_id = productParsed.data;
   }
-  if (next.surface_id?.trim()) {
-    cleaned.surface_id = next.surface_id.trim();
+  const surfaceParsed = canonicalUuidSchema.safeParse(next.surface_id?.trim());
+  if (surfaceParsed.success) {
+    cleaned.surface_id = surfaceParsed.data;
   }
   if (
     next.collection_mode === 'MANUAL'
@@ -60,6 +89,42 @@ export function cleanDashboardSearch(next: DashboardSearch): DashboardSearch {
     cleaned.collection_mode = next.collection_mode;
   }
   return cleaned;
+}
+
+export function isCanonicalDashboardSearch(
+  raw: Record<string, unknown>,
+  search: DashboardSearch,
+): boolean {
+  const rawEntries = Object.entries(raw).filter(([, v]) => v !== undefined);
+  const cleanEntries = Object.entries(search).filter(([, v]) => v !== undefined);
+  return (
+    rawEntries.length === cleanEntries.length
+    && cleanEntries.every(([key, value]) => String(raw[key]) === String(value))
+  );
+}
+
+export function resolveDashboardDateRange(
+  search: DashboardSearch,
+  fallback: { fromDate: string; toDate: string },
+): { fromDate: string; toDate: string } {
+  const from = search.period_from_date;
+  const to = search.period_to_date;
+  if (from && to) {
+    return from <= to ? { fromDate: from, toDate: to } : fallback;
+  }
+  if (from && !to) {
+    return {
+      fromDate: from,
+      toDate: fallback.toDate >= from ? fallback.toDate : from,
+    };
+  }
+  if (!from && to) {
+    return {
+      fromDate: fallback.fromDate <= to ? fallback.fromDate : to,
+      toDate: to,
+    };
+  }
+  return fallback;
 }
 
 export function detectActivePreset(fromDate: string, toDate: string, now?: Date): 7 | 30 | null {

@@ -1,11 +1,19 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { dashboardSearchSchema } from '@/domains/geo-dashboard/leadership-dashboard.model';
+import {
+  dashboardSearchSchema,
+  isCanonicalDashboardSearch,
+} from '@/domains/geo-dashboard/leadership-dashboard.model';
 import { LeadershipDashboardPage } from '@/domains/geo-dashboard/leadership-dashboard-page';
 
 export const Route = createFileRoute('/_app/geo/dashboard')({
   staticData: { navId: 'geo-dashboard', breadcrumb: '效果总览' },
   validateSearch: dashboardSearchSchema,
+  beforeLoad: ({ location, search }) => {
+    if (!isCanonicalDashboardSearch(location.search, search)) {
+      throw redirect({ to: '/geo/dashboard', search, replace: true });
+    }
+  },
   component: GeoDashboardRoute,
 });
 

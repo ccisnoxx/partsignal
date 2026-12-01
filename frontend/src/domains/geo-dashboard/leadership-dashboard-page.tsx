@@ -48,6 +48,7 @@ import {
   cleanDashboardSearch,
   collectionModeLabels,
   detectActivePreset,
+  resolveDashboardDateRange,
   type DashboardSearch,
 } from './leadership-dashboard.model';
 import { LeadershipDashboardView } from './leadership-dashboard-sections';
@@ -76,8 +77,7 @@ export function LeadershipDashboardPage({
   );
   const activeSearch = onSearchChange ? cleanDashboardSearch(search ?? {}) : localSearch;
 
-  const fromDate = activeSearch.period_from_date ?? defaultRange.fromDate;
-  const toDate = activeSearch.period_to_date ?? defaultRange.toDate;
+  const { fromDate, toDate } = resolveDashboardDateRange(activeSearch, defaultRange);
   const granularity = activeSearch.bucket_granularity ?? 'DAY';
   const productId = activeSearch.product_id ?? '';
   const surfaceId = activeSearch.surface_id ?? '';
@@ -153,10 +153,14 @@ export function LeadershipDashboardPage({
     });
   }
 
-  const selectedProductLabel =
-    optionsQuery.data?.products.find((p) => p.id === productId)?.label ?? '公司总览';
-  const selectedPlatformLabel =
-    optionsQuery.data?.platforms.find((s) => s.id === surfaceId)?.label ?? '全部平台';
+  const selectedProductLabel = !productId
+    ? '公司总览'
+    : optionsQuery.data?.products.find((p) => p.id === productId)?.label
+      ?? (optionsQuery.isLoading ? '加载中…' : `已选产品（${productId.slice(0, 8)}…）`);
+  const selectedPlatformLabel = !surfaceId
+    ? '全部平台'
+    : optionsQuery.data?.platforms.find((s) => s.id === surfaceId)?.label
+      ?? (optionsQuery.isLoading ? '加载中…' : `已选平台（${surfaceId.slice(0, 8)}…）`);
 
   const productSelectItems = [
     { value: 'ALL', label: '全部产品（公司总览）' },
@@ -363,9 +367,14 @@ export function LeadershipDashboardPage({
               <Input
                 className="h-9 w-full text-[13px] sm:w-36"
                 onChange={(e) => {
+                  const nextFrom = e.target.value;
+                  if (!nextFrom) {
+                    updateSearch({ period_from_date: undefined, period_to_date: undefined });
+                    return;
+                  }
                   updateSearch({
-                    period_from_date: e.target.value || undefined,
-                    period_to_date: toDate,
+                    period_from_date: nextFrom,
+                    period_to_date: nextFrom > toDate ? nextFrom : toDate,
                   });
                 }}
                 type="date"
@@ -378,9 +387,14 @@ export function LeadershipDashboardPage({
               <Input
                 className="h-9 w-full text-[13px] sm:w-36"
                 onChange={(e) => {
+                  const nextTo = e.target.value;
+                  if (!nextTo) {
+                    updateSearch({ period_from_date: undefined, period_to_date: undefined });
+                    return;
+                  }
                   updateSearch({
-                    period_from_date: fromDate,
-                    period_to_date: e.target.value || undefined,
+                    period_from_date: nextTo < fromDate ? nextTo : fromDate,
+                    period_to_date: nextTo,
                   });
                 }}
                 type="date"

@@ -267,6 +267,8 @@ describe('LeadershipDashboardPage', () => {
   });
 
   it('hydrates filters from URL search params and reports updates via onSearchChange', async () => {
+    const validProductId = '11111111-1111-4111-8111-111111111111';
+    const validSurfaceId = '22222222-2222-4222-8222-222222222222';
     const onSearchChange = vi.fn();
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -279,8 +281,8 @@ describe('LeadershipDashboardPage', () => {
             period_from_date: '2026-11-01',
             period_to_date: '2026-11-28',
             bucket_granularity: 'WEEK',
-            product_id: 'p-1',
-            surface_id: 's-1',
+            product_id: validProductId,
+            surface_id: validSurfaceId,
             collection_mode: 'MANUAL',
           }}
         />
@@ -297,8 +299,8 @@ describe('LeadershipDashboardPage', () => {
       expect(query.period_from_date).toBe('2026-11-01');
       expect(query.period_to_date).toBe('2026-11-28');
       expect(query.bucket_granularity).toBe('WEEK');
-      expect(query.product_id).toBe('p-1');
-      expect(query.surface_id).toBe('s-1');
+      expect(query.product_id).toBe(validProductId);
+      expect(query.surface_id).toBe(validSurfaceId);
       expect(query.collection_mode).toBe('MANUAL');
     });
 
@@ -308,26 +310,29 @@ describe('LeadershipDashboardPage', () => {
         period_from_date: '2026-11-01',
         period_to_date: '2026-11-28',
         bucket_granularity: 'DAY',
-        product_id: 'p-1',
-        surface_id: 's-1',
+        product_id: validProductId,
+        surface_id: validSurfaceId,
         collection_mode: 'MANUAL',
       }),
     );
 
-    // 校验非法 URL 参数被安全降级而非抛出异常
+    // 校验非 UUID、非法日历日期及倒置区间均被安全丢弃，避免后端 422
     expect(
       dashboardSearchSchema.parse({
-        period_from_date: 'bad-date',
+        period_from_date: '2026-02-31',
+        period_to_date: '2026-11-28',
         bucket_granularity: 'YEAR',
+        product_id: 'not-a-uuid',
+        surface_id: 'bad',
         collection_mode: 'UNKNOWN',
       }),
-    ).toEqual({
-      period_from_date: undefined,
-      period_to_date: undefined,
-      bucket_granularity: undefined,
-      product_id: undefined,
-      surface_id: undefined,
-      collection_mode: undefined,
-    });
+    ).toEqual({ period_to_date: '2026-11-28' });
+
+    expect(
+      dashboardSearchSchema.parse({
+        period_from_date: '2026-12-10',
+        period_to_date: '2026-11-01',
+      }),
+    ).toEqual({});
   });
 });

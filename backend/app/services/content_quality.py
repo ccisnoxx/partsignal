@@ -16,6 +16,15 @@ from app.services.content_duplication import (
     load_sibling_contents,
     semantic_tokens,
 )
+from app.services.technical_specs import (
+    canonical_spec_keys,
+    compare_technical_specs,
+    format_decimal,
+    parse_decimal,
+)
+from app.services.technical_specs import (
+    extract_technical_specs as extract_technical_specs,
+)
 
 MAX_RECOMMENDED_TITLE_CHARS = 60
 MIN_RECOMMENDED_TITLE_CHARS = 8
@@ -34,18 +43,7 @@ _ABSOLUTE_REPLACEMENT_PATTERNS = (
     re.compile(r"100%\s+pin[- ]?to[- ]?pin\s+compatible", re.IGNORECASE),
 )
 
-_UNIT_PATTERN = (
-    r"mV|kV|V|mA|uA|μA|µA|A|mW|kW|W|kΩ|MΩ|Ω|GHz|MHz|kHz|Hz|°C|℃|"
-    r"pF|nF|uF|μF|µF|nH|uH|μH|µH|mH|mm|mil|ns|us|μs|µs|ms|dB|ppm"
-)
-_TECH_SPEC_RE = re.compile(
-    rf"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*({_UNIT_PATTERN})(?![A-Za-z0-9_])"
-)
-_TECH_RANGE_RE = re.compile(
-    rf"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*(?:[-~～至到])\s*"
-    rf"(\d+(?:\.\d+)?)\s*({_UNIT_PATTERN})(?![A-Za-z0-9_])"
-)
-_PERCENT_RE = re.compile(r"(?<![A-Za-z0-9.])(\d+(?:\.\d+)?)\s*%")
+_PERCENT_RE = re.compile(r"(?<![A-Za-z0-9.])([+-]?\d+(?:\.\d+)?)\s*%")
 _CERT_RE = re.compile(
     r"\b(?:AEC-Q\d+|ISO\s*\d{4,5}|IATF\s*16949|UL\s*\d{3,4}|RoHS|REACH|CE认证)\b",
     re.IGNORECASE,
@@ -62,33 +60,16 @@ _ZH_QUESTION_STOPWORDS = frozenset(
 )
 
 
-def _normalize_unit(unit: str) -> str:
-    return unit.replace("μ", "u").replace("µ", "u").replace("℃", "°C")
-
-
 def _normalize_number(raw: str) -> str:
-    try:
-        value = float(raw)
-    except ValueError:
+    parsed = parse_decimal(raw)
+    if parsed is None:
         return raw
-    return f"{value:g}"
-
-
-def extract_technical_specs(text: str) -> set[tuple[str, str]]:
-    """提取文本中带工程单位的数值规格（兼容范围表达式如 4.5-36V）。"""
-    specs: set[tuple[str, str]] = set()
-    for low, high, unit in _TECH_RANGE_RE.findall(text):
-        norm_unit = _normalize_unit(unit)
-        specs.add((_normalize_number(low), norm_unit))
-        specs.add((_normalize_number(high), norm_unit))
-    for raw_num, unit in _TECH_SPEC_RE.findall(text):
-        specs.add((_normalize_number(raw_num), _normalize_unit(unit)))
-    return specs
+    return format_decimal(parsed)
 
 
 def _extract_humanization_claims(text: str) -> set[str]:
-    """提取自然化阶段严禁无中生有的工程数值、百分比与认证声明。"""
-    claims = {f"{num}{unit}" for num, unit in extract_technical_specs(text)}
+    """提取自然化阶段严禁无中生有的工程数值（SI 归一化）、百分比与认证声明。"""
+    claims = canonical_spec_keys(text)
     for pct in _PERCENT_RE.findall(text):
         claims.add(f"{_normalize_number(pct)}%")
     for cert in _CERT_RE.findall(text):
@@ -226,17 +207,40 @@ def evaluate_content_quality(
                 )
             )
 
-    # 4. BLOCKING: 正文出现已批准事实中不存在的新工程数值+单位
+    # 4. BLOCKING / WARNING: 有符号 + SI 单位归一化 + 参数归属比对
     if fact is not None:
-        fact_specs = extract_technical_specs(fact_text)
-        draft_specs = extract_technical_specs(full_text)
-        unsupported = sorted({f"{num}{unit}" for num, unit in (draft_specs - fact_specs)})
-        if unsupported:
+        comparison = compare_technical_specs(fact_text, full_text)
+        if comparison.unsupported_blocking:
             issues.append(
                 QualityIssue(
                     code="UNSUPPORTED_TECHNICAL_NUMBER",
                     severity="BLOCKING",
-                    message=f"正文包含已批准事实中未记载的工程参数：{'、'.join(unsupported[:4])}",
+                    message=(
+                        "正文包含已批准事实中未记载的工程参数："
+                        f"{'、'.join(comparison.unsupported_blocking[:4])}"
+                    ),
+                )
+            )
+        if comparison.context_mismatches:
+            issues.append(
+                QualityIssue(
+                    code="TECHNICAL_PARAM_CONTEXT_MISMATCH",
+                    severity="WARNING",
+                    message=(
+                        "正文参数归属与已批准事实不一致，需人工核对："
+                        f"{'、'.join(comparison.context_mismatches[:4])}"
+                    ),
+                )
+            )
+        if comparison.review_warnings:
+            issues.append(
+                QualityIssue(
+                    code="TECHNICAL_SPEC_REVIEW_REQUIRED",
+                    severity="WARNING",
+                    message=(
+                        "正文包含位于已批准参数范围内的具体工作点或派生数值，需人工核对："
+                        f"{'、'.join(comparison.review_warnings[:4])}"
+                    ),
                 )
             )
 

@@ -9,6 +9,8 @@ from app.services.content_quality import (
     _parse_restriction_phrases,
     extract_technical_specs,
 )
+from app.services.product_facts import assert_product_references_complete
+from app.services.technical_specs import compare_technical_specs
 
 
 def test_extract_technical_specs_supports_ranges_and_units() -> None:
@@ -56,3 +58,58 @@ def test_similarity_and_paragraph_splitting() -> None:
     )
     assert len(paragraphs) == 1
     assert "完整业务段落" in paragraphs[0]
+
+
+def test_technical_spec_signed_numbers_si_units_and_parameter_swaps() -> None:
+    # 1. 有符号负温与正温必须严格区分，避免 -40℃ 与 40℃ 漏检
+    sign_cmp = compare_technical_specs("工作温度 -40℃。", "工作温度 40℃。")
+    assert sign_cmp.unsupported_blocking == ["40°C"]
+
+    range_sign_cmp = compare_technical_specs("工作温度 -40℃~85℃。", "工作温度 40℃~85℃。")
+    assert range_sign_cmp.unsupported_blocking == ["40°C"]
+
+    # 2. SI 单位等价（Decimal 精确换算）不得误报
+    si_cmp = compare_technical_specs(
+        "输出电压 3.3V，开关频率 500kHz，静态电流 1mA，上拉电阻 1kΩ，"
+        "去耦电容 0.1uF，间距 2.54mm。",
+        "输出电压 3300mV，开关频率 0.5MHz，静态电流 1000uA，上拉电阻 1000Ω，"
+        "去耦电容 100nF，间距 100mil。",
+    )
+    assert si_cmp.unsupported_blocking == []
+    assert si_cmp.context_mismatches == []
+    assert si_cmp.review_warnings == []
+
+    # 3. 输入/输出参数归属互换必须被识别并提示人工核对
+    swap_cmp = compare_technical_specs(
+        "输入 5V、输出 3.3V。",
+        "输入 3.3V、输出 5V。",
+    )
+    assert swap_cmp.unsupported_blocking == []
+    assert "输入电压 3.3V" in swap_cmp.context_mismatches
+    assert "输出电压 5V" in swap_cmp.context_mismatches
+
+    # 4. 位于已批准连续范围内的单点工作温度降级为人工核对警告，越界值仍为硬阻断
+    in_range_cmp = compare_technical_specs(
+        "工作温度 -40℃~85℃。",
+        "常温 25℃ 下工作稳定。",
+    )
+    assert in_range_cmp.unsupported_blocking == []
+    assert in_range_cmp.review_warnings == ["25°C"]
+
+    out_range_cmp = compare_technical_specs(
+        "工作温度 -40℃~85℃。",
+        "支持 125℃ 高温运行。",
+    )
+    assert out_range_cmp.unsupported_blocking == ["125°C"]
+
+
+def test_humanization_claims_respect_si_units_and_negative_signs() -> None:
+    src = _extract_humanization_claims("输出 3.3V，最低工作温度 -40℃。")
+    equiv = _extract_humanization_claims("输出 3300mV，最低工作温度 -40°C。")
+    assert equiv - src == set()
+    wrong_sign = _extract_humanization_claims("输出 3300mV，最低工作温度 40°C。")
+    assert "40°C" in (wrong_sign - src)
+
+
+def test_product_deletion_references_cover_all_metadata_fks() -> None:
+    assert_product_references_complete()

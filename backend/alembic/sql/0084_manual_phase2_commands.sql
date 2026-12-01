@@ -23,7 +23,7 @@ CREATE TABLE geo_manual_phase2_commands (
     CONSTRAINT fk_geo_manual_phase2_commands_review FOREIGN KEY (review_id)
         REFERENCES geo_run_reviews (id) ON DELETE RESTRICT,
     CONSTRAINT ck_geo_manual_phase2_commands_status CHECK (
-        phase2_status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED_RETRYABLE', 'SUPERSEDED')
+        phase2_status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED_RETRYABLE')
     ),
     CONSTRAINT ck_geo_manual_phase2_commands_attempts CHECK (attempt_count >= 0),
     CONSTRAINT ck_geo_manual_phase2_commands_request_id CHECK (
@@ -89,8 +89,8 @@ BEGIN
                 USING ERRCODE = '23514', CONSTRAINT = 'ck_geo_manual_phase2_commands_immutable';
         END IF;
 
-        IF OLD.phase2_status IN ('COMPLETED', 'SUPERSEDED') THEN
-            RAISE EXCEPTION '已终结的人工阶段2命令不可修改或回退'
+        IF OLD.phase2_status = 'COMPLETED' THEN
+            RAISE EXCEPTION '已完成的人工阶段2命令不可修改或回退'
                 USING ERRCODE = '23514', CONSTRAINT = 'ck_geo_manual_phase2_commands_completed_immutable';
         END IF;
 
@@ -146,13 +146,10 @@ SELECT
     s.run_id,
     NULL,
     CASE
-        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW', 'FAILED')
-            AND r.current_analysis_revision_id IS NOT NULL
+        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW') AND r.current_analysis_revision_id IS NOT NULL
             THEN 'COMPLETED'
         WHEN r.status = 'COLLECTED'
             THEN 'PENDING'
-        WHEN r.status IN ('FAILED', 'CANCELLED')
-            THEN 'SUPERSEDED'
         ELSE 'FAILED_RETRYABLE'
     END,
     r.current_analysis_revision_id,
@@ -164,19 +161,15 @@ SELECT
         LIMIT 1
     ),
     CASE
-        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW', 'FAILED')
-            AND r.current_analysis_revision_id IS NOT NULL
+        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW') AND r.current_analysis_revision_id IS NOT NULL
             THEN 1
         ELSE 0
     END,
     CASE
-        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW', 'FAILED')
-            AND r.current_analysis_revision_id IS NOT NULL
+        WHEN r.status IN ('COMPLETED', 'NEEDS_REVIEW') AND r.current_analysis_revision_id IS NOT NULL
             THEN NULL
         WHEN r.status = 'COLLECTED'
             THEN NULL
-        WHEN r.status IN ('FAILED', 'CANCELLED')
-            THEN 'LEGACY_TERMINAL_RUN'
         ELSE 'LEGACY_MANUAL_RECOVERY'
     END,
     'migration-0084-backfill',

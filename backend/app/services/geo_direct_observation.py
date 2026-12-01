@@ -85,11 +85,18 @@ def _existing_run_snapshot(
     answer_id = db.scalar(
         select(GeoAnswerSnapshot.id).where(GeoAnswerSnapshot.run_id == run.id).limit(1)
     )
-    latest_review_id = db.scalar(
-        select(GeoRunReview.id)
-        .where(GeoRunReview.run_id == run.id)
-        .order_by(GeoRunReview.created_at.desc(), GeoRunReview.id.desc())
-        .limit(1)
+    latest_review_id = (
+        db.scalar(
+            select(GeoRunReview.id)
+            .where(
+                GeoRunReview.run_id == run.id,
+                GeoRunReview.analysis_revision_id == run.current_analysis_revision_id,
+            )
+            .order_by(GeoRunReview.created_at.desc(), GeoRunReview.id.desc())
+            .limit(1)
+        )
+        if run.current_analysis_revision_id is not None
+        else None
     )
     links = list_run_citation_links(db, run.id) if answer_id is not None else []
     return GeoDirectManualObservationOut(

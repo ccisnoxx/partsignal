@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import hashlib
+import json
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import append_audit
 from app.audit_types import AuditEntry, AuditModule, AuditOutcome
 from app.errors import AppError, not_found
-from app.models.geo_monitoring_plans import GeoMonitoringPlan, GeoMonitoringPlanPrompt
 from app.models.geo_report_snapshots import GeoReportSnapshot
 from app.models.identity import User
 from app.schemas.common import AccountType
@@ -23,9 +23,35 @@ from app.schemas.geo_leadership_dashboard import (
     GeoReportSnapshotList,
     GeoReportSnapshotOut,
 )
-from app.services.current_actor import current_actor_command
+from app.services.current_actor import current_actor_command, discard_auth_heartbeat
 from app.services.geo_leadership_calc import resolve_period_bounds
-from app.services.geo_leadership_dashboard import get_leadership_dashboard
+from app.services.geo_leadership_dashboard import (
+    get_leadership_dashboard,
+    load_core_cohort_snapshot,
+)
+
+
+def _snapshot_digest(payload: object) -> str:
+    """为冻结队列与证据集合生成稳定的 SHA-256 摘要，供事后核对快照一致性。"""
+    encoded = json.dumps(
+        payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _enter_repeatable_read_snapshot(db: Session) -> None:
+    """确保冻结事务在首次业务查询与加锁前真正运行于 REPEATABLE READ 隔离级别。"""
+    if db.in_transaction():
+        if db.connection().get_isolation_level() in {"REPEATABLE READ", "SERIALIZABLE"}:
+            db.autoflush = False
+            return
+        discard_auth_heartbeat(db)
+        db.rollback()
+    db.autoflush = False
+    db.connection(execution_options={"isolation_level": "REPEATABLE READ"})
 
 
 def _user_names(db: Session, ids: set[UUID]) -> dict[UUID, str]:
@@ -61,6 +87,9 @@ def _snapshot_out(
 
 
 def list_report_snapshots(db: Session, *, limit: int = 50) -> GeoReportSnapshotList:
+    total = int(db.scalar(select(func.count(GeoReportSnapshot.id))) or 0)
+    if total == 0:
+        return GeoReportSnapshotList(items=[], total=0)
     rows = list(
         db.scalars(
             select(GeoReportSnapshot)
@@ -71,7 +100,7 @@ def list_report_snapshots(db: Session, *, limit: int = 50) -> GeoReportSnapshotL
     names = _user_names(db, {r.created_by for r in rows})
     return GeoReportSnapshotList(
         items=[_snapshot_out(r, names) for r in rows],
-        total=len(rows),
+        total=total,
     )
 
 
@@ -112,7 +141,10 @@ def create_report_snapshot(
     if payload.supersedes_snapshot_id is None and reason is not None:
         raise AppError("VALIDATION_ERROR", "初版快照不能填写更正说明", 422)
 
+    _enter_repeatable_read_snapshot(db)
     with current_actor_command(db, actor, allowed=(AccountType.ADMIN, AccountType.ENGINEER)) as cur:
+        if db.connection().get_isolation_level() not in {"REPEATABLE READ", "SERIALIZABLE"}:
+            raise RuntimeError("冻结周报快照必须运行在 REPEATABLE READ 快照事务内")
         revision_no = 1
         if payload.supersedes_snapshot_id is not None:
             parent = db.scalar(
@@ -135,28 +167,17 @@ def create_report_snapshot(
             collection_mode=payload.collection_mode,
             tz_name=payload.timezone,
         )
-        core_plans = list(
-            db.execute(
-                select(GeoMonitoringPlan.id, GeoMonitoringPlan.name, GeoMonitoringPlan.revision)
-                .where(
-                    GeoMonitoringPlan.plan_role == "CORE_BASELINE",
-                    GeoMonitoringPlan.status == "ACTIVE",
-                )
-                .order_by(GeoMonitoringPlan.id.asc())
-            ).all()
+        core_plans, core_prompt_ids = load_core_cohort_snapshot(
+            db,
+            product_id=payload.product_id,
+            as_of=end_utc if end_utc < dashboard.as_of else None,
         )
-        core_prompts = [
-            str(pid)
-            for pid in db.scalars(
-                select(GeoMonitoringPlanPrompt.prompt_variant_id)
-                .join(GeoMonitoringPlan, GeoMonitoringPlan.id == GeoMonitoringPlanPrompt.plan_id)
-                .where(
-                    GeoMonitoringPlan.plan_role == "CORE_BASELINE",
-                    GeoMonitoringPlan.status == "ACTIVE",
-                )
-            )
-        ]
-        now = datetime.now(UTC)
+        cohort_prompt_ids = sorted(str(pid) for pid in core_prompt_ids)
+        cohort_hash = _snapshot_digest(
+            {"plans": core_plans, "prompt_variant_ids": cohort_prompt_ids}
+        )
+        evidence_run_ids = list(dashboard.evidence_run_ids)
+        evidence_hash = _snapshot_digest(sorted(str(rid) for rid in evidence_run_ids))
         snap = GeoReportSnapshot(
             report_kind=payload.report_kind.value,
             title=payload.title,
@@ -177,20 +198,19 @@ def create_report_snapshot(
                 "collection_mode": payload.collection_mode,
             },
             core_cohort_snapshot={
-                "plans": [
-                    {"id": str(pid), "name": name, "revision": rev}
-                    for pid, name, rev in core_plans
-                ],
-                "prompt_variant_ids": sorted(set(core_prompts)),
+                "plans": core_plans,
+                "prompt_variant_ids": cohort_prompt_ids,
+                "cohort_hash": cohort_hash,
+                "evidence_hash": evidence_hash,
             },
             dashboard_payload=dashboard.model_dump(mode="json"),
-            evidence_run_ids=list(dashboard.evidence_run_ids),
+            evidence_run_ids=evidence_run_ids,
             summary_notes=payload.summary_notes,
             revision_no=revision_no,
             supersedes_snapshot_id=payload.supersedes_snapshot_id,
             correction_reason=reason,
             created_by=cur.id,
-            created_at=now,
+            created_at=dashboard.as_of,
         )
         db.add(snap)
         try:

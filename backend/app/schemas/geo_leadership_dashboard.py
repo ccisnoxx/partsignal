@@ -101,9 +101,20 @@ class GeoPlatformComparisonOut(ContractModel):
     failed_count: int = Field(ge=0)
 
 
+GeoMatrixCellStatus = Literal[
+    "UNMONITORED",
+    "UNSAMPLED",
+    "HIT",
+    "MISSED",
+    "NEEDS_REVIEW",
+    "FAILED",
+]
+
+
 class GeoMatrixCellOut(ContractModel):
     surface_id: UUID
     platform_name: str
+    cell_status: GeoMatrixCellStatus = "UNSAMPLED"
     valid_count: int = Field(ge=0)
     mention_hit_count: int = Field(ge=0)
     citation_hit_count: int = Field(ge=0)

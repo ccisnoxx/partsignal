@@ -25,6 +25,7 @@ from app.schemas.geo_monitoring_plans import (
 from app.schemas.geo_monitoring_plans import GeoMonitoringPlanStatus as Status
 from app.schemas.geo_plan_management import GeoMonitoringPlanCopy, GeoMonitoringPlanDetail
 from app.schemas.geo_plan_preview import GeoMonitoringPlanPreview
+from app.services.geo_core_cohort import record_plan_cohort_revision
 from app.services.geo_plan_configuration import canonical_configuration
 from app.services.geo_plan_locks import command, lock_plan, lock_resources
 from app.services.geo_plan_policy import (
@@ -138,6 +139,7 @@ def _finish(
 ) -> GeoMonitoringPlanDetail:
     if action is not None:
         _flush_business(db)
+        record_plan_cohort_revision(db, plan)
         synchronize(db, plan, value, creating=action in {"created", "copied"})
         db.flush()
         _audit(db, plan, actor, request_id, action)
@@ -317,6 +319,7 @@ def delete_plan(
             raise AppError("GEO_PLAN_IN_USE", "计划已有批次历史，请归档", 409)
         if plan_campaign_counts(db, [plan.id]).get(plan.id, 0):
             raise AppError("GEO_PLAN_IN_USE", "计划已被内容活动关联，请先解除关联或归档", 409)
+        record_plan_cohort_revision(db, plan, deleted=True)
         db.delete(plan)
         _flush_business(db)
         _audit(db, plan, current, request_id, "deleted")

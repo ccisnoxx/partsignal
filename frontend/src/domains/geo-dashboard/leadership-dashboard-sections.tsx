@@ -497,22 +497,41 @@ export function LeadershipDashboardView({
                         {row.cells.map((cell) => {
                           const runIds = cell.run_ids ?? [];
                           const clickable = Boolean(onInspectEvidence && runIds.length > 0 && !isPrint);
-                          const unsampled =
-                            cell.valid_count === 0 &&
-                            cell.needs_review_count === 0 &&
-                            cell.failed_count === 0;
-                          const hit = cell.mention_hit_count > 0;
-                          const cellTone = unsampled
-                            ? 'bg-neutral-surface text-text-muted'
-                            : hit
+                          const inferredStatus =
+                            cell.cell_status ??
+                            (cell.valid_count > 0
+                              ? cell.mention_hit_count > 0
+                                ? 'HIT'
+                                : 'MISSED'
+                              : cell.needs_review_count > 0
+                                ? 'NEEDS_REVIEW'
+                                : cell.failed_count > 0
+                                  ? 'FAILED'
+                                  : 'UNSAMPLED');
+                          const nonSampled =
+                            inferredStatus === 'UNMONITORED' || inferredStatus === 'UNSAMPLED';
+                          const cellTone =
+                            inferredStatus === 'HIT'
                               ? 'border border-success-border/70 bg-success-surface text-success hover:brightness-95'
-                              : 'border border-border-subtle bg-surface-raised text-text-secondary hover:bg-neutral-surface';
+                              : inferredStatus === 'NEEDS_REVIEW'
+                                ? 'border border-warning-border/70 bg-warning-surface text-warning hover:brightness-95'
+                                : inferredStatus === 'FAILED'
+                                  ? 'border border-danger-border/70 bg-danger-surface text-danger hover:brightness-95'
+                                  : inferredStatus === 'MISSED'
+                                    ? 'border border-border-subtle bg-surface-raised text-text-secondary hover:bg-neutral-surface'
+                                    : 'bg-neutral-surface text-text-muted';
+                          const primaryCellText =
+                            inferredStatus === 'NEEDS_REVIEW'
+                              ? `待判断 ${cell.needs_review_count}`
+                              : inferredStatus === 'FAILED'
+                                ? `异常 ${cell.failed_count}`
+                                : `提及 ${cell.mention_hit_count}/${cell.valid_count}`;
 
                           return (
                             <td className="px-1.5 py-2 text-center align-middle" key={cell.surface_id}>
-                              {unsampled ? (
+                              {nonSampled ? (
                                 <span className="inline-block rounded-[5px] bg-neutral-surface px-2 py-1.5 text-[11px] text-text-muted">
-                                  未采样
+                                  {inferredStatus === 'UNMONITORED' ? '未监测' : '未采样'}
                                 </span>
                               ) : clickable ? (
                                 <button
@@ -529,17 +548,21 @@ export function LeadershipDashboardView({
                                   type="button"
                                 >
                                   <span className="block font-medium tabular-nums">
-                                    提及 {cell.mention_hit_count}/{cell.valid_count}
+                                    {primaryCellText}
                                   </span>
                                   <span className="mt-0.5 block text-[10px] opacity-85 tabular-nums">
                                     引用 {cell.citation_hit_count}
-                                    {cell.needs_review_count > 0 ? ` · 待判 ${cell.needs_review_count}` : ''}
-                                    {cell.failed_count > 0 ? ` · 异常 ${cell.failed_count}` : ''}
+                                    {inferredStatus !== 'NEEDS_REVIEW' && cell.needs_review_count > 0
+                                      ? ` · 待判 ${cell.needs_review_count}`
+                                      : ''}
+                                    {inferredStatus !== 'FAILED' && cell.failed_count > 0
+                                      ? ` · 异常 ${cell.failed_count}`
+                                      : ''}
                                   </span>
                                 </button>
                               ) : (
                                 <div className={cn('rounded-[6px] px-2 py-1.5 tabular-nums', cellTone)}>
-                                  提及 {cell.mention_hit_count}/{cell.valid_count} · 引用 {cell.citation_hit_count}
+                                  {primaryCellText} · 引用 {cell.citation_hit_count}
                                 </div>
                               )}
                             </td>
@@ -551,7 +574,7 @@ export function LeadershipDashboardView({
                 </table>
               </div>
               <p className="text-[11px] text-text-muted">
-                命中指至少一次自然提及；未采样与已采未命中分别保留。
+                命中指至少一次自然提及；未监测、未采样、待判断、异常与已采未命中分别保留。
               </p>
             </div>
           )}

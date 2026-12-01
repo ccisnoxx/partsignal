@@ -16,7 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import ARRAY, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy.schema import conv
 
@@ -196,4 +196,50 @@ class GeoMonitoringPlanProfile(Base):
             ondelete="RESTRICT",
         ),
         primary_key=True,
+    )
+
+
+class GeoMonitoringPlanRevision(Base):
+    """追加式监测计划队列版本，支持历史时间窗按期末有效口径还原核心问题集合。"""
+
+    __tablename__ = "geo_monitoring_plan_revisions"
+    __table_args__ = (
+        CheckConstraint("plan_revision >= 0", name=conv("ck_geo_plan_revisions_plan_revision")),
+        CheckConstraint(
+            "plan_role IN ('CORE_BASELINE', 'STANDARD')",
+            name=conv("ck_geo_plan_revisions_role"),
+        ),
+        CheckConstraint(
+            "status IN ('DISABLED', 'ACTIVE', 'PAUSED', 'ARCHIVED', 'DELETED')",
+            name=conv("ck_geo_plan_revisions_status"),
+        ),
+        Index(
+            "ix_geo_plan_revisions_plan_effective",
+            "plan_id",
+            text("effective_from DESC"),
+            text("plan_revision DESC"),
+            text("id DESC"),
+        ),
+        Index(
+            "ix_geo_plan_revisions_effective_role",
+            text("effective_from DESC"),
+            "plan_role",
+            "status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=new_uuid)
+    plan_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    plan_revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    plan_role: Mapped[str] = mapped_column(String(24), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    product_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), nullable=False, default=list, server_default=text("'{}'::uuid[]")
+    )
+    natural_prompt_variant_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(UUID(as_uuid=True)), nullable=False, default=list, server_default=text("'{}'::uuid[]")
+    )
+    effective_from: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
     )

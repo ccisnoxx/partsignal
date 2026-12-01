@@ -135,12 +135,24 @@ const sampleDashboard = {
         {
           surface_id: '00000000-0000-0000-0000-000000000011',
           platform_name: '豆包',
+          cell_status: 'HIT' as const,
           valid_count: 5,
           mention_hit_count: 3,
           citation_hit_count: 1,
           needs_review_count: 0,
           failed_count: 0,
           run_ids: ['00000000-0000-0000-0000-000000000099'],
+        },
+        {
+          surface_id: '00000000-0000-0000-0000-000000000012',
+          platform_name: 'Kimi',
+          cell_status: 'UNMONITORED' as const,
+          valid_count: 0,
+          mention_hit_count: 0,
+          citation_hit_count: 0,
+          needs_review_count: 0,
+          failed_count: 0,
+          run_ids: [],
         },
       ],
     },
@@ -247,6 +259,7 @@ describe('LeadershipDashboardPage', () => {
     expect(screen.getByText('较上期 +20.0 个百分点')).toBeTruthy();
     expect(screen.getAllByText('暂无数据').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('— 断线（暂无样本）')).toBeTruthy();
+    expect(screen.getByText('未监测')).toBeTruthy();
     expect(screen.getByText('待判断 1 条')).toBeTruthy();
     expect(screen.queryByRole('button', { name: '冻结周报快照' })).toBeNull();
   });

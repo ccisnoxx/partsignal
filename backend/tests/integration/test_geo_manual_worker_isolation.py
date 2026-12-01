@@ -94,7 +94,7 @@ def test_background_worker_respects_persisted_manual_phase2_command(
     backend_dir = Path(__file__).resolve().parents[2]
     with temporary_database() as database_url:
         downgrade = subprocess.run(
-            [sys.executable, "-m", "alembic", "downgrade", "0083_report_snapshots"],
+            [sys.executable, "-m", "alembic", "downgrade", "0084_manual_phase2_commands"],
             cwd=backend_dir,
             env={**os.environ, "DATABASE_URL": database_url},
             capture_output=True,
@@ -102,7 +102,7 @@ def test_background_worker_respects_persisted_manual_phase2_command(
             check=False,
         )
         assert downgrade.returncode != 0
-        assert "downgrade 0084_manual_phase2_commands is forbidden" in downgrade.stderr
+        assert "is forbidden" in downgrade.stderr
 
         engine = create_engine(database_url)
         session_factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

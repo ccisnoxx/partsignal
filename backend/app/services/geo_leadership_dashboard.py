@@ -14,7 +14,6 @@ from app.errors import AppError
 from app.models.articles import Article, ArticlePublication
 from app.models.geo_answers import GeoAnswerCitation, GeoAnswerSnapshot
 from app.models.geo_citation_links import GeoCitationPublicationLink
-from app.models.geo_monitoring_plans import GeoMonitoringPlan, GeoMonitoringPlanPrompt
 from app.models.geo_prompt_variants import GeoPromptVariant
 from app.models.geo_runs import GeoObservationRun
 from app.models.product_facts import Product
@@ -27,21 +26,54 @@ from app.schemas.geo_leadership_dashboard import (
     GeoLeadershipDashboardOut,
     GeoLeadershipSummaryCards,
     GeoMatrixCellOut,
+    GeoMatrixCellStatus,
     GeoPlatformComparisonOut,
     GeoQuestionMatrixRowOut,
     GeoRateCiOut,
 )
 from app.schemas.geo_prompt_variants import GeoPromptCategory
+from app.services.geo_analysis_queries import review_required_expression
+from app.services.geo_core_cohort import (
+    core_cohort_drift_warnings,
+)
+from app.services.geo_core_cohort import (
+    load_core_cohort_snapshot as load_core_cohort_snapshot,
+)
 from app.services.geo_leadership_calc import (
     EffectiveRunFacts,
     build_rate_metric,
     build_trend_series,
+    run_applies_to_product,
     run_citation_judgeable,
+    run_cites_target,
     run_mentions_target,
+    run_recommendation_unknown,
+    run_recommends_target,
     validate_timezone,
 )
 from app.services.geo_leadership_evidence import load_window_facts
 from app.services.geo_statistics import wilson_confidence_interval
+
+
+def _matrix_cell_status(
+    *,
+    applicable_runs: list[EffectiveRunFacts],
+    all_cell_runs: list[EffectiveRunFacts],
+    valid_count: int,
+    mention_hit_count: int,
+    needs_review_count: int,
+    failed_count: int,
+    product_id: UUID | None,
+) -> GeoMatrixCellStatus:
+    if valid_count > 0:
+        return "HIT" if mention_hit_count > 0 else "MISSED"
+    if needs_review_count > 0:
+        return "NEEDS_REVIEW"
+    if failed_count > 0:
+        return "FAILED"
+    if product_id is not None and not applicable_runs and all_cell_runs:
+        return "UNMONITORED"
+    return "UNSAMPLED"
 
 
 def _is_core_natural_eligible(run: EffectiveRunFacts) -> bool:
@@ -63,7 +95,7 @@ def _category_section(
         total_runs=len(scoped),
         valid_completed_runs=len(valid),
         mention_hit_runs=sum(1 for r in valid if run_mentions_target(r, product_id=product_id)),
-        citation_hit_runs=sum(1 for r in valid if r.effective_linked_pub_ids),
+        citation_hit_runs=sum(1 for r in valid if run_cites_target(r, product_id=product_id)),
         needs_review_runs=sum(1 for r in scoped if r.status == "NEEDS_REVIEW"),
         failed_runs=sum(1 for r in scoped if r.status == "FAILED"),
     )
@@ -104,10 +136,13 @@ def get_leadership_dashboard(
         collection_mode=collection_mode,
     )
 
-    cur_core = [r for r in cur_runs if _is_core_natural_eligible(r)]
-    prev_core = [r for r in prev_runs if _is_core_natural_eligible(r)]
+    cur_applicable = [r for r in cur_runs if run_applies_to_product(r, product_id=product_id)]
+    prev_applicable = [r for r in prev_runs if run_applies_to_product(r, product_id=product_id)]
 
-    # 1. 双视角自然提及率与品牌/产品分项
+    cur_core = [r for r in cur_applicable if _is_core_natural_eligible(r)]
+    prev_core = [r for r in prev_applicable if _is_core_natural_eligible(r)]
+
+    # 1. 双视角自然提及率与品牌/产品分项（分子分母严格同源）
     nat_num = sum(1 for r in cur_core if run_mentions_target(r, product_id=product_id))
     prev_nat_num = sum(1 for r in prev_core if run_mentions_target(r, product_id=product_id))
     brand_num = sum(1 for r in cur_core if r.mentioned_brand)
@@ -123,46 +158,52 @@ def get_leadership_dashboard(
         if (product_id in r.mentioned_product_ids if product_id else r.mentioned_any_product)
     )
 
-    # 2. 文章引用命中率（仅 AUTO_EXACT / CONFIRMED；PARTIAL / UNKNOWN 单独隔离）
-    cur_cit_judgeable = [r for r in cur_core if run_citation_judgeable(r)]
-    prev_cit_judgeable = [r for r in prev_core if run_citation_judgeable(r)]
-    cit_num = sum(1 for r in cur_cit_judgeable if r.effective_linked_pub_ids)
-    prev_cit_num = sum(1 for r in prev_cit_judgeable if r.effective_linked_pub_ids)
+    # 2. 文章引用命中率（仅 AUTO_EXACT / CONFIRMED；单产品只认该产品文章引用；PARTIAL/UNKNOWN 隔离）
+    cur_cit_judgeable = [r for r in cur_core if run_citation_judgeable(r, product_id=product_id)]
+    prev_cit_judgeable = [r for r in prev_core if run_citation_judgeable(r, product_id=product_id)]
+    cit_num = sum(1 for r in cur_cit_judgeable if run_cites_target(r, product_id=product_id))
+    prev_cit_num = sum(1 for r in prev_cit_judgeable if run_cites_target(r, product_id=product_id))
     cit_unobserved = len(cur_core) - len(cur_cit_judgeable)
 
-    # 3. 推荐率（次级）
-    cur_rec_judgeable = [r for r in cur_core if not r.recommendation_unknown]
-    prev_rec_judgeable = [r for r in prev_core if not r.recommendation_unknown]
-    rec_num = sum(1 for r in cur_rec_judgeable if r.recommended_any_own)
-    prev_rec_num = sum(1 for r in prev_rec_judgeable if r.recommended_any_own)
+    # 3. 推荐率（次级；单产品严格仅统计该产品推荐状态）
+    cur_rec_judgeable = [
+        r for r in cur_core if not run_recommendation_unknown(r, product_id=product_id)
+    ]
+    prev_rec_judgeable = [
+        r for r in prev_core if not run_recommendation_unknown(r, product_id=product_id)
+    ]
+    rec_num = sum(1 for r in cur_rec_judgeable if run_recommends_target(r, product_id=product_id))
+    prev_rec_num = sum(
+        1 for r in prev_rec_judgeable if run_recommends_target(r, product_id=product_id)
+    )
     rec_unknown = len(cur_core) - len(cur_rec_judgeable)
 
-    # 4. 核心问题覆盖
-    core_prompt_ids = set(
-        db.scalars(
-            select(GeoMonitoringPlanPrompt.prompt_variant_id)
-            .join(GeoMonitoringPlan, GeoMonitoringPlan.id == GeoMonitoringPlanPrompt.plan_id)
-            .join(
-                GeoPromptVariant,
-                GeoPromptVariant.id == GeoMonitoringPlanPrompt.prompt_variant_id,
-            )
-            .where(
-                GeoMonitoringPlan.plan_role == "CORE_BASELINE",
-                GeoMonitoringPlan.status == "ACTIVE",
-                GeoPromptVariant.prompt_category == "NATURAL_DEMAND",
-            )
-        )
+    # 4. 核心问题覆盖（历史窗口按期末有效核心计划还原，防止后续题库变更改写历史覆盖率）
+    cohort_as_of = period_to if period_to < as_of else None
+    _core_plans_payload, plan_core_prompt_ids = load_core_cohort_snapshot(
+        db, product_id=product_id, as_of=cohort_as_of
     )
+    core_prompt_ids = set(plan_core_prompt_ids)
     if not core_prompt_ids:
-        core_prompt_ids = set(
-            db.scalars(
-                select(GeoPromptVariant.id).where(
-                    GeoPromptVariant.is_active.is_(True),
-                    GeoPromptVariant.prompt_category == "NATURAL_DEMAND",
-                    GeoPromptVariant.priority == "CORE",
+        if product_id is None:
+            core_prompt_ids = set(
+                db.scalars(
+                    select(GeoPromptVariant.id).where(
+                        GeoPromptVariant.is_active.is_(True),
+                        GeoPromptVariant.prompt_category == "NATURAL_DEMAND",
+                        GeoPromptVariant.priority == "CORE",
+                    )
                 )
             )
-        )
+        else:
+            core_prompt_ids = {
+                r.prompt_variant_id
+                for r in cur_applicable
+                if r.prompt_category == "NATURAL_DEMAND"
+                and r.prompt_priority == "CORE"
+                and r.entry_kind != "EXPLORATORY"
+                and not r.query_modified
+            }
     sampled_core_qs = {
         r.prompt_variant_id for r in cur_core if r.prompt_variant_id in core_prompt_ids
     }
@@ -180,9 +221,9 @@ def get_leadership_dashboard(
         coverage_rate=round(len(hit_core_qs) / total_core_q, 6) if total_core_q > 0 else None,
     )
 
-    # 5. 文章表现与“系统历史首次被引文章数”
+    # 5. 文章表现与“系统历史首次被引文章数”（受适用总体与重分析复核门禁共同约束）
     pub_runs_in_period: dict[UUID, list[UUID]] = defaultdict(list)
-    for r in cur_runs:
+    for r in cur_applicable:
         if r.status == "COMPLETED":
             for pub_id in r.effective_linked_pub_ids:
                 pub_runs_in_period[pub_id].append(r.run_id)
@@ -204,6 +245,8 @@ def get_leadership_dashboard(
                 GeoCitationPublicationLink.article_publication_id.in_(pub_ids),
                 GeoCitationPublicationLink.link_status.in_(["AUTO_EXACT", "CONFIRMED"]),
                 GeoObservationRun.status == "COMPLETED",
+                GeoObservationRun.current_analysis_revision_id.is_not(None),
+                ~review_required_expression(),
             )
             .group_by(GeoCitationPublicationLink.article_publication_id)
         ).all()
@@ -240,9 +283,9 @@ def get_leadership_dashboard(
             )
         article_perf.sort(key=lambda x: (-x.cited_run_count, x.first_cited_at))
 
-    # 6. 分平台对比（不同 collection_mode 分列）
+    # 6. 分平台对比（不同 collection_mode 分列；单产品仅统计监测该产品的样本）
     plat_groups: dict[tuple[UUID, str, str], list[EffectiveRunFacts]] = defaultdict(list)
-    for r in cur_runs:
+    for r in cur_applicable:
         if (
             r.prompt_category == "NATURAL_DEMAND"
             and r.entry_kind != "EXPLORATORY"
@@ -255,8 +298,8 @@ def get_leadership_dashboard(
         mn = sum(1 for r in valid if run_mentions_target(r, product_id=product_id))
         md = len(valid)
         ci = wilson_confidence_interval(mn, md)
-        cj = [r for r in valid if run_citation_judgeable(r)]
-        cn = sum(1 for r in cj if r.effective_linked_pub_ids)
+        cj = [r for r in valid if run_citation_judgeable(r, product_id=product_id)]
+        cn = sum(1 for r in cj if run_cites_target(r, product_id=product_id))
         cd = len(cj)
         platform_comparisons.append(
             GeoPlatformComparisonOut(
@@ -279,62 +322,93 @@ def get_leadership_dashboard(
             )
         )
 
-    # 7. 问题 × 平台矩阵
+    # 7. 问题 × 平台矩阵（显式区分未监测 / 未采样 / 命中 / 未命中 / 待判断 / 失败）
     matrix_surfaces = sorted(
         {(r.surface_id, r.platform_name) for r in cur_runs}, key=lambda x: x[1]
     )
-    by_prompt: dict[UUID, list[EffectiveRunFacts]] = defaultdict(list)
+    by_prompt_all: dict[UUID, list[EffectiveRunFacts]] = defaultdict(list)
     for r in cur_runs:
         if (
             r.prompt_category == "NATURAL_DEMAND"
             and r.entry_kind != "EXPLORATORY"
             and not r.query_modified
         ):
-            by_prompt[r.prompt_variant_id].append(r)
+            by_prompt_all[r.prompt_variant_id].append(r)
     matrix_rows: list[GeoQuestionMatrixRowOut] = []
-    for pvid, pruns in sorted(by_prompt.items(), key=lambda x: x[1][0].prompt_text):
+    for pvid, all_pruns in sorted(by_prompt_all.items(), key=lambda x: x[1][0].prompt_text):
         cells: list[GeoMatrixCellOut] = []
         for sid, pname in matrix_surfaces:
-            cell_runs = [r for r in pruns if r.surface_id == sid]
+            all_cell_runs = [r for r in all_pruns if r.surface_id == sid]
+            cell_runs = [
+                r for r in all_cell_runs if run_applies_to_product(r, product_id=product_id)
+            ]
             valid = [r for r in cell_runs if r.status == "COMPLETED"]
+            mention_hits = sum(1 for r in valid if run_mentions_target(r, product_id=product_id))
+            citation_hits = sum(1 for r in valid if run_cites_target(r, product_id=product_id))
+            needs_review = sum(1 for r in cell_runs if r.status == "NEEDS_REVIEW")
+            failed = sum(1 for r in cell_runs if r.status == "FAILED")
             cells.append(
                 GeoMatrixCellOut(
                     surface_id=sid,
                     platform_name=pname,
-                    valid_count=len(valid),
-                    mention_hit_count=sum(
-                        1 for r in valid if run_mentions_target(r, product_id=product_id)
+                    cell_status=_matrix_cell_status(
+                        applicable_runs=cell_runs,
+                        all_cell_runs=all_cell_runs,
+                        valid_count=len(valid),
+                        mention_hit_count=mention_hits,
+                        needs_review_count=needs_review,
+                        failed_count=failed,
+                        product_id=product_id,
                     ),
-                    citation_hit_count=sum(1 for r in valid if r.effective_linked_pub_ids),
-                    needs_review_count=sum(1 for r in cell_runs if r.status == "NEEDS_REVIEW"),
-                    failed_count=sum(1 for r in cell_runs if r.status == "FAILED"),
+                    valid_count=len(valid),
+                    mention_hit_count=mention_hits,
+                    citation_hit_count=citation_hits,
+                    needs_review_count=needs_review,
+                    failed_count=failed,
                     run_ids=[r.run_id for r in cell_runs[:30]],
                 )
             )
         matrix_rows.append(
             GeoQuestionMatrixRowOut(
                 prompt_variant_id=pvid,
-                prompt_text=pruns[0].prompt_text,
-                prompt_priority=pruns[0].prompt_priority,
+                prompt_text=all_pruns[0].prompt_text,
+                prompt_priority=all_pruns[0].prompt_priority,
                 cells=cells,
             )
         )
 
-    # 8. 数据质量与可比性警告
+    # 8. 数据质量与可比性警告（与当前统计总体保持一致）
     data_quality = GeoDataQualityOut(
-        planned_total=len(cur_runs),
+        planned_total=len(cur_applicable),
         completed_valid_count=len(cur_core),
-        needs_review_count=sum(1 for r in cur_runs if r.status == "NEEDS_REVIEW"),
-        pending_count=sum(1 for r in cur_runs if r.status == "PENDING"),
-        failed_count=sum(1 for r in cur_runs if r.status == "FAILED"),
-        cancelled_count=sum(1 for r in cur_runs if r.status == "CANCELLED"),
-        query_modified_excluded_count=sum(1 for r in cur_runs if r.query_modified),
-        exploratory_excluded_count=sum(1 for r in cur_runs if r.entry_kind == "EXPLORATORY"),
-        backfill_count=sum(1 for r in cur_runs if r.is_backfill),
+        needs_review_count=sum(1 for r in cur_applicable if r.status == "NEEDS_REVIEW"),
+        pending_count=sum(1 for r in cur_applicable if r.status == "PENDING"),
+        failed_count=sum(1 for r in cur_applicable if r.status == "FAILED"),
+        cancelled_count=sum(1 for r in cur_applicable if r.status == "CANCELLED"),
+        query_modified_excluded_count=sum(1 for r in cur_applicable if r.query_modified),
+        exploratory_excluded_count=sum(
+            1 for r in cur_applicable if r.entry_kind == "EXPLORATORY"
+        ),
+        backfill_count=sum(1 for r in cur_applicable if r.is_backfill),
         citation_partial_or_unknown_count=cit_unobserved,
-        pending_candidate_links_count=sum(1 for r in cur_runs if r.has_pending_candidate_links),
+        pending_candidate_links_count=sum(
+            1 for r in cur_applicable if r.has_pending_candidate_links
+        ),
     )
-    warnings: list[str] = []
+    warnings: list[str] = core_cohort_drift_warnings(
+        db,
+        period_from=period_from,
+        period_to=period_to,
+        as_of=as_of,
+        product_id=product_id,
+        resolved_prompt_ids=plan_core_prompt_ids,
+    )
+    if product_id is not None and len(cur_applicable) < len(cur_runs):
+        excluded_unmonitored = len(cur_runs) - len(cur_applicable)
+        warnings.append(
+            f"当前单产品视角已自动排除 {excluded_unmonitored} 条未将该产品纳入冻结监测对象的运行，"
+            "仅统计实际监测该产品的样本。"
+        )
     if len({r.collection_mode for r in cur_core}) > 1:
         warnings.append("当前区间包含多种采集入口（如人工与 API），请分平台入口解读而非直接混算。")
     if coverage_card.unsampled_questions > 0:
@@ -416,10 +490,12 @@ def get_leadership_dashboard(
         platform_comparisons=platform_comparisons,
         question_platform_matrix=matrix_rows,
         article_performance=article_perf,
-        brand_model_section=_category_section(GeoPromptCategory.BRAND_MODEL, cur_runs, product_id),
+        brand_model_section=_category_section(
+            GeoPromptCategory.BRAND_MODEL, cur_applicable, product_id
+        ),
         article_lookup_section=_category_section(
-            GeoPromptCategory.ARTICLE_LOOKUP, cur_runs, product_id
+            GeoPromptCategory.ARTICLE_LOOKUP, cur_applicable, product_id
         ),
         data_quality=data_quality,
-        evidence_run_ids=[r.run_id for r in cur_runs],
+        evidence_run_ids=[r.run_id for r in cur_applicable],
     )

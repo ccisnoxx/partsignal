@@ -328,11 +328,18 @@ def _receipt(db: Session, submission: GeoManualSubmission) -> GeoManualObservati
     run = db.get(GeoObservationRun, submission.run_id)
     run_status = GeoRunStatus(run.status) if run is not None else GeoRunStatus.COLLECTED
     analysis_id = run.current_analysis_revision_id if run is not None else None
-    latest_review_id = db.scalar(
-        select(GeoRunReview.id)
-        .where(GeoRunReview.run_id == submission.run_id)
-        .order_by(GeoRunReview.created_at.desc(), GeoRunReview.id.desc())
-        .limit(1)
+    latest_review_id = (
+        db.scalar(
+            select(GeoRunReview.id)
+            .where(
+                GeoRunReview.run_id == submission.run_id,
+                GeoRunReview.analysis_revision_id == analysis_id,
+            )
+            .order_by(GeoRunReview.created_at.desc(), GeoRunReview.id.desc())
+            .limit(1)
+        )
+        if analysis_id is not None
+        else None
     )
     links = list_run_citation_links(db, submission.run_id)
     dispatch_label: Any = (

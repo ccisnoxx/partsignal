@@ -175,6 +175,7 @@ def get_report_snapshot_route(
     status_code=201,
     response_model=GeoReportSnapshotDetail,
     operation_id="createGeoReportSnapshot",
+    dependencies=[Depends(read_snapshot)],
     responses=error_responses(401, 403, 404, 409, 422),
 )
 def create_report_snapshot_route(

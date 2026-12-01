@@ -94,8 +94,22 @@ def resolve_period_bounds(
 
 
 @dataclass(frozen=True)
+class SubjectOverrideOutcome:
+    """应用当前分析版本对应人工复核修正后的对象级监测、提及与推荐事实。"""
+
+    mentioned_brand: bool
+    mentioned_any_product: bool
+    mentioned_product_ids: frozenset[UUID]
+    monitored_product_ids: frozenset[UUID]
+    recommended_any_own: bool
+    recommendation_unknown: bool
+    recommended_product_ids: frozenset[UUID]
+    recommendation_unknown_product_ids: frozenset[UUID]
+
+
+@dataclass(frozen=True)
 class EffectiveRunFacts:
-    """单次运行应用最新人工复核修正后的权威业务事实。"""
+    """单次运行按当前分析版本与同版本人工复核修正后的权威业务事实。"""
 
     run_id: UUID
     effective_at: datetime
@@ -118,6 +132,36 @@ class EffectiveRunFacts:
     recommendation_unknown: bool
     effective_linked_pub_ids: frozenset[UUID]
     has_pending_candidate_links: bool
+    raw_status: str = "COMPLETED"
+    current_analysis_revision_id: UUID | None = None
+    current_review_id: UUID | None = None
+    review_required: bool = False
+    monitored_product_ids: frozenset[UUID] = frozenset()
+    recommended_product_ids: frozenset[UUID] = frozenset()
+    recommendation_unknown_product_ids: frozenset[UUID] = frozenset()
+    linked_publication_product_ids: frozenset[UUID] = frozenset()
+
+
+def resolve_effective_run_status(
+    raw_status: str,
+    *,
+    current_analysis_status: str | None,
+    review_required_reasons: Sequence[str],
+    has_current_review: bool,
+) -> tuple[str, bool]:
+    """统一裁决看板有效状态：重分析产生未复核原因时不得继续按 COMPLETED 计入指标。"""
+    needs_analysis_review = (
+        current_analysis_status == "COMPLETED"
+        and bool(review_required_reasons)
+        and not has_current_review
+    )
+    if raw_status == "COMPLETED":
+        if current_analysis_status != "COMPLETED" or needs_analysis_review:
+            return "NEEDS_REVIEW", True
+        return "COMPLETED", False
+    if raw_status == "NEEDS_REVIEW":
+        return "NEEDS_REVIEW", True
+    return raw_status, needs_analysis_review
 
 
 def build_rate_metric(
@@ -166,6 +210,13 @@ def build_rate_metric(
     )
 
 
+def run_applies_to_product(run: EffectiveRunFacts, *, product_id: UUID | None) -> bool:
+    """单产品视角仅纳入在冻结监测对象中包含该产品的运行，公司总览纳入全部运行。"""
+    if product_id is None:
+        return True
+    return product_id in run.monitored_product_ids
+
+
 def run_mentions_target(
     run: EffectiveRunFacts, *, product_id: UUID | None
 ) -> bool:
@@ -175,11 +226,34 @@ def run_mentions_target(
     return run.mentioned_brand or run.mentioned_any_product
 
 
-def run_citation_judgeable(run: EffectiveRunFacts) -> bool:
-    """PARTIAL 与 UNKNOWN 引用状态不得被强行算作未引用，仅 COMPLETE / NONE 或已有生效归因可判定。"""
-    if run.effective_linked_pub_ids:
+def run_cites_target(run: EffectiveRunFacts, *, product_id: UUID | None) -> bool:
+    """双视角文章引用命中判定：单产品视角只认归属该产品的已生效发布引用。"""
+    if product_id is not None:
+        return product_id in run.linked_publication_product_ids
+    return bool(run.effective_linked_pub_ids)
+
+
+def run_citation_judgeable(
+    run: EffectiveRunFacts, *, product_id: UUID | None = None
+) -> bool:
+    """PARTIAL/UNKNOWN 引用不得强行算未引用；仅 COMPLETE/NONE 或已有目标归因可判定。"""
+    if run_cites_target(run, product_id=product_id):
         return True
     return run.citation_observation_status in {"COMPLETE", "NONE"}
+
+
+def run_recommends_target(run: EffectiveRunFacts, *, product_id: UUID | None) -> bool:
+    """双视角推荐判定：单产品视角只认该产品被推荐，不把其他自有对象推荐计入。"""
+    if product_id is not None:
+        return product_id in run.recommended_product_ids
+    return run.recommended_any_own
+
+
+def run_recommendation_unknown(run: EffectiveRunFacts, *, product_id: UUID | None) -> bool:
+    """双视角推荐不确定判定：单产品视角只看该产品的推荐状态是否为 UNKNOWN。"""
+    if product_id is not None:
+        return product_id in run.recommendation_unknown_product_ids
+    return run.recommendation_unknown
 
 
 def bucket_key_and_label(
@@ -240,9 +314,9 @@ def build_trend_series(
         mention_den[key] += 1
         if run_mentions_target(run, product_id=product_id):
             mention_num[key] += 1
-        if run_citation_judgeable(run):
+        if run_citation_judgeable(run, product_id=product_id):
             cit_den[key] += 1
-            if run.effective_linked_pub_ids:
+            if run_cites_target(run, product_id=product_id):
                 cit_num[key] += 1
 
     series: list[GeoTrendBucketOut] = []
@@ -272,8 +346,8 @@ def apply_review_overrides(
     machine_mentioned_subject_ids: set[UUID],
     machine_recommendations: dict[UUID, str],
     correction_payload: dict[str, Any] | None,
-) -> tuple[bool, bool, frozenset[UUID], bool, bool]:
-    """将最新人工复核修正覆盖到机器结果之上，返回有效提及与推荐事实。"""
+) -> SubjectOverrideOutcome:
+    """将同分析版本最新人工复核修正覆盖到机器结果之上，返回对象级监测、提及与推荐事实。"""
     mentioned_ids = set(machine_mentioned_subject_ids)
     recs = dict(machine_recommendations)
     if correction_payload:
@@ -289,24 +363,40 @@ def apply_review_overrides(
 
     mentioned_brand = False
     mentioned_prod_ids: set[UUID] = set()
+    monitored_prod_ids: set[UUID] = set()
     own_subject_ids: set[UUID] = set()
+    recommended_prod_ids: set[UUID] = set()
+    unknown_prod_ids: set[UUID] = set()
     for sub in subjects_snapshot:
         sid = UUID(str(sub["id"]))
         stype = str(sub["subject_type"])
         if stype in {"OWN_BRAND", "OWN_PRODUCT"}:
             own_subject_ids.add(sid)
+        prod_uuid: UUID | None = None
+        if stype == "OWN_PRODUCT" and sub.get("product_id"):
+            prod_uuid = UUID(str(sub["product_id"]))
+            monitored_prod_ids.add(prod_uuid)
+            rec_value = recs.get(sid)
+            if rec_value == "RECOMMENDED":
+                recommended_prod_ids.add(prod_uuid)
+            elif rec_value == "UNKNOWN":
+                unknown_prod_ids.add(prod_uuid)
         if sid in mentioned_ids:
             if stype == "OWN_BRAND":
                 mentioned_brand = True
-            elif stype == "OWN_PRODUCT" and sub.get("product_id"):
-                mentioned_prod_ids.add(UUID(str(sub["product_id"])))
+            elif prod_uuid is not None:
+                mentioned_prod_ids.add(prod_uuid)
 
+    unknown_prod_ids -= recommended_prod_ids
     recommended_own = any(recs.get(sid) == "RECOMMENDED" for sid in own_subject_ids)
     rec_unknown = any(recs.get(sid) == "UNKNOWN" for sid in own_subject_ids)
-    return (
-        mentioned_brand,
-        bool(mentioned_prod_ids),
-        frozenset(mentioned_prod_ids),
-        recommended_own,
-        rec_unknown,
+    return SubjectOverrideOutcome(
+        mentioned_brand=mentioned_brand,
+        mentioned_any_product=bool(mentioned_prod_ids),
+        mentioned_product_ids=frozenset(mentioned_prod_ids),
+        monitored_product_ids=frozenset(monitored_prod_ids),
+        recommended_any_own=recommended_own,
+        recommendation_unknown=rec_unknown,
+        recommended_product_ids=frozenset(recommended_prod_ids),
+        recommendation_unknown_product_ids=frozenset(unknown_prod_ids),
     )

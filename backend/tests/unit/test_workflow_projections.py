@@ -276,30 +276,42 @@ def test_fact_review_diff_and_decisions_use_immutable_versions() -> None:
 
 
 def test_product_list_filters_before_pagination_and_uses_stable_model_sort() -> None:
-    """派生事实筛选必须先于分页，型号排序以产品 ID 稳定打破并列。"""
-    first = _product(body="")
-    first.part_number = "PS-EMPTY"
+    """列表筛选、排序、计数与分页下推 SQL，仅对当前页产品执行批量投影。"""
     second = _product()
     second.part_number = "PS-SAME"
-    third = _product()
-    third.part_number = "PS-SAME"
     approved_second = _fact(second)
-    approved_third = _fact(third)
-    session = _ScalarSequenceSession(
-        [
-            [third, first, second],
-            [],
-            [approved_third, approved_second],
-            [],
-        ]
-    )
 
+    class _SqlPaginationSession:
+        def __init__(self) -> None:
+            self.statements: list[object] = []
+            self.scalar_results = iter([2])
+            self.scalars_results = iter([[second], [approved_second]])
+            self.execute_results = iter([[], []])
+
+        def scalar(self, statement: object) -> object:
+            self.statements.append(statement)
+            return next(self.scalar_results)
+
+        def scalars(self, statement: object) -> list[object]:
+            self.statements.append(statement)
+            return next(self.scalars_results)
+
+        def execute(self, statement: object) -> Any:
+            self.statements.append(statement)
+            rows = next(self.execute_results)
+            return type(
+                "TupleResult",
+                (),
+                {"tuples": lambda self: rows, "__iter__": lambda self: iter(rows)},
+            )()
+
+    session = _SqlPaginationSession()
     result = list_products(
         db=cast(Session, session),
         can_delete=False,
         page=1,
         page_size=1,
-        search=None,
+        search="PS-",
         sort=ProductSort.MODEL_ASC,
         fact_status=ProductFactStatus.APPROVED,
         workflow_stage=ProductWorkflowStage.FACT_APPROVED,
@@ -307,7 +319,14 @@ def test_product_list_filters_before_pagination_and_uses_stable_model_sort() -> 
 
     assert result.total == 2
     assert len(result.items) == 1
-    assert result.items[0].id == min(second.id, third.id, key=str)
+    assert result.items[0].id == second.id
+    count_sql = str(session.statements[0])
+    page_sql = str(session.statements[1])
+    assert "count(products.id)" in count_sql
+    assert "WHERE" in count_sql
+    assert "ORDER BY lower(products.part_number) ASC, lower(products.brand) ASC" in page_sql
+    assert "CAST(products.id AS VARCHAR) ASC" in page_sql
+    assert "LIMIT" in page_sql and "OFFSET" in page_sql
 
 
 def test_seven_constrained_delete_projections_distinguish_empty_and_blocked() -> None:

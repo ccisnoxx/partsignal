@@ -3,6 +3,10 @@ import { useRef, useState } from 'react';
 
 import { MarkdownEditor } from '@/design-system/editor/markdown-editor';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
+import {
+  fingerprintDraftSnapshot,
+  hasDraftDivergedFromSnapshot,
+} from '@/design-system/forms/submitted-snapshot';
 import { Button } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
 import { Panel } from '@/design-system/workspace/panel';
@@ -34,17 +38,6 @@ type DraftSnapshot = {
   status: ArticleStatus;
   changeSummary: string;
 };
-
-function buildDraftFingerprint(draft: DraftSnapshot): string {
-  return JSON.stringify([
-    draft.title,
-    draft.summary,
-    draft.bodyMarkdown,
-    draft.keywordsText,
-    draft.status,
-    draft.changeSummary,
-  ]);
-}
 
 export function ArticleEditPanel({
   article,
@@ -115,7 +108,7 @@ export function ArticleEditPanel({
       if (!csrfToken) throw new Error('缺少会话 CSRF 令牌，无法保存修订');
       if (!snapshot.title.trim()) throw new Error('文章标题不能为空');
       if (!snapshot.bodyMarkdown.trim()) throw new Error('文章正文 Markdown 不能为空');
-      const submittedFingerprint = buildDraftFingerprint(snapshot);
+      const submittedFingerprint = fingerprintDraftSnapshot(snapshot);
       const updated = await updateArticle(
         article.id,
         {
@@ -142,18 +135,22 @@ export function ArticleEditPanel({
       setBaseRevision(updated.revision);
 
       const latestBeforeClear = latestDraftRef.current;
-      const hadPendingEditsBeforeAwait =
-        buildDraftFingerprint(latestBeforeClear) !== submittedFingerprint;
+      const hadPendingEditsBeforeAwait = hasDraftDivergedFromSnapshot(
+        latestBeforeClear,
+        submittedFingerprint,
+      );
       if (latestBeforeClear.changeSummary === submittedChangeSummary) {
         setDraftChangeSummary('');
       }
-      const fingerprintAfterClear = buildDraftFingerprint(latestDraftRef.current);
+      const fingerprintAfterClear = fingerprintDraftSnapshot(latestDraftRef.current);
 
       queryClient.setQueryData(articleKeys.detail(article.id), updated);
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
 
-      const editedDuringInvalidate =
-        buildDraftFingerprint(latestDraftRef.current) !== fingerprintAfterClear;
+      const editedDuringInvalidate = hasDraftDivergedFromSnapshot(
+        latestDraftRef.current,
+        fingerprintAfterClear,
+      );
       if (hadPendingEditsBeforeAwait || editedDuringInvalidate) {
         // 保存期间或列表刷新等待期间用户继续输入：推进基准 revision 并保持编辑态，绝不覆盖或清空新内容。
         setPendingContinuationNotice(
@@ -290,7 +287,17 @@ export function ArticleEditPanel({
               onChange={(e) => setDraftStatus(e.target.value as ArticleStatus)}
             >
               {(Object.entries(articleStatusLabels) as [ArticleStatus, string][]).map(([key, label]) => (
-                <option key={key} value={key}>{label}</option>
+                <option
+                  disabled={
+                    key === 'PUBLISHED'
+                    && !(article.has_active_publication ?? article.publication_count > 0)
+                    && article.status !== 'PUBLISHED'
+                  }
+                  key={key}
+                  value={key}
+                >
+                  {label}
+                </option>
               ))}
             </select>
           </label>

@@ -378,7 +378,13 @@ class ArticleAiGenerationSnapshot(Base):
 
     __tablename__ = "article_ai_generation_snapshots"
     __table_args__ = (
-        UniqueConstraint("idempotency_key", name="uq_article_ai_snap_idempotency"),
+        UniqueConstraint("created_by", "idempotency_key", name="uq_article_ai_snap_actor_key"),
+        Index(
+            "uq_article_ai_snap_job",
+            "job_id",
+            unique=True,
+            postgresql_where=text("job_id IS NOT NULL"),
+        ),
         CheckConstraint(
             "product_facts_classification = 'PUBLIC'",
             name=conv("ck_article_ai_snap_public"),
@@ -409,6 +415,15 @@ class ArticleAiGenerationSnapshot(Base):
         nullable=False,
     )
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    job_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "article_ai_draft_jobs.id",
+            name="fk_article_ai_snap_job",
+            ondelete="RESTRICT",
+            use_alter=True,
+        ),
+    )
     product_facts_classification: Mapped[str] = mapped_column(String(16), nullable=False)
     product_facts_markdown_snapshot: Mapped[str] = mapped_column(Text, nullable=False)
     prompt_template_version_id: Mapped[uuid.UUID | None] = mapped_column(

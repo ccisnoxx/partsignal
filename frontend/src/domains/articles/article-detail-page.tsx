@@ -146,7 +146,13 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
         csrfToken,
       );
     },
-    onSuccess: async () => {
+    onSuccess: async (_updated, variables) => {
+      setStatusError(null);
+      setSavedNotice(
+        variables.nextStatus === 'REMOVED'
+          ? '已标记发布记录为移除；若文章已无活跃发布位置，状态已同步更新。'
+          : '已恢复该发布记录为活跃登记状态。',
+      );
       await queryClient.invalidateQueries({ queryKey: articleKeys.detail(articleId) });
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
     },
@@ -179,10 +185,23 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
   const verifiedCount = art.publications.filter((p) => p.verification_status === 'VERIFIED').length;
   const issueCount = art.publications.filter((p) => p.verification_status === 'ISSUE_OPEN').length;
 
+  const hasActivePublication = art.has_active_publication ?? registeredCount > 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
-        badges={<Badge variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>}
+        badges={(
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>
+            <Badge variant={hasActivePublication ? 'info' : 'outline'}>
+              {hasActivePublication
+                ? `在线发布 ${registeredCount} 条`
+                : removedCount > 0
+                  ? '历史发布均已移除'
+                  : '暂无活跃发布'}
+            </Badge>
+          </div>
+        )}
         title={art.title}
         description={`${art.product_label} · ${originLabels[art.origin_type]}${art.external_model_name ? ` (${art.external_model_name})` : ''} · 当前版本 v${art.current_revision}`}
         actions={

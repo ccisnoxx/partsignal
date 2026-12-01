@@ -40,6 +40,7 @@ from app.services.articles import (
     article_content_hash,
 )
 from app.services.current_actor import current_actor_command
+from app.services.file_records import DETACHED_RETENTION, schedule_unreferenced_file
 
 
 def _is_active_url_conflict(error: IntegrityError) -> bool:
@@ -49,6 +50,38 @@ def _is_active_url_conflict(error: IntegrityError) -> bool:
         and getattr(getattr(orig, "diag", None), "constraint_name", None)
         == "uq_article_publications_active_url"
     )
+
+
+def _sync_article_publication_status(
+    db: Session,
+    article: Article,
+    *,
+    actor_id: uuid.UUID,
+    now: datetime,
+) -> str | None:
+    """根据当前活跃（REGISTERED）发布数量同步文章状态，避免 0 活跃发布仍显示 PUBLISHED。"""
+    active_count = int(
+        db.scalar(
+            select(func.count(ArticlePublication.id)).where(
+                ArticlePublication.article_id == article.id,
+                ArticlePublication.registration_status == "REGISTERED",
+            )
+        )
+        or 0
+    )
+    if active_count > 0 and article.status in {"DRAFT", "READY"}:
+        article.status = "PUBLISHED"
+        article.updated_by = actor_id
+        article.updated_at = now
+        article.revision += 1
+        return "PUBLISHED"
+    if active_count == 0 and article.status == "PUBLISHED":
+        article.status = "READY"
+        article.updated_by = actor_id
+        article.updated_at = now
+        article.revision += 1
+        return "READY"
+    return None
 
 
 def list_article_publications(
@@ -147,11 +180,17 @@ def create_article_publication(
                 raise not_found("平台账号")
             account_label = account.label
         if payload.screenshot_file_id is not None:
-            shot = db.get(FileRecord, payload.screenshot_file_id)
+            shot = db.scalar(
+                select(FileRecord)
+                .where(FileRecord.id == payload.screenshot_file_id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
             if shot is None or shot.status != "VERIFIED" or shot.category != "OPERATION_SCREENSHOT":
                 raise AppError(
                     "VALIDATION_ERROR", "发布截图必须是已校验的 OPERATION_SCREENSHOT", 422
                 )
+            shot.cleanup_after = None
         now = datetime.now(UTC)
         pub = ArticlePublication(
             article_id=article.id,
@@ -189,11 +228,7 @@ def create_article_publication(
                     409,
                 ) from error
             raise
-        if article.status in {"DRAFT", "READY"}:
-            article.status = "PUBLISHED"
-            article.updated_by = cur.id
-            article.updated_at = now
-            article.revision += 1
+        _sync_article_publication_status(db, article, actor_id=cur.id, now=now)
         db.add(
             ArticlePublicationEvent(
                 article_publication_id=pub.id,
@@ -250,6 +285,15 @@ def update_article_publication(
     request_id: str,
 ) -> ArticlePublicationOut:
     with current_actor_command(db, actor, allowed=(AccountType.ADMIN, AccountType.ENGINEER)) as cur:
+        # 锁序固定为 User -> Article -> ArticlePublication -> FileRecord，与创建路径一致避免死锁。
+        pub_article_id = db.scalar(
+            select(ArticlePublication.article_id).where(ArticlePublication.id == publication_id)
+        )
+        if pub_article_id is None:
+            raise not_found("文章发布记录")
+        article = db.scalar(select(Article).where(Article.id == pub_article_id).with_for_update())
+        if article is None:
+            raise not_found("文章")
         pub = db.scalar(
             select(ArticlePublication)
             .where(ArticlePublication.id == publication_id)
@@ -263,13 +307,36 @@ def update_article_publication(
             pub.actual_title = payload.actual_title
         if payload.notes is not None:
             pub.notes = payload.notes
-        if payload.screenshot_file_id is not None:
-            shot = db.get(FileRecord, payload.screenshot_file_id)
+        replaced_screenshot_id: uuid.UUID | None = None
+        if (
+            payload.screenshot_file_id is not None
+            and payload.screenshot_file_id != pub.screenshot_file_id
+        ):
+            old_screenshot_id = pub.screenshot_file_id
+            # 同时涉及旧、新截图时按 UUID 升序锁定，避免并发替换产生 AB-BA 死锁。
+            lock_ids = sorted(
+                fid
+                for fid in (old_screenshot_id, payload.screenshot_file_id)
+                if fid is not None
+            )
+            locked_files = {
+                row.id: row
+                for row in db.scalars(
+                    select(FileRecord)
+                    .where(FileRecord.id.in_(lock_ids))
+                    .order_by(FileRecord.id.asc())
+                    .with_for_update()
+                    .execution_options(populate_existing=True)
+                )
+            }
+            shot = locked_files.get(payload.screenshot_file_id)
             if shot is None or shot.status != "VERIFIED" or shot.category != "OPERATION_SCREENSHOT":
                 raise AppError(
                     "VALIDATION_ERROR", "发布截图必须是已校验的 OPERATION_SCREENSHOT", 422
                 )
+            shot.cleanup_after = None
             pub.screenshot_file_id = payload.screenshot_file_id
+            replaced_screenshot_id = old_screenshot_id
         event_action = "UPDATED"
         audit_action = "article_publication.updated"
         if (
@@ -294,6 +361,11 @@ def update_article_publication(
                     409,
                 ) from error
             raise
+        if replaced_screenshot_id is not None:
+            schedule_unreferenced_file(
+                db, replaced_screenshot_id, cleanup_after=now + DETACHED_RETENTION
+            )
+        synced_status = _sync_article_publication_status(db, article, actor_id=cur.id, now=now)
         db.add(
             ArticlePublicationEvent(
                 article_publication_id=pub.id,
@@ -302,12 +374,20 @@ def update_article_publication(
                     "actual_title": pub.actual_title,
                     "registration_status": pub.registration_status,
                     "verification_status": pub.verification_status,
+                    "article_status": article.status,
                 },
                 comment=payload.comment,
                 actor_id=cur.id,
                 created_at=now,
             )
         )
+        audit_facts: dict[str, object] = {
+            "registration_status": pub.registration_status,
+            "revision": pub.revision,
+            "article_status": article.status,
+        }
+        if synced_status is not None:
+            audit_facts["article_status_synced_to"] = synced_status
         append_audit(
             db,
             AuditEntry(
@@ -319,24 +399,18 @@ def update_article_publication(
                 request_id=request_id,
                 outcome=AuditOutcome.SUCCESS,
                 result_message="已更新文章发布台账记录",
-                details={
-                    "facts": {
-                        "registration_status": pub.registration_status,
-                        "revision": pub.revision,
-                    }
-                },
+                details={"facts": audit_facts},
             ),
         )
         db.commit()
-        article = db.get(Article, pub.article_id)
         names = _user_names(db, {pub.registered_by})
-        labels = _product_labels(db, {article.product_id} if article else set())
+        labels = _product_labels(db, {article.product_id})
         return _publication_out(
             pub,
             user_names=names,
-            article_title=article.title if article else None,
-            product_id=article.product_id if article else None,
-            product_label=labels.get(article.product_id) if article else None,
+            article_title=article.title,
+            product_id=article.product_id,
+            product_label=labels.get(article.product_id),
         )
 
 
@@ -353,7 +427,9 @@ def sync_verified_publication_to_ledger(
     url_info = normalize_citation_url(work.final_url)
     now = verification.created_at or datetime.now(UTC)
 
-    article = db.scalar(select(Article).where(Article.source_content_task_id == task.id))
+    article = db.scalar(
+        select(Article).where(Article.source_content_task_id == task.id).with_for_update()
+    )
     version = db.get(ContentVersion, work.content_version_id)
     assert version is not None
     if article is None:
@@ -448,6 +524,7 @@ def sync_verified_publication_to_ledger(
         )
         db.add(pub)
         db.flush()
+    _sync_article_publication_status(db, article, actor_id=actor.id, now=now)
     db.add(
         ArticlePublicationEvent(
             article_publication_id=pub.id,

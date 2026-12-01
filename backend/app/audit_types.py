@@ -244,6 +244,7 @@ AUDIT_FACT_KEYS: dict[AuditModule, frozenset[str]] = {
             "based_on_id",
             "content_version_id",
             "current_revision",
+            "job_id",
             "model_id",
             "origin_type",
             "product_id",
@@ -260,6 +261,8 @@ AUDIT_FACT_KEYS: dict[AuditModule, frozenset[str]] = {
     AuditModule.PUBLICATION: frozenset(
         {
             "article_id",
+            "article_status",
+            "article_status_synced_to",
             "assignee_id",
             "attachment_count",
             "auto_opened_issue_count",

@@ -20,6 +20,7 @@ from app.audit_types import AuditEntry, AuditModule, AuditOutcome
 from app.config import settings
 from app.errors import AppError, in_use, not_found
 from app.models.ai_generation import AIChannel, AIModel, GenerationJob
+from app.models.article_ai_jobs import ArticleAiDraftJob
 from app.models.articles import (
     Article,
     ArticleAiGenerationSnapshot,
@@ -190,6 +191,7 @@ def _user_business_reference_counts(
         ArticlePublication.verified_by,
         ArticlePublicationEvent.actor_id,
         ArticleAiGenerationSnapshot.created_by,
+        ArticleAiDraftJob.actor_id,
         FactVersion.created_by,
         FactVersion.approved_by,
         FactVersion.assignee_id,

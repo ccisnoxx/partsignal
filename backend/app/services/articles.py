@@ -103,9 +103,9 @@ def _article_out(
     *,
     product_labels: dict[uuid.UUID, str],
     user_names: dict[uuid.UUID, str],
-    pub_counts: dict[uuid.UUID, tuple[int, int]],
+    pub_counts: dict[uuid.UUID, tuple[int, int, int]],
 ) -> ArticleOut:
-    total_pub, verified_pub = pub_counts.get(article.id, (0, 0))
+    total_pub, verified_pub, removed_pub = pub_counts.get(article.id, (0, 0, 0))
     return ArticleOut(
         id=article.id,
         product_id=article.product_id,
@@ -128,12 +128,16 @@ def _article_out(
         source_content_version_id=article.source_content_version_id,
         publication_count=total_pub,
         verified_publication_count=verified_pub,
+        has_active_publication=total_pub > 0,
+        removed_publication_count=removed_pub,
         created_at=article.created_at,
         updated_at=article.updated_at,
     )
 
 
-def _pub_counts(db: Session, article_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+def _pub_counts(
+    db: Session, article_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, int, int]]:
     if not article_ids:
         return {}
     rows = db.execute(
@@ -146,11 +150,17 @@ def _pub_counts(db: Session, article_ids: list[uuid.UUID]) -> dict[uuid.UUID, tu
                 ArticlePublication.registration_status == "REGISTERED",
                 ArticlePublication.verification_status == "VERIFIED",
             ),
+            func.count(ArticlePublication.id).filter(
+                ArticlePublication.registration_status == "REMOVED"
+            ),
         )
         .where(ArticlePublication.article_id.in_(article_ids))
         .group_by(ArticlePublication.article_id)
     ).all()
-    return {aid: (int(total), int(verified)) for aid, total, verified in rows}
+    return {
+        aid: (int(total), int(verified), int(removed))
+        for aid, total, verified, removed in rows
+    }
 
 
 def list_articles(
@@ -292,6 +302,12 @@ def create_article(
         )
     if payload.origin_type != ArticleOriginType.EXTERNAL_AI and payload.external_model_name:
         raise AppError("VALIDATION_ERROR", "仅 EXTERNAL_AI 来源允许填写外部模型名称", 422)
+    if payload.status == ArticleStatus.PUBLISHED:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "新建文章时尚未登记发布记录，状态不能直接设为 PUBLISHED",
+            422,
+        )
     if not payload.body_markdown.strip():
         raise AppError("VALIDATION_ERROR", "文章正文不能为空", 422)
     with current_actor_command(db, actor, allowed=(AccountType.ADMIN, AccountType.ENGINEER)) as cur:
@@ -393,6 +409,22 @@ def update_article(
         if payload.target_keywords is not None:
             article.target_keywords = list(payload.target_keywords)
         if payload.status is not None:
+            if payload.status == ArticleStatus.PUBLISHED and article.status != "PUBLISHED":
+                active_pubs = int(
+                    db.scalar(
+                        select(func.count(ArticlePublication.id)).where(
+                            ArticlePublication.article_id == article.id,
+                            ArticlePublication.registration_status == "REGISTERED",
+                        )
+                    )
+                    or 0
+                )
+                if active_pubs == 0:
+                    raise AppError(
+                        "INVALID_STATE_TRANSITION",
+                        "文章当前没有活跃发布记录，请先登记发布 URL 后再设为已发布",
+                        409,
+                    )
             article.status = payload.status.value
         now = datetime.now(UTC)
         if content_changed:

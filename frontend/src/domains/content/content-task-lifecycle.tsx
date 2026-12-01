@@ -338,6 +338,10 @@ const blockerLabels = {
   GEO_INTERVENTION: 'GEO 干预归因记录',
   OPERATING_COST_ENTRY: '运营费用台账记录',
   CONTENT_CAMPAIGN: '内容活动',
+  PRODUCT_MATERIAL: '产品资料附件',
+  ARTICLE: '文章台账',
+  ARTICLE_AI_GENERATION: '文章 AI 生稿快照',
+  ARTICLE_AI_GENERATION_JOB: '文章 AI 生稿任务',
   USER_BUSINESS_HISTORY: '用户业务历史',
 } satisfies Record<DeletionBlocker['type'], string>;
 

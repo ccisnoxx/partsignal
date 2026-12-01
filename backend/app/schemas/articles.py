@@ -279,6 +279,8 @@ class ArticleOut(ContractModel):
     source_content_version_id: uuid.UUID | None
     publication_count: int = Field(ge=0)
     verified_publication_count: int = Field(ge=0)
+    has_active_publication: bool = False
+    removed_publication_count: int = Field(default=0, ge=0)
     created_at: datetime
     updated_at: datetime
 

@@ -437,6 +437,11 @@ export function ArticlesListPage({
                         已核验 {art.verified_publication_count}
                       </span>
                     )}
+                    {(art.removed_publication_count ?? 0) > 0 && (
+                      <span className="ml-1.5 text-xs text-text-muted">
+                        已移除 {art.removed_publication_count}
+                      </span>
+                    )}
                   </td>
                   <td className="whitespace-nowrap text-text-secondary">{art.owner_name || '—'}</td>
                   <td className="whitespace-nowrap text-xs text-text-muted tabular-nums">

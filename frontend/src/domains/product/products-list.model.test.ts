@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   formatExactProductTime,
   formatRelativeProductTime,
+  getProductDeletionBlockerLabel,
   productFactStatusRegistry,
   productWorkflowStageRegistry,
   resolveProductOverflowActions,
@@ -160,5 +161,9 @@ describe('Products list model', () => {
     expect(formatRelativeProductTime('2026-08-09T11:00:00Z', now)).toContain('1');
     expect(formatExactProductTime('2026-08-09T11:00:00Z')).toBeTruthy();
     expect(() => formatRelativeProductTime('invalid')).toThrow('非法时间');
+    expect(getProductDeletionBlockerLabel({ type: 'PRODUCT_MATERIAL', count: 1 })).toBe('产品资料附件');
+    expect(getProductDeletionBlockerLabel({ type: 'ARTICLE', count: 2 })).toBe('文章台账');
+    expect(getProductDeletionBlockerLabel({ type: 'ARTICLE_AI_GENERATION', count: 1 })).toBe('文章 AI 生稿快照');
+    expect(getProductDeletionBlockerLabel({ type: 'ARTICLE_AI_GENERATION_JOB', count: 1 })).toBe('文章 AI 生稿任务');
   });
 });

@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import delete, func, literal, select, union_all
+from sqlalchemy import String, and_, case, cast, delete, exists, func, literal, select, union_all
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
+import app.models as _all_models  # noqa: F401
 from app.audit import append_audit
 from app.audit_types import AuditEntry, AuditModule, AuditOutcome
+from app.db import Base
 from app.errors import AppError, in_use, not_found
+from app.models.article_ai_jobs import ArticleAiDraftJob
+from app.models.articles import Article, ArticleAiGenerationSnapshot, ProductMaterialAttachment
 from app.models.campaign import ContentCampaignProduct
 from app.models.content import ContentTask, ContentVersion
 from app.models.geo_analysis import GeoAnalysisFactVersion
@@ -156,6 +161,65 @@ def product_workflow(
     return ProductWorkflowStage.FACTS_EDITING, "SUBMIT_FACT_REVIEW"
 
 
+# 统一维护所有直接引用 products.id 的业务表外键，供列表/详情删除投影与 delete_product 共享。
+PRODUCT_DELETION_REFERENCES: tuple[tuple[type[Any], Any, str, str], ...] = (
+    (FactVersion, FactVersion.product_id, "FACT_VERSION", "事实版本"),
+    (ContentTask, ContentTask.product_id, "CONTENT_TASK", "内容任务"),
+    (GeoObservation, GeoObservation.product_id, "GEO_OBSERVATION", "GEO 观测"),
+    (GeoSubject, GeoSubject.product_id, "GEO_SUBJECT", "GEO 监测对象"),
+    (ContentCampaignProduct, ContentCampaignProduct.product_id, "CONTENT_CAMPAIGN", "内容活动"),
+    (
+        ProductMaterialAttachment,
+        ProductMaterialAttachment.product_id,
+        "PRODUCT_MATERIAL",
+        "产品资料附件",
+    ),
+    (Article, Article.product_id, "ARTICLE", "文章台账"),
+    (
+        ArticleAiGenerationSnapshot,
+        ArticleAiGenerationSnapshot.product_id,
+        "ARTICLE_AI_GENERATION",
+        "文章 AI 生稿快照",
+    ),
+    (
+        ArticleAiDraftJob,
+        ArticleAiDraftJob.product_id,
+        "ARTICLE_AI_GENERATION_JOB",
+        "文章 AI 生稿任务",
+    ),
+)
+
+
+def registered_product_reference_columns() -> frozenset[tuple[str, str]]:
+    """返回 PRODUCT_DELETION_REFERENCES 登记的 (表名, 列名) 集合。"""
+    return frozenset(
+        (model.__tablename__, col.key) for model, col, _, _ in PRODUCT_DELETION_REFERENCES
+    )
+
+
+def discover_product_foreign_keys() -> frozenset[tuple[str, str]]:
+    """从 SQLAlchemy metadata 枚举所有指向 products.id 的外键列。"""
+    discovered: set[tuple[str, str]] = set()
+    for table in Base.metadata.tables.values():
+        for fk in table.foreign_keys:
+            if fk.column.table.name == Product.__tablename__ and fk.column.name == "id":
+                discovered.add((table.name, fk.parent.name))
+    return frozenset(discovered)
+
+
+def assert_product_references_complete() -> None:
+    """校验 PRODUCT_DELETION_REFERENCES 与 metadata 外键严格一致，防止新增产品引用漏检。"""
+    registered = registered_product_reference_columns()
+    discovered = discover_product_foreign_keys()
+    missing = sorted(discovered - registered)
+    extra = sorted(registered - discovered)
+    if missing or extra:
+        raise RuntimeError(
+            "PRODUCT_DELETION_REFERENCES 与 SQLAlchemy products.id 外键不一致："
+            f"missing={missing} extra={extra}"
+        )
+
+
 def products_out(
     db: Session,
     products: list[Product],
@@ -168,26 +232,13 @@ def products_out(
         return []
     product_ids = [product.id for product in products]
     direct_references = union_all(
-        select(
-            FactVersion.product_id.label("resource_id"),
-            literal("FACT_VERSION").label("blocker_type"),
-        ).where(FactVersion.product_id.in_(product_ids)),
-        select(
-            ContentTask.product_id.label("resource_id"),
-            literal("CONTENT_TASK").label("blocker_type"),
-        ).where(ContentTask.product_id.in_(product_ids)),
-        select(
-            GeoObservation.product_id.label("resource_id"),
-            literal("GEO_OBSERVATION").label("blocker_type"),
-        ).where(GeoObservation.product_id.in_(product_ids)),
-        select(
-            GeoSubject.product_id.label("resource_id"),
-            literal("GEO_SUBJECT").label("blocker_type"),
-        ).where(GeoSubject.product_id.in_(product_ids)),
-        select(
-            ContentCampaignProduct.product_id.label("resource_id"),
-            literal("CONTENT_CAMPAIGN").label("blocker_type"),
-        ).where(ContentCampaignProduct.product_id.in_(product_ids)),
+        *(
+            select(
+                col.label("resource_id"),
+                literal(blocker_type).label("blocker_type"),
+            ).where(col.in_(product_ids))
+            for _, col, blocker_type, _ in PRODUCT_DELETION_REFERENCES
+        )
     ).subquery()
     reference_counts = {
         (resource_id, blocker_type): int(count)
@@ -230,13 +281,7 @@ def products_out(
     for product in products:
         blockers = [
             {"type": blocker_type, "count": count}
-            for blocker_type in (
-                "FACT_VERSION",
-                "CONTENT_TASK",
-                "GEO_OBSERVATION",
-                "GEO_SUBJECT",
-                "CONTENT_CAMPAIGN",
-            )
+            for _, _, blocker_type, _ in PRODUCT_DELETION_REFERENCES
             if (count := reference_counts.get((product.id, blocker_type), 0))
         ]
         actions = ["UPDATE"]
@@ -300,6 +345,70 @@ def product_out(
     )
 
 
+def _latest_fact_subquery() -> Any:
+    """每个产品按最大 version 定位最新事实版本，与 products_out 语义保持一致。"""
+    return (
+        select(
+            FactVersion.product_id.label("product_id"),
+            FactVersion.id.label("fact_id"),
+            FactVersion.status.label("status"),
+            FactVersion.body_markdown.label("body_markdown"),
+            FactVersion.classification.label("classification"),
+            FactVersion.source_reference.label("source_reference"),
+            FactVersion.verified_at.label("verified_at"),
+            FactVersion.applicable_region.label("applicable_region"),
+            FactVersion.content_restrictions.label("content_restrictions"),
+            FactVersion.approved_claims_summary.label("approved_claims_summary"),
+            FactVersion.created_at.label("created_at"),
+            FactVersion.approved_at.label("approved_at"),
+        )
+        .distinct(FactVersion.product_id)
+        .order_by(FactVersion.product_id.asc(), FactVersion.version.desc())
+        .subquery("latest_fact")
+    )
+
+
+def _product_workflow_stage_sql(latest_fact: Any) -> ColumnElement[str]:
+    """与 product_workflow 逐分支等价的 SQL 表达式，用于下推 workflow_stage 筛选。"""
+    has_pending = exists(
+        select(literal(1)).where(
+            FactVersion.product_id == Product.id,
+            FactVersion.status == "PENDING_REVIEW",
+        )
+    )
+    matches_latest = and_(
+        latest_fact.c.fact_id.is_not(None),
+        latest_fact.c.body_markdown == Product.facts_body_markdown,
+        latest_fact.c.classification == Product.facts_classification,
+        latest_fact.c.source_reference.is_not_distinct_from(Product.facts_source_reference),
+        latest_fact.c.verified_at.is_not_distinct_from(Product.facts_verified_at),
+        latest_fact.c.applicable_region.is_not_distinct_from(Product.facts_applicable_region),
+        latest_fact.c.content_restrictions.is_not_distinct_from(
+            Product.facts_content_restrictions
+        ),
+        latest_fact.c.approved_claims_summary.is_not_distinct_from(
+            Product.facts_approved_claims_summary
+        ),
+    )
+    return case(
+        (Product.status == "RETIRED", literal(ProductWorkflowStage.RETIRED.value)),
+        (
+            ~Product.facts_body_markdown.op("~")(r"[^[:space:]]"),
+            literal(ProductWorkflowStage.FACTS_EMPTY.value),
+        ),
+        (has_pending, literal(ProductWorkflowStage.FACT_REVIEW_PENDING.value)),
+        (
+            and_(matches_latest, latest_fact.c.status == "CHANGES_REQUESTED"),
+            literal(ProductWorkflowStage.FACT_CHANGES_REQUESTED.value),
+        ),
+        (
+            and_(matches_latest, latest_fact.c.status == "APPROVED"),
+            literal(ProductWorkflowStage.FACT_APPROVED.value),
+        ),
+        else_=literal(ProductWorkflowStage.FACTS_EDITING.value),
+    )
+
+
 def list_products(
     *,
     db: Session,
@@ -312,37 +421,80 @@ def list_products(
     workflow_stage: ProductWorkflowStage | None,
     now: datetime | None = None,
 ) -> ProductList:
-    """以单一批量投影完成产品列表筛选、排序和分页。"""
-    query = select(Product)
+    """将搜索、事实状态/流程筛选、排序、计数与分页下推至 SQL，仅投影当前页产品。"""
+    latest_fact = _latest_fact_subquery()
+    filters: list[ColumnElement[bool]] = []
     if search is not None and (term := search.strip()):
         escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         pattern = f"%{escaped}%"
-        query = query.where(
+        filters.append(
             Product.part_number.ilike(pattern, escape="\\")
             | Product.brand.ilike(pattern, escape="\\")
         )
-    projected = products_out(db, list(db.scalars(query)), can_delete=can_delete, now=now)
     if fact_status is not None:
-        projected = [item for item in projected if item.fact_status == fact_status]
+        fact_status_expr = func.coalesce(latest_fact.c.status, literal("NOT_ENTERED"))
+        filters.append(fact_status_expr == fact_status.value)
     if workflow_stage is not None:
-        projected = [item for item in projected if item.workflow_stage == workflow_stage]
+        filters.append(_product_workflow_stage_sql(latest_fact) == workflow_stage.value)
 
-    # ponytail: 当前规模先复用唯一业务投影；产品量实测造成压力时再下推 SQL read projection。
-    projected.sort(key=lambda item: str(item.id))
-    if sort in {ProductSort.MODEL_ASC, ProductSort.MODEL_DESC}:
-        projected.sort(
-            key=lambda item: (item.part_number.casefold(), item.brand.casefold()),
-            reverse=sort == ProductSort.MODEL_DESC,
+    count_query = (
+        select(func.count(Product.id))
+        .select_from(Product)
+        .outerjoin(latest_fact, latest_fact.c.product_id == Product.id)
+    )
+    if filters:
+        count_query = count_query.where(*filters)
+    total = int(db.scalar(count_query) or 0)
+    offset = (page - 1) * page_size
+    if total == 0 or offset >= total:
+        return ProductList(items=[], page=page, page_size=page_size, total=total)
+
+    page_query = select(Product).outerjoin(latest_fact, latest_fact.c.product_id == Product.id)
+    if filters:
+        page_query = page_query.where(*filters)
+
+    id_tie_breaker = cast(Product.id, String).asc()
+    if sort == ProductSort.MODEL_ASC:
+        page_query = page_query.order_by(
+            func.lower(Product.part_number).asc(),
+            func.lower(Product.brand).asc(),
+            id_tie_breaker,
+        )
+    elif sort == ProductSort.MODEL_DESC:
+        page_query = page_query.order_by(
+            func.lower(Product.part_number).desc(),
+            func.lower(Product.brand).desc(),
+            id_tie_breaker,
         )
     else:
-        projected.sort(
-            key=lambda item: item.updated_at,
-            reverse=sort == ProductSort.UPDATED_DESC,
+        review_activity = (
+            select(
+                FactVersion.product_id.label("product_id"),
+                func.max(FactReviewRecord.created_at).label("max_reviewed_at"),
+            )
+            .join(FactReviewRecord, FactReviewRecord.fact_version_id == FactVersion.id)
+            .group_by(FactVersion.product_id)
+            .subquery("review_activity")
         )
-    total = len(projected)
-    start = (page - 1) * page_size
+        page_query = page_query.outerjoin(
+            review_activity, review_activity.c.product_id == Product.id
+        )
+        effective_updated_at = func.greatest(
+            Product.updated_at,
+            func.coalesce(latest_fact.c.created_at, Product.updated_at),
+            func.coalesce(latest_fact.c.approved_at, Product.updated_at),
+            func.coalesce(review_activity.c.max_reviewed_at, Product.updated_at),
+        )
+        order_expr = (
+            effective_updated_at.desc()
+            if sort == ProductSort.UPDATED_DESC
+            else effective_updated_at.asc()
+        )
+        page_query = page_query.order_by(order_expr, id_tie_breaker)
+
+    page_products = list(db.scalars(page_query.offset(offset).limit(page_size)))
     return ProductList(
-        items=projected[start : start + page_size],
+        items=products_out(db, page_products, can_delete=can_delete, now=now),
         page=page,
         page_size=page_size,
         total=total,
@@ -601,60 +753,14 @@ def delete_product(
         raise not_found("产品")
     if product.revision != expected_revision:
         raise AppError("REVISION_CONFLICT", "产品已被其他请求修改", 409)
+    assert_product_references_complete()
     references = [
         (
-            "FACT_VERSION",
-            "事实版本",
-            int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(FactVersion)
-                    .where(FactVersion.product_id == product.id)
-                )
-                or 0
-            ),
-        ),
-        (
-            "CONTENT_TASK",
-            "内容任务",
-            int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(ContentTask)
-                    .where(ContentTask.product_id == product.id)
-                )
-                or 0
-            ),
-        ),
-        (
-            "GEO_OBSERVATION",
-            "GEO 观测",
-            int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(GeoObservation)
-                    .where(GeoObservation.product_id == product.id)
-                )
-                or 0
-            ),
-        ),
-        (
-            "GEO_SUBJECT", "GEO 监测对象",
-            db.execute(select(func.count()).select_from(GeoSubject)
-                       .where(GeoSubject.product_id == product.id)).scalar_one(),
-        ),
-        (
-            "CONTENT_CAMPAIGN",
-            "内容活动",
-            int(
-                db.scalar(
-                    select(func.count())
-                    .select_from(ContentCampaignProduct)
-                    .where(ContentCampaignProduct.product_id == product.id)
-                )
-                or 0
-            ),
-        ),
+            blocker_type,
+            label,
+            int(db.scalar(select(func.count()).select_from(model).where(col == product.id)) or 0),
+        )
+        for model, col, blocker_type, label in PRODUCT_DELETION_REFERENCES
     ]
     if any(count for _, _, count in references):
         raise in_use("PRODUCT_IN_USE", "产品", references)
@@ -673,7 +779,26 @@ def delete_product(
         ),
     )
     db.delete(product)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) == "23503":
+            db.rollback()
+            concurrent_refs = [
+                (
+                    blocker_type,
+                    label,
+                    int(
+                        db.scalar(select(func.count()).select_from(model).where(col == product_id))
+                        or 0
+                    ),
+                )
+                for model, col, blocker_type, label in PRODUCT_DELETION_REFERENCES
+            ]
+            if not any(count for _, _, count in concurrent_refs):
+                concurrent_refs = [("ARTICLE", "关联业务记录", 1)]
+            raise in_use("PRODUCT_IN_USE", "产品", concurrent_refs) from None
+        raise
 
 
 def delete_fact_version(

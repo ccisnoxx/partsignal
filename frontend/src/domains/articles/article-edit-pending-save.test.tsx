@@ -35,6 +35,8 @@ const baseArticle: ArticleDetail = {
   source_content_version_id: null,
   publication_count: 0,
   verified_publication_count: 0,
+  has_active_publication: false,
+  removed_publication_count: 0,
   created_at: '2026-11-29T08:00:00Z',
   updated_at: '2026-11-29T08:00:00Z',
   publications: [],

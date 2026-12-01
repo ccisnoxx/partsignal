@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
@@ -12,7 +13,11 @@ from app.config import settings
 from app.db import SessionLocal
 from app.models.geo_analysis import GeoAnalysisRevision
 from app.models.geo_analysis_worker import GeoAnalysisJob
-from app.models.geo_manual_collection import GeoManualPhase2Command, GeoManualSubmission
+from app.models.geo_manual_collection import (
+    TERMINAL_PHASE2_STATUSES,
+    GeoManualPhase2Command,
+    GeoManualSubmission,
+)
 from app.models.geo_runs import GeoObservationBatch, GeoObservationRun
 from app.schemas.geo_runs import GeoRunStatus
 from app.services import geo_analysis_execution as execution
@@ -37,7 +42,7 @@ def _pending_manual_submission_identity(db: Session, run_id: UUID) -> str | None
     return db.scalar(
         select(GeoManualPhase2Command.submission_identity_hash).where(
             GeoManualPhase2Command.run_id == run_id,
-            GeoManualPhase2Command.phase2_status != "COMPLETED",
+            GeoManualPhase2Command.phase2_status.not_in(TERMINAL_PHASE2_STATUSES),
         )
     )
 
@@ -53,13 +58,53 @@ def _has_unfinalized_manual_submission(db: Session, run_id: UUID) -> bool:
     )
     if not has_submission:
         return False
-    completed = db.scalar(
+    finalized = db.scalar(
         select(GeoManualPhase2Command.submission_identity_hash).where(
             GeoManualPhase2Command.run_id == run_id,
-            GeoManualPhase2Command.phase2_status == "COMPLETED",
+            GeoManualPhase2Command.phase2_status.in_(TERMINAL_PHASE2_STATUSES),
         )
     )
-    return completed is None
+    if finalized is not None:
+        return False
+    # 滚动升级窗口可能存在仅有 submission 而缺 command 的历史行：
+    # 仅阻断尚未完成分析的 COLLECTED/ANALYZING。
+    run_status = db.scalar(
+        select(GeoObservationRun.status).where(GeoObservationRun.id == run_id)
+    )
+    return run_status in {"COLLECTED", "ANALYZING"}
+
+
+def _ensure_legacy_manual_phase2_command(db: Session, run_id: UUID) -> str | None:
+    """兜底修复滚动升级窗口遗漏的 Phase 2 命令，使 COLLECTED 人工 Run 可安全收敛至 NEEDS_REVIEW。"""
+    sub_id = db.scalar(
+        select(GeoManualSubmission.identity_hash).where(GeoManualSubmission.run_id == run_id)
+    )
+    if sub_id is None:
+        return None
+    existing = db.scalar(
+        select(GeoManualPhase2Command.phase2_status).where(
+            GeoManualPhase2Command.run_id == run_id
+        )
+    )
+    if existing is not None:
+        return sub_id if existing not in TERMINAL_PHASE2_STATUSES else None
+    run_status = db.scalar(select(GeoObservationRun.status).where(GeoObservationRun.id == run_id))
+    if run_status != "COLLECTED":
+        return None
+    db.execute(
+        pg_insert(GeoManualPhase2Command)
+        .values(
+            submission_identity_hash=sub_id,
+            run_id=run_id,
+            inline_review_payload=None,
+            phase2_status="PENDING",
+            attempt_count=0,
+            request_id="legacy-worker-recovery",
+        )
+        .on_conflict_do_nothing()
+    )
+    db.commit()
+    return _pending_manual_submission_identity(db, run_id)
 
 
 def _run_manual_submission_finalizer(
@@ -201,6 +246,17 @@ def finish_failure(
         run.finished_at = now
         run.lease_token = run.lease_expires_at = None
         run.revision += 1
+        cmd = db.scalar(
+            select(GeoManualPhase2Command)
+            .where(GeoManualPhase2Command.run_id == run.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if cmd is not None and cmd.phase2_status not in TERMINAL_PHASE2_STATUSES:
+            # 租约过期导致 Run 终态 FAILED 时同步终结命令，避免阻断 /reanalyze。
+            cmd.phase2_status = "SUPERSEDED"
+            cmd.last_error_code = "ANALYSIS_EXPIRED_FAILED"
+            cmd.updated_at = now
     refresh_batch(db, batch, now)
 
 
@@ -272,6 +328,8 @@ def process_analysis_revision(analysis_id: UUID) -> None:
         manual_identity = (
             _pending_manual_submission_identity(db, run_id) if run_id is not None else None
         )
+        if manual_identity is None and run_id is not None:
+            manual_identity = _ensure_legacy_manual_phase2_command(db, run_id)
     if manual_identity is not None:
         _run_manual_submission_finalizer(manual_identity, run_id=run_id, analysis_id=analysis_id)
         return
@@ -306,6 +364,8 @@ def process_analysis_run(run_id: UUID) -> None:
         return
     with SessionLocal() as db:
         manual_identity = _pending_manual_submission_identity(db, run_id)
+        if manual_identity is None:
+            manual_identity = _ensure_legacy_manual_phase2_command(db, run_id)
     if manual_identity is not None:
         _run_manual_submission_finalizer(manual_identity, run_id=run_id)
         return

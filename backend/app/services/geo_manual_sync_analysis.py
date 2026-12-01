@@ -12,7 +12,11 @@ from sqlalchemy.orm import Session
 from app.errors import AppError, not_found
 from app.models.geo_analysis import GeoAnalysisRevision, GeoRunReview
 from app.models.geo_analysis_worker import GeoAnalysisJob
-from app.models.geo_manual_collection import GeoManualPhase2Command, GeoManualSubmission
+from app.models.geo_manual_collection import (
+    TERMINAL_PHASE2_STATUSES,
+    GeoManualPhase2Command,
+    GeoManualSubmission,
+)
 from app.models.geo_runs import GeoObservationBatch, GeoObservationRun
 from app.models.geo_surfaces import GeoCollectionProfile
 from app.models.identity import User
@@ -265,9 +269,42 @@ def finalize_manual_submission(
             profile_id=profile_id,
             submission_identity_hash=submission_identity_hash,
         )
-        if cmd.phase2_status == "COMPLETED":
+        if cmd.phase2_status in TERMINAL_PHASE2_STATUSES:
             snapshot = _snapshot_sync_outcome(db, run)
             db.rollback()
+            return snapshot
+
+        if run.status == "COMPLETED" and run.current_analysis_revision_id is not None:
+            now = database_now(db)
+            latest_review_id = db.scalar(
+                select(GeoRunReview.id)
+                .where(GeoRunReview.run_id == run.id)
+                .order_by(GeoRunReview.created_at.desc(), GeoRunReview.id.desc())
+                .limit(1)
+            )
+            cmd.phase2_status = "COMPLETED"
+            cmd.analysis_revision_id = run.current_analysis_revision_id
+            cmd.review_id = latest_review_id
+            cmd.attempt_count = max(cmd.attempt_count, 1)
+            cmd.last_error_code = None
+            cmd.updated_at = now
+            snapshot = _snapshot_sync_outcome(db, run)
+            db.commit()
+            return snapshot
+
+        if run.status in {"FAILED", "CANCELLED"}:
+            now = database_now(db)
+            if run.current_analysis_revision_id is not None:
+                cmd.phase2_status = "COMPLETED"
+                cmd.analysis_revision_id = run.current_analysis_revision_id
+                cmd.attempt_count = max(cmd.attempt_count, 1)
+                cmd.last_error_code = None
+            else:
+                cmd.phase2_status = "SUPERSEDED"
+                cmd.last_error_code = "RUN_ALREADY_TERMINAL"
+            cmd.updated_at = now
+            snapshot = _snapshot_sync_outcome(db, run)
+            db.commit()
             return snapshot
 
         if run.status == "NEEDS_REVIEW" and run.current_analysis_revision_id is not None:
@@ -319,9 +356,17 @@ def finalize_manual_submission(
         analysis_id = _find_pending_unclaimed_analysis_id(db, run.id)
         if analysis_id is None:
             db.rollback()
-            prepared_id, should_retry = _prepare_revision_in_rr(
-                db, run_id=run_id, profile_id=profile_id
-            )
+            try:
+                prepared_id, should_retry = _prepare_revision_in_rr(
+                    db, run_id=run_id, profile_id=profile_id
+                )
+            except Exception as exc:
+                _record_retryable_failure(
+                    db,
+                    submission_identity_hash=submission_identity_hash,
+                    error_code=_classify_error_code(exc),
+                )
+                raise
             if should_retry:
                 continue
             analysis_id = prepared_id
@@ -332,7 +377,7 @@ def finalize_manual_submission(
                 profile_id=profile_id,
                 submission_identity_hash=submission_identity_hash,
             )
-            if cmd.phase2_status == "COMPLETED":
+            if cmd.phase2_status in TERMINAL_PHASE2_STATUSES:
                 snapshot = _snapshot_sync_outcome(db, run)
                 db.rollback()
                 return snapshot
@@ -389,7 +434,7 @@ def finalize_manual_submission(
         profile_id=profile_id,
         submission_identity_hash=submission_identity_hash,
     )
-    if cmd.phase2_status == "COMPLETED":
+    if cmd.phase2_status in TERMINAL_PHASE2_STATUSES:
         snapshot = _snapshot_sync_outcome(db, run)
         db.rollback()
         return snapshot

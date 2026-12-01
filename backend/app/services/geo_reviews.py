@@ -11,6 +11,7 @@ from app.audit_types import AuditEntry, AuditModule, AuditOutcome
 from app.errors import AppError, not_found
 from app.models.geo_analysis import GeoAnalysisRevision, GeoClaimAssessment, GeoRunReview
 from app.models.geo_answers import GeoAnswerCitation
+from app.models.geo_manual_collection import TERMINAL_PHASE2_STATUSES, GeoManualPhase2Command
 from app.models.identity import User
 from app.schemas.geo_analysis import GeoReviewCorrectionPayload, GeoRunReviewOut
 from app.schemas.geo_reviews import GeoRunReviewCreated, GeoRunReviewRequest
@@ -89,6 +90,12 @@ def review_run(
             if locked is None:
                 raise not_found("GEO 运行")
             batch, run = locked
+            phase2_cmd = db.scalar(
+                select(GeoManualPhase2Command)
+                .where(GeoManualPhase2Command.run_id == run.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
             if run.current_analysis_revision_id is None:
                 raise AppError("GEO_ANALYSIS_NOT_AVAILABLE", "尚无当前成功分析可复核", 409)
             if run.current_analysis_revision_id != payload.analysis_revision_id:
@@ -127,6 +134,14 @@ def review_run(
             if run.status == "NEEDS_REVIEW":
                 run.status = run_transition(run_state(db, run), GeoRunStatus.COMPLETED).value
                 run.finished_at = now
+            if phase2_cmd is not None and phase2_cmd.phase2_status not in TERMINAL_PHASE2_STATUSES:
+                # 独立人工复核已完成该 Run，同步收敛 Phase 2 命令以免阻断 /reanalyze。
+                phase2_cmd.phase2_status = "COMPLETED"
+                phase2_cmd.analysis_revision_id = analysis.id
+                phase2_cmd.review_id = review.id
+                phase2_cmd.attempt_count = max(phase2_cmd.attempt_count, 1)
+                phase2_cmd.last_error_code = None
+                phase2_cmd.updated_at = now
             run.revision += 1
             refresh_batch(db, batch, now)
             append_audit(

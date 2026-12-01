@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StrictBool, field_validator
+from pydantic import AwareDatetime, Field, StrictBool, field_validator, model_validator
 
 from app.schemas.base import ContractModel
 from app.schemas.geo_analysis import GeoRecommendationKind
@@ -136,6 +136,26 @@ class GeoManualInlineReview(ContractModel):
         default_factory=list, max_length=200
     )
     comment: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def validate_unique_decisions(self) -> Self:
+        seen_subjects: set[UUID] = set()
+        for item in self.subject_decisions:
+            if item.subject_id in seen_subjects:
+                raise ValueError("subject_decisions 不能包含重复主体")
+            seen_subjects.add(item.subject_id)
+        seen_pairs: set[tuple[str, UUID]] = set()
+        confirmed_urls: set[str] = set()
+        for dec in self.citation_decisions:
+            pair = (dec.normalized_url, dec.article_publication_id)
+            if pair in seen_pairs:
+                raise ValueError("citation_decisions 不能包含重复引用归属决策")
+            seen_pairs.add(pair)
+            if dec.action == "CONFIRM":
+                if dec.normalized_url in confirmed_urls:
+                    raise ValueError("同一引用链接最多只能确认一篇我方发布记录")
+                confirmed_urls.add(dec.normalized_url)
+        return self
 
 
 class GeoManualFailRequest(ContractModel):

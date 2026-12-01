@@ -17,6 +17,7 @@ from app.models.geo_analysis import GeoRunReview
 from app.models.geo_answers import GeoAnswerCitation, GeoAnswerSnapshot
 from app.models.geo_files import FileRecord
 from app.models.geo_manual_collection import (
+    TERMINAL_PHASE2_STATUSES,
     GeoManualDraft,
     GeoManualPhase2Command,
     GeoManualSubmission,
@@ -403,11 +404,31 @@ def submit_manual_observation(
                 raise AppError("IDEMPOTENCY_CONFLICT", "同一幂等键不能用于不同提交内容或运行", 409)
             phase2_cmd = db.get(GeoManualPhase2Command, previous.identity_hash)
             result = _receipt(db, previous)
-            phase2_completed = (
-                phase2_cmd is not None and phase2_cmd.phase2_status == "COMPLETED"
+            phase2_finalized = (
+                phase2_cmd is not None and phase2_cmd.phase2_status in TERMINAL_PHASE2_STATUSES
             )
-            db.rollback()
-            if payload.inline_review is None or phase2_completed:
+            if phase2_cmd is None:
+                if (
+                    payload.inline_review is None
+                    or result.run_status
+                    in {GeoRunStatus.COMPLETED, GeoRunStatus.FAILED, GeoRunStatus.CANCELLED}
+                ):
+                    db.rollback()
+                    return result
+                db.add(
+                    GeoManualPhase2Command(
+                        submission_identity_hash=previous.identity_hash,
+                        run_id=previous.run_id,
+                        inline_review_payload=payload.inline_review.model_dump(mode="json"),
+                        phase2_status="PENDING",
+                        attempt_count=0,
+                        request_id=request_id,
+                    )
+                )
+                db.commit()
+            else:
+                db.rollback()
+            if payload.inline_review is None or phase2_finalized:
                 return result
             # 阶段 1 已冻结提交但持久化阶段 2 命令尚未终结：由唯一终结器幂等对账或续跑。
             return _finalize_sync_analysis(

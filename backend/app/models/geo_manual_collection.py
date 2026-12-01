@@ -110,12 +110,16 @@ class GeoManualSubmission(Base):
     )
 
 
+TERMINAL_PHASE2_STATUSES: tuple[str, str] = ("COMPLETED", "SUPERSEDED")
+
+
 class GeoManualPhase2Command(Base):
     __tablename__ = "geo_manual_phase2_commands"
     __table_args__ = (
         UniqueConstraint("run_id", name="uq_geo_manual_phase2_commands_run"),
         CheckConstraint(
-            "phase2_status IN ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED_RETRYABLE')",
+            "phase2_status IN "
+            "('PENDING', 'RUNNING', 'COMPLETED', 'FAILED_RETRYABLE', 'SUPERSEDED')",
             name=conv("ck_geo_manual_phase2_commands_status"),
         ),
         CheckConstraint(

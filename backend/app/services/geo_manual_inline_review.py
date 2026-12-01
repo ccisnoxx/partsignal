@@ -132,7 +132,7 @@ def apply_inline_citation_decisions(
             existing.confirmed_at = now
             existing.updated_at = now
             existing.revision += 1
-    db.flush()
+        db.flush()
 
 
 def build_inline_correction_payload(

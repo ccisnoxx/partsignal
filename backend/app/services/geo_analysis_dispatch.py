@@ -139,6 +139,11 @@ def redispatch_pending_analysis_revisions(
                     GeoManualPhase2Command.phase2_status.in_(["PENDING", "FAILED_RETRYABLE"]),
                     GeoObservationRun.status == "NEEDS_REVIEW",
                     GeoObservationRun.current_analysis_revision_id.is_not(None),
+                    (GeoManualPhase2Command.attempt_count == 0)
+                    | (
+                        GeoManualPhase2Command.updated_at
+                        <= clock - timedelta(seconds=settings.geo_pending_redispatch_seconds)
+                    ),
                 )
                 .order_by(GeoManualPhase2Command.updated_at, GeoManualPhase2Command.run_id)
                 .limit(settings.geo_recovery_batch_size)

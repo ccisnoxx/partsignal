@@ -70,4 +70,25 @@ describe('CommandPalette combobox accessibility and scroll management', () => {
     expect(mockSetMode).toHaveBeenCalledWith('dark');
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it('removes aria-activedescendant on empty filter, ignores IME Enter, and resets query on Cmd+K close', () => {
+    const onOpenChange = vi.fn();
+    render(<CommandPalette accountType="ENGINEER" onOpenChange={onOpenChange} open />);
+
+    const combobox = screen.getByRole('combobox', { name: '搜索页面或命令' }) as HTMLInputElement;
+
+    // IME 组合输入期间回车不得触发导航
+    fireEvent.keyDown(combobox, { key: 'Enter', isComposing: true, keyCode: 229 });
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    // 空筛选结果移除 aria-activedescendant 且外部 status 播报
+    fireEvent.change(combobox, { target: { value: '完全不存在的命令xyz' } });
+    expect(combobox.getAttribute('aria-activedescendant')).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent('未找到匹配「完全不存在的命令xyz」');
+
+    // Cmd+K 关闭应同步清空查询词
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(combobox.value).toBe('');
+  });
 });

@@ -289,7 +289,7 @@ describe('AppShell', () => {
     await screen.findByRole('button', { name: '打开快捷导航' });
     await user.keyboard('{Control>}k{/Control}');
 
-    const searchInput = await screen.findByRole('textbox', { name: '搜索页面或命令' });
+    const searchInput = await screen.findByRole('combobox', { name: '搜索页面或命令' });
     expect(screen.queryByRole('option', { name: /用户管理/ })).not.toBeInTheDocument();
 
     await user.type(searchInput, '文章与发布');

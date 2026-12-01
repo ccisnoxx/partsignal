@@ -121,24 +121,27 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
     }
   }, []);
 
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (!nextOpen) {
+        setQuery('');
+        setSelectedIndex(0);
+      }
+      onOpenChange(nextOpen);
+    },
+    [onOpenChange],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        onOpenChange(!open);
+        handleOpenChange(!open);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onOpenChange]);
-
-  function handleOpenChange(nextOpen: boolean) {
-    if (!nextOpen) {
-      setQuery('');
-      setSelectedIndex(0);
-    }
-    onOpenChange(nextOpen);
-  }
+  }, [open, handleOpenChange]);
 
   function executeEntry(entry: CommandEntry) {
     handleOpenChange(false);
@@ -163,6 +166,7 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent
         className="top-[18%] max-w-[36rem] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[36rem]"
+        initialFocus={inputRef}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">快捷导航与命令面板</DialogTitle>
@@ -188,12 +192,12 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
               if (event.key === 'ArrowDown') {
                 event.preventDefault();
                 if (filtered.length > 0) {
-                  setSelectedIndex((prev) => (prev + 1) % filtered.length);
+                  setSelectedIndex((safeIndex + 1) % filtered.length);
                 }
               } else if (event.key === 'ArrowUp') {
                 event.preventDefault();
                 if (filtered.length > 0) {
-                  setSelectedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
+                  setSelectedIndex((safeIndex - 1 + filtered.length) % filtered.length);
                 }
               } else if (event.key === 'Home') {
                 event.preventDefault();
@@ -206,6 +210,7 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                   setSelectedIndex(filtered.length - 1);
                 }
               } else if (event.key === 'Enter') {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 event.preventDefault();
                 if (activeEntry) executeEntry(activeEntry);
               }
@@ -221,18 +226,9 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
           </kbd>
         </div>
 
-        <div
-          aria-label="匹配命令列表"
-          className="max-h-[22rem] overflow-y-auto p-2"
-          id={listboxId}
-          role="listbox"
-        >
-          {grouped.length === 0 ? (
-            <p className="px-3 py-8 text-center text-xs text-text-muted">
-              未找到匹配「{query.trim()}」的页面或命令
-            </p>
-          ) : (
-            grouped.map(([group, items], groupIndex) => {
+        <div className="max-h-[22rem] overflow-y-auto p-2">
+          <div aria-label="匹配命令列表" id={listboxId} role="listbox">
+            {grouped.map(([group, items], groupIndex) => {
               const groupLabelId = `${listboxId}-group-${groupIndex}`;
               return (
                 <div
@@ -289,7 +285,16 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                   </div>
                 </div>
               );
-            })
+            })}
+          </div>
+          {grouped.length === 0 && (
+            <p
+              aria-live="polite"
+              className="px-3 py-8 text-center text-xs text-text-muted"
+              role="status"
+            >
+              未找到匹配「{query.trim()}」的页面或命令
+            </p>
           )}
         </div>
 

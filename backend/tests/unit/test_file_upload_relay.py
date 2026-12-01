@@ -4,16 +4,20 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
 import threading
 import uuid
+import zipfile
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import IO
 from unittest.mock import Mock
 
 import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -42,11 +46,26 @@ class MemoryStorage:
         self.fail_put = False
         self.fail_head = False
 
-    def put(self, key: str, data: bytes, *, content_type: str, sha256: str) -> None:
+    def put(
+        self,
+        key: str,
+        data: bytes | IO[bytes],
+        *,
+        content_type: str,
+        sha256: str,
+        size: int | None = None,
+    ) -> None:
         self.put_calls += 1
         if self.fail_put:
             raise StorageUnavailable("test-only upstream details must not appear")
-        self.objects[key] = (data, content_type, sha256)
+        if isinstance(data, bytes):
+            raw = data
+        else:
+            data.seek(0)
+            raw = data.read()
+        if size is not None:
+            assert len(raw) == size
+        self.objects[key] = (raw, content_type, sha256)
 
     def head(self, key: str, _expires_at: datetime) -> ObjectMetadata:
         if self.fail_head:
@@ -392,12 +411,19 @@ def test_upload_complete_abort_share_refreshing_row_lock_and_put_runs_off_loop(
     thread_observed: list[str] = []
     original_put = harness.storage.put
 
-    def put(key: str, data: bytes, *, content_type: str, sha256: str) -> None:
+    def put(
+        key: str,
+        data: bytes | IO[bytes],
+        *,
+        content_type: str,
+        sha256: str,
+        size: int | None = None,
+    ) -> None:
         with pytest.raises(RuntimeError, match="no running event loop"):
             asyncio.get_running_loop()
         thread_observed.append(threading.current_thread().name)
         assert harness.db.commit.call_count == 1
-        original_put(key, data, content_type=content_type, sha256=sha256)
+        original_put(key, data, content_type=content_type, sha256=sha256, size=size)
 
     monkeypatch.setattr(harness.storage, "put", put)
     assert client.put(harness.url, content=CONTENT, headers=harness.headers).status_code == 204
@@ -457,3 +483,103 @@ def test_evidence_transfer_accepts_the_full_50_mib_limit(
     response = client.put(harness.url, content=data, headers=harness.headers)
     assert response.status_code == 204
     assert len(harness.storage.objects[harness.file.object_key][0]) == 50 * 1024 * 1024
+
+
+def _make_image_bytes(fmt: str) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (4, 4), color=(12, 34, 56)).save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def _make_docx_bytes(entries: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in entries.items():
+            archive.writestr(name, content)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("content_type", "payload", "expected"),
+    [
+        ("image/png", _make_image_bytes("PNG"), 204),
+        ("image/png", b"<html>not-a-png</html>", 422),
+        ("image/jpeg", _make_image_bytes("JPEG"), 204),
+        ("image/jpeg", _make_image_bytes("PNG"), 422),
+        ("image/webp", _make_image_bytes("WEBP"), 204),
+        ("image/webp", b"RIFF1234WEBPcorrupt", 422),
+        ("application/pdf", b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n%%EOF\n", 204),
+        ("application/pdf", b"<html><script>alert(1)</script></html>", 422),
+        ("text/plain", b"hello\x00binary", 422),
+        ("text/markdown", b"\xff\xfeinvalid-utf8", 422),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _make_docx_bytes(
+                {
+                    "[Content_Types].xml": b"<Types/>",
+                    "word/document.xml": b"<document/>",
+                }
+            ),
+            204,
+        ),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _make_docx_bytes({"evil.txt": b"not-a-docx"}),
+            422,
+        ),
+        (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            _make_docx_bytes(
+                {
+                    "[Content_Types].xml": b"<Types/>",
+                    "word/document.xml": b"<document/>",
+                    "../escape.txt": b"boom",
+                }
+            ),
+            422,
+        ),
+    ],
+)
+def test_relay_enforces_magic_bytes_and_structure_validation(
+    relay: tuple[UploadHarness, TestClient],
+    content_type: str,
+    payload: bytes,
+    expected: int,
+) -> None:
+    harness, client = relay
+    harness.file.content_type = content_type
+    harness.file.size = len(payload)
+    harness.file.sha256 = hashlib.sha256(payload).hexdigest()
+    response = client.put(harness.url, content=payload, headers=harness.headers)
+    assert response.status_code == expected
+    if expected == 204:
+        assert harness.storage.put_calls == 1
+    else:
+        assert response.json()["error"]["code"] == "FILE_INTEGRITY_FAILED"
+        assert harness.storage.put_calls == 0
+
+
+def test_relay_spools_large_upload_without_materializing_bytes_in_router(
+    relay: tuple[UploadHarness, TestClient],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    harness, client = relay
+    observed_stream_types: list[tuple[bool, bool]] = []
+    original_put = harness.storage.put
+
+    def inspect_put(
+        key: str,
+        data: bytes | IO[bytes],
+        *,
+        content_type: str,
+        sha256: str,
+        size: int | None = None,
+    ) -> None:
+        observed_stream_types.append((isinstance(data, bytes), getattr(data, "_rolled", False)))
+        original_put(key, data, content_type=content_type, sha256=sha256, size=size)
+
+    monkeypatch.setattr(files_router, "UPLOAD_SPOOL_MAX_BYTES", 8)
+    monkeypatch.setattr(harness.storage, "put", inspect_put)
+    response = client.put(harness.url, content=CONTENT, headers=harness.headers)
+    assert response.status_code == 204
+    assert observed_stream_types == [(False, True)]

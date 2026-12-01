@@ -47,7 +47,7 @@ def test_detached_logo_gets_seven_day_retention_after_last_reference() -> None:
     now = datetime.now(UTC)
     file = file_record()
     db = Mock(spec=Session)
-    db.scalar.side_effect = [file, 0, 0, 0, 0, 0, 0, 0]
+    db.scalar.side_effect = [file, *(0 for _ in file_records.FILE_REFERENCES)]
     schedule_detached_platform_logo(db, file.id, now=now)
     assert file.cleanup_after == now + timedelta(days=7)
 
@@ -65,12 +65,12 @@ def test_cleanup_skips_referenced_verified_logo_and_clears_wrong_deadline() -> N
 
 
 def test_cleanup_reference_authority_uses_all_current_file_foreign_keys() -> None:
-    """删除权威只查询当前 head 的真实文件外键，包括原始回答和人工草稿的两项引用。"""
+    """删除权威只查询当前 head 的真实文件外键，覆盖平台、发布、GEO 与产品资料附件。"""
     db = Mock(spec=Session)
     db.scalar.return_value = 0
     assert not file_is_referenced(db, uuid.uuid4())
     queries = [str(call.args[0]) for call in db.scalar.call_args_list]
-    assert len(queries) == 7
+    assert len(queries) == 9
     assert "platform_profiles" in queries[0]
     assert "publication_attachments" in queries[1]
     assert "geo_observation_attachments" in queries[2]
@@ -78,6 +78,8 @@ def test_cleanup_reference_authority_uses_all_current_file_foreign_keys() -> Non
     assert "geo_answer_snapshots.screenshot_file_id" in queries[4]
     assert "geo_manual_drafts.raw_payload_file_id" in queries[5]
     assert "geo_manual_drafts.screenshot_file_id" in queries[6]
+    assert "product_material_attachments.file_id" in queries[7]
+    assert "article_publications.screenshot_file_id" in queries[8]
     assert all("evidences" not in query for query in queries)
 
 

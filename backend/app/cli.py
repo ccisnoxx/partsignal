@@ -19,6 +19,7 @@ from app.schemas.configuration import AIChannelCreate, AIChannelHeaderCreate, AI
 from app.security import hash_password
 from app.services.ai_configuration import bootstrap_production_ai_configuration
 from app.services.ai_provider import validate_header
+from app.services.file_records import assert_file_references_complete, find_referenced_deleted_files
 from app.services.generation_dispatch import generation_diagnostics
 from app.services.integrity import publication_integrity_issues
 
@@ -292,6 +293,10 @@ def main() -> None:
         "bootstrap-production-ai",
         help="从严格 stdin envelope 初始化 Production AI 配置",
     )
+    subparsers.add_parser(
+        "check-file-references",
+        help="校验 FileRecord 外键注册表完整性并扫描被误标删除的已引用文件",
+    )
     args = parser.parse_args()
     if args.command == "initialize-accounts":
         if not args.password:
@@ -325,6 +330,24 @@ def main() -> None:
         if exit_code:
             print("Production AI bootstrap 未完成。", file=sys.stderr)
             raise SystemExit(exit_code)
+    elif args.command == "check-file-references":
+        assert_file_references_complete()
+        with SessionLocal() as db:
+            damaged = find_referenced_deleted_files(db)
+        payload = [
+            {
+                "table_name": item.table_name,
+                "column_name": item.column_name,
+                "file_id": str(item.file_id),
+                "file_status": item.file_status,
+                "object_key": item.object_key,
+                "deleted_at": item.deleted_at.isoformat() if item.deleted_at else None,
+            }
+            for item in damaged
+        ]
+        print(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+        if damaged:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -48,9 +48,9 @@ def _repeatable_read(db: DbSession) -> None:
     responses=error_responses(401, 403, 404, 422),
 )
 def list_product_materials_route(
-    product_id: uuid.UUID, db: DbSession, _user: ReaderUser
+    product_id: uuid.UUID, db: DbSession, user: ReaderUser
 ) -> ProductMaterialAttachmentList:
-    return product_materials.list_product_materials(db, product_id)
+    return product_materials.list_product_materials(db, product_id, actor=user)
 
 
 @router.post(

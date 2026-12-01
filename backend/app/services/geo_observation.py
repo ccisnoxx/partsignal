@@ -73,6 +73,7 @@ from app.services.content_planning import (
     add_locked_content_task,
     lock_content_task_creation_resources,
 )
+from app.services.file_access_policy import can_actor_access_level
 from app.services.file_records import schedule_unreferenced_file
 from app.services.storage import get_evidence_storage
 
@@ -955,8 +956,10 @@ def _manual_observation_chain(
 def _geo_observation_detail_evidence(
     db: Session,
     observations: list[GeoObservation],
+    *,
+    actor: User,
 ) -> dict[uuid.UUID, list[GeoObservationDetailEvidence]]:
-    """一次读取各节点直接拥有的已验证证据，并统一签发短期地址。"""
+    """一次读取各节点直接拥有的已验证证据，按角色密级过滤后签发短期地址。"""
     evidence: dict[uuid.UUID, list[GeoObservationDetailEvidence]] = defaultdict(list)
     expires_at = datetime.now(UTC) + timedelta(seconds=settings.download_url_ttl_seconds)
     storage = get_evidence_storage()
@@ -972,6 +975,8 @@ def _geo_observation_detail_evidence(
                 "GEO 观测关联的证据文件不可读取",
                 409,
             )
+        if not can_actor_access_level(actor, file.access_level):
+            continue
         evidence[observation_id].append(
             GeoObservationDetailEvidence(
                 file=FileRecordOut.model_validate(file),
@@ -1020,7 +1025,7 @@ def get_geo_observation_detail(
             "GEO 观测关联的问题主题不存在",
             409,
         )
-    evidence = _geo_observation_detail_evidence(db, observations)
+    evidence = _geo_observation_detail_evidence(db, observations, actor=actor)
 
     if target.observation_kind == "MANUAL_ARTICLE_SEARCH":
         history: list[GeoObservationCorrectionHistoryItem] = []

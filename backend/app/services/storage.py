@@ -4,15 +4,35 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import IO, Protocol
 from urllib.parse import quote
 
 import httpx
 import oss2
 
 from app.config import settings
+from app.services.file_content_validation import content_disposition_for
+
+_UPLOAD_CHUNK_SIZE = 256 * 1024
+
+
+def _stream_size(stream: IO[bytes]) -> int:
+    stream.seek(0, 2)
+    size = stream.tell()
+    stream.seek(0)
+    return size
+
+
+def _iter_stream_chunks(stream: IO[bytes], chunk_size: int = _UPLOAD_CHUNK_SIZE) -> Iterator[bytes]:
+    stream.seek(0)
+    while True:
+        chunk = stream.read(chunk_size)
+        if not chunk:
+            break
+        yield chunk
 
 
 def sign_storage_request(operation: str, object_key: str, expires: int) -> str:
@@ -61,10 +81,11 @@ class EvidenceStorage(Protocol):
     def put(
         self,
         object_key: str,
-        data: bytes,
+        data: bytes | IO[bytes],
         *,
         content_type: str,
         sha256: str,
+        size: int | None = None,
     ) -> None: ...
 
     def delete(self, object_key: str) -> None: ...
@@ -119,20 +140,29 @@ class DevelopmentEvidenceStorage:
     def put(
         self,
         object_key: str,
-        data: bytes,
+        data: bytes | IO[bytes],
         *,
         content_type: str,
         sha256: str,
+        size: int | None = None,
     ) -> None:
-        """通过内部签名 URL 保存服务端已经校验的对象。"""
+        """通过内部签名 URL 流式保存服务端已经校验的对象。"""
         expires_at = datetime.now(UTC) + timedelta(seconds=60)
         url = signed_storage_url("upload", object_key, expires_at, internal=True)
+        headers = {"content-type": content_type, "x-meta-sha256": sha256}
+        if isinstance(data, bytes):
+            payload: bytes | Iterator[bytes] = data
+            headers["content-length"] = str(len(data))
+        else:
+            resolved_size = size if size is not None else _stream_size(data)
+            headers["content-length"] = str(resolved_size)
+            payload = _iter_stream_chunks(data)
         try:
             response = httpx.put(
                 url,
-                content=data,
-                headers={"content-type": content_type, "x-meta-sha256": sha256},
-                timeout=10,
+                content=payload,
+                headers=headers,
+                timeout=30,
             )
             response.raise_for_status()
         except (httpx.HTTPStatusError, httpx.RequestError) as error:
@@ -195,23 +225,28 @@ class AliyunOssEvidenceStorage:
     def put(
         self,
         object_key: str,
-        data: bytes,
+        data: bytes | IO[bytes],
         *,
         content_type: str,
         sha256: str,
+        size: int | None = None,
     ) -> None:
-        """保存后端已经校验的对象字节与完整性元数据。"""
+        """流式保存后端已经校验的对象字节、完整性元数据与安全下载头。"""
+        headers = {
+            "Content-Type": content_type,
+            "x-oss-meta-sha256": sha256,
+            # 私有权限随 PUT 原子写入，避免继承共享 Bucket 的公开 ACL。
+            "x-oss-object-acl": "private",
+        }
+        disposition = content_disposition_for(content_type)
+        if disposition is not None:
+            headers["Content-Disposition"] = disposition
+        if not isinstance(data, bytes):
+            data.seek(0)
+            if size is not None:
+                headers["Content-Length"] = str(size)
         try:
-            self.bucket.put_object(
-                object_key,
-                data,
-                # 私有权限随 PUT 原子写入，避免继承共享 Bucket 的公开 ACL。
-                headers={
-                    "Content-Type": content_type,
-                    "x-oss-meta-sha256": sha256,
-                    "x-oss-object-acl": "private",
-                },
-            )
+            self.bucket.put_object(object_key, data, headers=headers)
         except oss2.exceptions.OssError as error:
             raise StorageUnavailable("阿里云 OSS PUT 请求失败") from error
 

@@ -3,19 +3,22 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import logging
 import mimetypes
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import IO
 
 from sqlalchemy import false, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.db import SessionLocal
+from app.db import Base, SessionLocal
 from app.errors import AppError, not_found
+from app.models.articles import ArticlePublication, ProductMaterialAttachment
 from app.models.configuration import PlatformProfile
 from app.models.geo_answers import GeoAnswerSnapshot
 from app.models.geo_files import FileRecord, GeoObservationAttachment
@@ -24,6 +27,7 @@ from app.models.identity import User
 from app.models.publication import PublicationAttachment
 from app.schemas.geo_files import UploadInstruction, UploadIntent, UploadIntentCreate
 from app.schemas.publication import FileRecordOut
+from app.services.file_content_validation import measure_stream, validate_file_content
 from app.services.geo_ops_runtime import observe
 from app.services.storage import (
     EvidenceStorage,
@@ -44,9 +48,88 @@ FILE_REFERENCES = (
     (GeoAnswerSnapshot, GeoAnswerSnapshot.screenshot_file_id),
     (GeoManualDraft, GeoManualDraft.raw_payload_file_id),
     (GeoManualDraft, GeoManualDraft.screenshot_file_id),
+    (ProductMaterialAttachment, ProductMaterialAttachment.file_id),
+    (ArticlePublication, ArticlePublication.screenshot_file_id),
 )
 
 logger = logging.getLogger("partsignal.worker")
+
+
+@dataclass(frozen=True)
+class ReferencedDeletedFile:
+    """仍有业务外键引用但 FileRecord 已进入 DELETING/DELETED 的异常记录。"""
+
+    table_name: str
+    column_name: str
+    file_id: uuid.UUID
+    file_status: str
+    object_key: str
+    deleted_at: datetime | None
+
+
+def registered_file_reference_columns() -> frozenset[tuple[str, str]]:
+    """返回 FILE_REFERENCES 中显式登记的全部 (table_name, column_name) 外键列。"""
+    return frozenset((model.__tablename__, column.name) for model, column in FILE_REFERENCES)
+
+
+def discover_file_record_foreign_keys() -> frozenset[tuple[str, str]]:
+    """从 SQLAlchemy 共享 metadata 枚举全部指向 file_records.id 的外键列。"""
+    import app.models  # noqa: F401 - 确保所有 ORM 模型均已注册到 Base.metadata
+
+    discovered: set[tuple[str, str]] = set()
+    for table in Base.metadata.tables.values():
+        for fk in table.foreign_keys:
+            if fk.column.table.name == FileRecord.__tablename__ and fk.column.name == "id":
+                discovered.add((table.name, fk.parent.name))
+    return frozenset(discovered)
+
+
+def assert_file_references_complete() -> None:
+    """在清理与诊断前阻断未登记的新增外键，防止已引用对象被误判为孤儿。"""
+    discovered = discover_file_record_foreign_keys()
+    registered = registered_file_reference_columns()
+    missing = sorted(discovered - registered)
+    extra = sorted(registered - discovered)
+    if missing or extra:
+        raise RuntimeError(
+            "FILE_REFERENCES 与 SQLAlchemy file_records.id 外键不一致："
+            f"missing={missing}, extra={extra}"
+        )
+
+
+def find_referenced_deleted_files(db: Session) -> list[ReferencedDeletedFile]:
+    """只读扫描仍被业务表外键引用、但状态已变为 DELETING/DELETED 的文件记录。"""
+    assert_file_references_complete()
+    damaged: list[ReferencedDeletedFile] = []
+    seen: set[tuple[str, str, uuid.UUID]] = set()
+    for model, column in FILE_REFERENCES:
+        rows = db.execute(
+            select(
+                FileRecord.id,
+                FileRecord.status,
+                FileRecord.object_key,
+                FileRecord.deleted_at,
+            )
+            .join(model, column == FileRecord.id)
+            .where(FileRecord.status.in_(("DELETING", "DELETED")))
+            .order_by(FileRecord.deleted_at.asc().nullsfirst(), FileRecord.id.asc())
+        ).all()
+        for file_id, file_status, object_key, deleted_at in rows:
+            key = (model.__tablename__, column.name, file_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            damaged.append(
+                ReferencedDeletedFile(
+                    table_name=model.__tablename__,
+                    column_name=column.name,
+                    file_id=file_id,
+                    file_status=file_status,
+                    object_key=object_key,
+                    deleted_at=deleted_at,
+                )
+            )
+    return damaged
 
 
 @dataclass(frozen=True)
@@ -153,9 +236,15 @@ def prepare_file_upload(*, db: Session, file_id: uuid.UUID, actor: User) -> int:
 
 @observe("storage_write", "STORAGE")
 def upload_file_content(
-    *, db: Session, file_id: uuid.UUID, actor: User, data: bytes
+    *,
+    db: Session,
+    file_id: uuid.UUID,
+    actor: User,
+    data: bytes | IO[bytes],
+    actual_size: int | None = None,
+    actual_sha256: str | None = None,
 ) -> None:
-    """持行锁复核意图、校验实际字节并写入存储，仍由 HEAD complete 确认。"""
+    """持行锁复核意图、校验大小/哈希/文件魔数并流式写入存储，仍由 HEAD complete 确认。"""
     file = _pending_upload(
         db.scalar(
             select(FileRecord)
@@ -165,17 +254,29 @@ def upload_file_content(
         ),
         actor,
     )
-    if len(data) > min(file.size, MAX_SIZES[file.category]):
+    if isinstance(data, bytes):
+        size, digest = len(data), hashlib.sha256(data).hexdigest()
+        stream: IO[bytes] = io.BytesIO(data)
+    else:
+        stream = data
+        size, digest = (
+            (actual_size, actual_sha256)
+            if actual_size is not None and actual_sha256 is not None
+            else measure_stream(stream)
+        )
+    if size > min(file.size, MAX_SIZES[file.category]):
         raise AppError("VALIDATION_ERROR", "实际文件大小超过上传意图或类别限制", 413)
-    if len(data) != file.size or hashlib.sha256(data).hexdigest() != file.sha256:
+    if size != file.size or digest != file.sha256:
         raise AppError("FILE_INTEGRITY_FAILED", "实际文件大小或哈希与上传意图不一致", 422)
+    validate_file_content(stream, file.content_type)
     try:
         # PUT 全程持有此锁，使 complete、abort 和 SKIP LOCKED 清理不能复活已删除对象。
         get_evidence_storage().put(
             file.object_key,
-            data,
+            stream,
             content_type=file.content_type,
             sha256=file.sha256,
+            size=size,
         )
     except StorageUnavailable as error:
         raise AppError("DEPENDENCY_UNAVAILABLE", "对象存储暂时不可用，请稍后重试", 503) from error
@@ -289,6 +390,7 @@ def _claim_file_cleanup(
     unreferenced_before: datetime | None = None,
 ) -> list[tuple[uuid.UUID, str]]:
     """限批次声明无引用的到期文件，返回待删对象。"""
+    assert_file_references_complete()
     raw_file = (FileRecord.category == "EVIDENCE") & (FileRecord.content_type == "text/plain")
     unscheduled = (FileRecord.status == "VERIFIED") & FileRecord.cleanup_after.is_(None)
     query = (

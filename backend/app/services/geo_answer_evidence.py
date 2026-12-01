@@ -12,14 +12,20 @@ from app.config import settings
 from app.errors import AppError
 from app.models.geo_answers import GeoAnswerSnapshot
 from app.models.geo_files import FileRecord
+from app.models.identity import User
 from app.schemas.common import SignedUrl
 from app.schemas.geo_read_models import GeoRunEvidenceFile
+from app.services.file_access_policy import can_actor_access_level
 from app.services.geo_read_projections import incomplete
 from app.services.storage import StorageUnavailable, get_evidence_storage
 
 
 def answer_evidence_files(
-    db: Session, answers: Sequence[GeoAnswerSnapshot], as_of: datetime
+    db: Session,
+    answers: Sequence[GeoAnswerSnapshot],
+    as_of: datetime,
+    *,
+    actor: User | None = None,
 ) -> dict[UUID, list[GeoRunEvidenceFile]]:
     bindings: dict[UUID, list[tuple[UUID, Literal["SCREENSHOT", "RAW_PAYLOAD"]]]] = {
         answer.id: [
@@ -57,6 +63,8 @@ def answer_evidence_files(
                 or file.access_level not in {"INTERNAL", "RESTRICTED"}
             ):
                 raise AppError("FILE_INTEGRITY_FAILED", "原始证据文件当前不可安全访问", 409)
+            if actor is not None and not can_actor_access_level(actor, file.access_level):
+                continue
             try:
                 download = SignedUrl(
                     url=storage.download_url(file.object_key, expires_at), expires_at=expires_at

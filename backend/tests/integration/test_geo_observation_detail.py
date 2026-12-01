@@ -437,7 +437,9 @@ def test_geo_context_synthetic_defensive_boundaries(
                 )
             ],
         )
-        monkeypatch.setattr(geo_service, "_geo_observation_detail_evidence", lambda *_args: {})
+        monkeypatch.setattr(
+            geo_service, "_geo_observation_detail_evidence", lambda *_args, **_kwargs: {}
+        )
         synthetic_db.scalars = lambda _statement: []
     with pytest.raises(AppError) as error:
         if scenario == "output-type":

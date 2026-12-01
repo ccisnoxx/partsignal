@@ -361,7 +361,7 @@ def get_run(db: Session, *, run_id: UUID, actor: User) -> GeoRunDetail:
         citation_count=answer.citation_count if answer else 0,
         actor=actor,
     )
-    evidence = answer_evidence_files(db, [answer] if answer else [], as_of)
+    evidence = answer_evidence_files(db, [answer] if answer else [], as_of, actor=actor)
     run_value = projection.run_item(dict(row), profiles, actor)
     quality, navigation = quality_and_navigation(
         db, run_id=run_id, created_at=row["created_at"],

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import tempfile
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -17,6 +19,7 @@ from app.models.geo_files import FileRecord
 from app.schemas.common import SignedUrl
 from app.schemas.geo_files import UploadIntent, UploadIntentCreate
 from app.schemas.publication import FileRecordOut
+from app.services.file_access_policy import authorize_file_read
 from app.services.file_records import (
     abort_file_upload as abort_file_upload_command,
 )
@@ -35,6 +38,7 @@ from app.services.storage import get_evidence_storage
 router = APIRouter(prefix="/api/v1", tags=["files"])
 UploadUser = EngineerUser
 UPLOAD_RECEIVE_TIMEOUT_SECONDS = 120
+UPLOAD_SPOOL_MAX_BYTES = 4 * 1024 * 1024
 
 
 def file_out(file: FileRecord) -> FileRecordOut:
@@ -88,24 +92,35 @@ async def upload_file_content(
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().casefold()
     if content_type != "application/octet-stream":
         raise AppError("VALIDATION_ERROR", "传输类型必须为 application/octet-stream", 422)
-    data = bytearray()
-    try:
-        async with asyncio.timeout(UPLOAD_RECEIVE_TIMEOUT_SECONDS):
-            async for chunk in request.stream():
-                if len(data) + len(chunk) > size_limit:
-                    raise AppError("VALIDATION_ERROR", "实际文件大小超过上传意图或类别限制", 413)
-                data.extend(chunk)
-    except TimeoutError as error:
-        raise AppError("VALIDATION_ERROR", "文件接收超过 120 秒，请重新上传", 408) from error
-    except ClientDisconnect as error:
-        raise AppError("FILE_INTEGRITY_FAILED", "文件传输中断，字节未完整接收", 422) from error
-    await run_in_threadpool(
-        upload_file_content_command,
-        db=db,
-        file_id=file_id,
-        actor=uploader,
-        data=bytes(data),
-    )
+    hasher = hashlib.sha256()
+    total_size = 0
+    with tempfile.SpooledTemporaryFile(max_size=UPLOAD_SPOOL_MAX_BYTES, mode="w+b") as spooled:
+        try:
+            async with asyncio.timeout(UPLOAD_RECEIVE_TIMEOUT_SECONDS):
+                async for chunk in request.stream():
+                    if not chunk:
+                        continue
+                    if total_size + len(chunk) > size_limit:
+                        raise AppError(
+                            "VALIDATION_ERROR", "实际文件大小超过上传意图或类别限制", 413
+                        )
+                    total_size += len(chunk)
+                    hasher.update(chunk)
+                    await run_in_threadpool(spooled.write, chunk)
+        except TimeoutError as error:
+            raise AppError("VALIDATION_ERROR", "文件接收超过 120 秒，请重新上传", 408) from error
+        except ClientDisconnect as error:
+            raise AppError("FILE_INTEGRITY_FAILED", "文件传输中断，字节未完整接收", 422) from error
+        spooled.seek(0)
+        await run_in_threadpool(
+            upload_file_content_command,
+            db=db,
+            file_id=file_id,
+            actor=uploader,
+            data=spooled,
+            actual_size=total_size,
+            actual_sha256=hasher.hexdigest(),
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -134,10 +149,11 @@ def complete_file_upload(
     responses=error_responses(401, 403, 404, 422),
     operation_id="getFileRecord",
 )
-def get_file_record(file_id: uuid.UUID, db: DbSession, _user: ReaderUser) -> FileRecordOut:
+def get_file_record(file_id: uuid.UUID, db: DbSession, user: ReaderUser) -> FileRecordOut:
     file = db.get(FileRecord, file_id)
     if file is None:
         raise not_found("文件记录")
+    authorize_file_read(db, file=file, actor=user)
     return file_out(file)
 
 
@@ -166,13 +182,20 @@ def abort_file_upload(
     responses=error_responses(401, 403, 404, 409, 422),
     operation_id="getFileDownloadUrl",
 )
-def get_file_download_url(file_id: uuid.UUID, db: DbSession, _user: ReaderUser) -> SignedUrl:
+def get_file_download_url(
+    file_id: uuid.UUID,
+    response: Response,
+    db: DbSession,
+    user: ReaderUser,
+) -> SignedUrl:
     file = db.get(FileRecord, file_id)
     if file is None:
         raise not_found("文件记录")
+    authorize_file_read(db, file=file, actor=user)
     if file.status != "VERIFIED":
         raise AppError("FILE_INTEGRITY_FAILED", "只有 VERIFIED 文件可以下载", 409)
     expires_at = datetime.now(UTC) + timedelta(seconds=settings.download_url_ttl_seconds)
+    response.headers["Cache-Control"] = "no-store"
     return SignedUrl(
         url=get_evidence_storage().download_url(file.object_key, expires_at),
         expires_at=expires_at,

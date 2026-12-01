@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -21,9 +22,13 @@ from app.schemas.articles import (
 )
 from app.schemas.common import AccountType
 from app.services.current_actor import current_actor_command
+from app.services.file_access_policy import can_actor_access_level
+from app.services.file_records import DETACHED_RETENTION, schedule_unreferenced_file
 
 
-def list_product_materials(db: Session, product_id: uuid.UUID) -> ProductMaterialAttachmentList:
+def list_product_materials(
+    db: Session, product_id: uuid.UUID, *, actor: User | None = None
+) -> ProductMaterialAttachmentList:
     if db.get(Product, product_id) is None:
         raise not_found("产品")
     rows = db.execute(
@@ -45,6 +50,7 @@ def list_product_materials(db: Session, product_id: uuid.UUID) -> ProductMateria
                 created_at=att.created_at,
             )
             for att, file_rec in rows
+            if actor is None or can_actor_access_level(actor, file_rec.access_level)
         ]
     )
 
@@ -61,7 +67,12 @@ def attach_product_material(
         product = db.scalar(select(Product).where(Product.id == product_id).with_for_update())
         if product is None:
             raise not_found("产品")
-        file_rec = db.get(FileRecord, payload.file_id)
+        file_rec = db.scalar(
+            select(FileRecord)
+            .where(FileRecord.id == payload.file_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
         if file_rec is None:
             raise not_found("资料文件")
         if file_rec.status != "VERIFIED" or file_rec.category not in {
@@ -73,6 +84,7 @@ def attach_product_material(
                 "仅已校验的 PRODUCT_DATASHEET 或 EVIDENCE 文件可关联为产品资料",
                 422,
             )
+        file_rec.cleanup_after = None
         existing = db.get(ProductMaterialAttachment, (product.id, file_rec.id))
         if existing is not None:
             existing.display_label = payload.display_label or file_rec.original_filename
@@ -126,6 +138,10 @@ def detach_product_material(
         if att is None:
             raise not_found("产品资料附件")
         db.delete(att)
+        db.flush()
+        schedule_unreferenced_file(
+            db, file_id, cleanup_after=datetime.now(UTC) + DETACHED_RETENTION
+        )
         append_audit(
             db,
             AuditEntry(

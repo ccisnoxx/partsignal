@@ -1,5 +1,5 @@
 import type { components } from '@/shared/api/generated/schema';
-import { formatDateInTimeZone } from '@/shared/lib/business-time';
+import { formatDateInTimeZone, formatDateTimeLocalInTimeZone } from '@/shared/lib/business-time';
 
 export type PromptCategory = components['schemas']['GeoPromptCategory'];
 export type RunStatus = components['schemas']['GeoRunStatus'];
@@ -69,4 +69,50 @@ export function createDirectObservationIdempotencyKey(): string {
 export function buildPreviewFingerprint(answerText: string, urls: readonly string[]): string {
   const normalizedUrls = Array.from(new Set(urls.map((u) => u.trim()).filter(Boolean))).sort();
   return JSON.stringify({ answer: answerText, urls: normalizedUrls });
+}
+
+export type InitialCaptureDraftFields = {
+  answerText: string;
+  collectedAt: string;
+  webSearch: 'UNKNOWN' | 'YES' | 'NO';
+  citStatus: 'COMPLETE' | 'NONE' | 'PARTIAL' | 'UNKNOWN';
+  missingReason: string;
+  citationsText: string;
+  screenshotFileId: string | null;
+};
+
+/**
+ * 将服务端持久化的草稿投影为录入表单初始值，避免携带 draft_revision 时静默覆盖已有草稿。
+ */
+export function extractInitialCaptureDraft(
+  draftOut: components['schemas']['GeoManualDraftOut'] | null | undefined,
+): InitialCaptureDraftFields {
+  if (!draftOut) {
+    return {
+      answerText: '',
+      collectedAt: formatDateTimeLocalInTimeZone(new Date()),
+      webSearch: 'YES',
+      citStatus: 'NONE',
+      missingReason: '',
+      citationsText: '',
+      screenshotFileId: null,
+    };
+  }
+  const d = draftOut.draft;
+  const citations = d.citations ?? [];
+  const webSearch: 'UNKNOWN' | 'YES' | 'NO' =
+    d.web_search_observed === true ? 'YES' : d.web_search_observed === false ? 'NO' : 'UNKNOWN';
+  const citStatus =
+    d.citation_observation?.status ?? (citations.length > 0 ? 'COMPLETE' : 'NONE');
+  return {
+    answerText: d.answer_text ?? '',
+    collectedAt: d.collected_at
+      ? formatDateTimeLocalInTimeZone(new Date(d.collected_at))
+      : formatDateTimeLocalInTimeZone(new Date()),
+    webSearch,
+    citStatus,
+    missingReason: d.citation_observation?.missing_reason ?? '',
+    citationsText: citations.map((c) => c.original_url).join('\n'),
+    screenshotFileId: d.screenshot_file_id ?? null,
+  };
 }

@@ -99,6 +99,9 @@ export function DailyChecklistRunEntryPage({ runId, csrfToken, onReturnToCheckli
     const err = contextQuery.error;
     const isTerminalOrConflict =
       err instanceof ChecklistApiError && (err.status === 409 || err.status === 404);
+    const isNonRetryable =
+      isTerminalOrConflict
+      || (err instanceof ChecklistApiError && (err.status === 422 || err.status === 403));
     const errorText = err instanceof Error ? err.message : '无法加载该人工录入任务';
 
     return (
@@ -116,7 +119,7 @@ export function DailyChecklistRunEntryPage({ runId, csrfToken, onReturnToCheckli
         <InlineBanner
           actions={(
             <div className="flex flex-wrap gap-2">
-              {!isTerminalOrConflict && (
+              {!isNonRetryable && (
                 <Button
                   onClick={() => void contextQuery.refetch()}
                   size="sm"
@@ -155,11 +158,17 @@ export function DailyChecklistRunEntryPage({ runId, csrfToken, onReturnToCheckli
           ），正式提交将被服务端拒绝，请先在采集配置中解除阻断。
         </InlineBanner>
       )}
+      {ctx.draft && (
+        <InlineBanner role="status" tone="info">
+          已从服务端恢复先前保存的草稿（修订 v{ctx.draft.draft_revision}），可继续核对编辑后正式提交。
+        </InlineBanner>
+      )}
       <DailyChecklistCapture
         csrfToken={csrfToken}
         expectedDraftRevision={ctx.draft_revision}
+        initialDraft={ctx.draft}
         item={item}
-        key={ctx.run_id}
+        key={`${ctx.run_id}:${ctx.draft_revision}`}
         onClose={() => onReturnToChecklist()}
         onCompleted={handleCompleted}
       />

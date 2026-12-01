@@ -189,7 +189,7 @@ export function DailyChecklistScreenshotField({
               actions={(
                 <div className="flex flex-wrap gap-1.5">
                   <Button
-                    disabled={inFlight}
+                    disabled={disabled || inFlight}
                     onClick={() => void handleRetryCandidate()}
                     size="xs"
                     type="button"
@@ -210,7 +210,7 @@ export function DailyChecklistScreenshotField({
                     选择其他截图
                   </Button>
                   <Button
-                    disabled={inFlight}
+                    disabled={disabled || inFlight}
                     onClick={() => void handleAbandonCandidate()}
                     size="xs"
                     type="button"

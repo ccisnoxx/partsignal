@@ -35,7 +35,29 @@ describe('DailyChecklistRunEntryPage (P2-3 recoverable URL entry)', () => {
             run_revision: 0,
             require_screenshot: false,
             draft_revision: 2,
-            draft: null,
+            draft: {
+              run_id: runId,
+              draft_revision: 2,
+              updated_by: '99999999-9999-4999-8999-999999999999',
+              updated_at: '2026-11-29T11:55:00Z',
+              draft: {
+                answer_text: '先前保存的草稿回答内容。',
+                answer_format: 'TEXT',
+                web_search_observed: true,
+                raw_payload_summary: {},
+                raw_payload_file_id: null,
+                screenshot_file_id: null,
+                citations: [
+                  {
+                    original_url: 'https://example.com/draft-cite',
+                    position: 1,
+                    extraction_source: 'MANUAL',
+                  },
+                ],
+                citation_observation: { status: 'COMPLETE', missing_reason: null },
+                collected_at: '2026-11-29T11:50:00Z',
+              },
+            },
             collection_blockers: [],
             input_snapshot: {
               schema_version: 1,
@@ -140,10 +162,14 @@ describe('DailyChecklistRunEntryPage (P2-3 recoverable URL entry)', () => {
 
     expect(await screen.findByText('历史补录：低功耗工业运放有哪些推荐品牌？')).toBeTruthy();
     expect(screen.getByText(/豆包 · 豆包历史补录配置/)).toBeTruthy();
+    expect(screen.getByText(/已从服务端恢复先前保存的草稿（修订 v2）/)).toBeTruthy();
+    expect((screen.getByLabelText(/实际回答原文/) as HTMLTextAreaElement).value).toBe(
+      '先前保存的草稿回答内容。',
+    );
+    expect((screen.getByLabelText(/引用 URL/) as HTMLTextAreaElement).value).toContain(
+      'https://example.com/draft-cite',
+    );
 
-    fireEvent.change(screen.getByLabelText(/实际回答原文/), {
-      target: { value: '推荐关注 PartSignal 低功耗运放系列。' },
-    });
     fireEvent.click(screen.getByRole('button', { name: '保存为待判断' }));
 
     await waitFor(() => expect(onReturn).toHaveBeenCalledWith('NEEDS_REVIEW'));
@@ -151,7 +177,9 @@ describe('DailyChecklistRunEntryPage (P2-3 recoverable URL entry)', () => {
       ([path]) => path === '/api/v1/geo/observation-runs/{run_id}/manual-submit',
     );
     expect(submitCall).toBeTruthy();
-    expect((submitCall![1] as { body: { expected_draft_revision: number } }).body.expected_draft_revision).toBe(2);
+    const body = (submitCall![1] as { body: { expected_draft_revision: number; answer_text: string } }).body;
+    expect(body.expected_draft_revision).toBe(2);
+    expect(body.answer_text).toBe('先前保存的草稿回答内容。');
   });
 
   it('shows clear terminal notice when refreshing a run that was already submitted (409)', async () => {
@@ -177,5 +205,25 @@ describe('DailyChecklistRunEntryPage (P2-3 recoverable URL entry)', () => {
     expect(screen.queryByRole('button', { name: '重试加载' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: '返回今日监测' })[0]!);
     expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides retry button on non-retryable 422 invalid runId error', async () => {
+    mockGet.mockResolvedValue({
+      data: undefined,
+      error: { error: { code: 'VALIDATION_ERROR', message: '无效的运行编号' } },
+      response: new Response(null, { status: 422 }),
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <DailyChecklistRunEntryPage
+          csrfToken="csrf-token-123456789012345678901234"
+          onReturnToChecklist={vi.fn()}
+          runId="not-a-uuid"
+        />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText(/无效的运行编号/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '重试加载' })).toBeNull();
   });
 });

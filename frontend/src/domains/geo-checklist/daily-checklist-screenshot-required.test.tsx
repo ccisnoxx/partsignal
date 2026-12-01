@@ -869,4 +869,68 @@ describe('DailyChecklistCapture screenshot contract & stable idempotency key', (
     view.unmount();
     await waitFor(() => expect(abortedIds).toEqual([pendingFileId]));
   });
+
+  it('treats 404 on abort and status lookup as already gone so user can abandon failed upload instead of deadlocking', async () => {
+    const expiredId = '99999999-9999-4999-8999-999999999999';
+    mockTransferFile.mockRejectedValueOnce(new Error('上传中断'));
+    mockGet.mockResolvedValue({
+      data: undefined,
+      error: { error: { code: 'NOT_FOUND', message: '文件不存在' } },
+      response: new Response(null, { status: 404 }),
+    });
+    mockPost.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/files/upload-intents') {
+        return {
+          data: {
+            file: {
+              id: expiredId,
+              category: 'OPERATION_SCREENSHOT',
+              access_level: 'INTERNAL',
+              original_filename: 'expired.png',
+              content_type: 'image/png',
+              size: 64,
+              sha256: 'a'.repeat(64),
+              status: 'PENDING',
+              created_at: '2026-11-29T08:00:00Z',
+            },
+            upload_url: 'http://127.0.0.1:19001/upload/expired',
+            upload_method: 'PUT',
+            upload_headers: {},
+            expires_at: '2026-11-29T09:00:00Z',
+          },
+          response: new Response(null, { status: 201 }),
+        };
+      }
+      if (path === '/api/v1/files/{file_id}/abort') {
+        return {
+          data: undefined,
+          error: { error: { code: 'NOT_FOUND', message: '上传意图已过期清理' } },
+          response: new Response(null, { status: 404 }),
+        };
+      }
+      return { data: null, response: new Response(null, { status: 404 }) };
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <DailyChecklistCapture
+          csrfToken="csrf-token-123456789012345678901234"
+          item={screenshotItem}
+          onClose={vi.fn()}
+          onCompleted={vi.fn().mockResolvedValue(undefined)}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText('上传观测现场截图'), {
+      target: { files: [new File([new Uint8Array([1, 2])], 'expired.png', { type: 'image/png' })] },
+    });
+    expect(await screen.findByText(/上传中断/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '放弃上传' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: '放弃上传' })).toBeNull();
+    });
+  });
 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { sha256File, transferFile } from '@/shared/api/file-transfer';
 import type { components } from '@/shared/api/generated/schema';
 import {
+  ChecklistApiError,
   abortChecklistFileUpload,
   completeChecklistFileUpload,
   createChecklistScreenshotIntent,
@@ -63,10 +64,19 @@ async function abortIntentIfNeeded(intentId: string, csrfToken: string): Promise
       throw new Error('服务端尚未确认中止上一次截图上传');
     }
   } catch (abortErr) {
-    // 若服务端已提前终结该上传意图，按权威状态放行，避免流程卡死。
-    const canonical = await getChecklistFileRecord(intentId).catch(() => null);
-    if (canonical && canonical.status !== 'PENDING') {
+    // 404 说明该 PENDING 意图已被清理或不存在，视为已终结放行，防止全操作死锁。
+    if (abortErr instanceof ChecklistApiError && abortErr.status === 404) {
       return;
+    }
+    try {
+      const canonical = await getChecklistFileRecord(intentId);
+      if (canonical.status !== 'PENDING') {
+        return;
+      }
+    } catch (lookupErr) {
+      if (lookupErr instanceof ChecklistApiError && lookupErr.status === 404) {
+        return;
+      }
     }
     throw abortErr instanceof Error ? abortErr : new Error('中止未完成截图上传失败');
   }
@@ -295,7 +305,7 @@ export function useDailyChecklistScreenshot({
   }
 
   async function handleRetryCandidate() {
-    if (!candidateScreenshot || !csrfToken || inFlight) return;
+    if (disabled || !candidateScreenshot || !csrfToken || inFlight) return;
     // 意图尚未创建，或字节传输未完成（transferFile 失败）：先中止旧意图，再基于本地 File 重建意图并重新传输。
     if (!candidateScreenshot.uploadIntentId || !candidateScreenshot.transferred) {
       await runUpload(candidateScreenshot.file);
@@ -345,7 +355,7 @@ export function useDailyChecklistScreenshot({
   }
 
   async function handleAbandonCandidate() {
-    if (!candidateScreenshot || inFlight) return;
+    if (disabled || !candidateScreenshot || inFlight) return;
     setValidationError(null);
 
     if (!candidateScreenshot.uploadIntentId) {

@@ -11,19 +11,20 @@ import { Panel } from '@/design-system/workspace/panel';
 import type { components } from '@/shared/api/generated/schema';
 import {
   BUSINESS_TIMEZONE_LABEL,
-  formatDateTimeLocalInTimeZone,
   parseBusinessDateTimeLocalToIso,
 } from '@/shared/lib/business-time';
 import {
   previewManualObservation,
   submitManualObservation,
   type DailyChecklistItem,
+  type ManualEntryContext,
   type ManualPreviewOut,
   type RunStatus,
 } from './daily-checklist.api';
 import {
   buildPreviewFingerprint,
   createStableManualIdempotencyKey,
+  extractInitialCaptureDraft,
   promptCategoryLabels,
 } from './daily-checklist.model';
 import { DailyChecklistFailDialog } from './daily-checklist-fail-dialog';
@@ -40,6 +41,7 @@ type Props = {
   item: DailyChecklistItem;
   csrfToken: string | null;
   expectedDraftRevision?: number;
+  initialDraft?: ManualEntryContext['draft'];
   onCompleted: (finalStatus: RunStatus) => Promise<void>;
   onClose: () => void;
 };
@@ -58,17 +60,23 @@ export function DailyChecklistCapture({
   item,
   csrfToken,
   expectedDraftRevision = 0,
+  initialDraft,
   onCompleted,
   onClose,
 }: Props) {
-  const [answerText, setAnswerText] = useState('');
+  const [initialFields] = useState(() => extractInitialCaptureDraft(initialDraft));
+  const [answerText, setAnswerText] = useState(initialFields.answerText);
   const [actualPrompt, setActualPrompt] = useState('');
-  const [collectedAt, setCollectedAt] = useState(() => formatDateTimeLocalInTimeZone(new Date()));
-  const [webSearch, setWebSearch] = useState<'UNKNOWN' | 'YES' | 'NO'>('YES');
-  const [citStatus, setCitStatus] = useState<'COMPLETE' | 'NONE' | 'PARTIAL' | 'UNKNOWN'>('NONE');
-  const [missingReason, setMissingReason] = useState('');
-  const [citationsText, setCitationsText] = useState('');
-  const [screenshotFileId, setScreenshotFileId] = useState<string | null>(null);
+  const [collectedAt, setCollectedAt] = useState(initialFields.collectedAt);
+  const [webSearch, setWebSearch] = useState<'UNKNOWN' | 'YES' | 'NO'>(initialFields.webSearch);
+  const [citStatus, setCitStatus] = useState<'COMPLETE' | 'NONE' | 'PARTIAL' | 'UNKNOWN'>(
+    initialFields.citStatus,
+  );
+  const [missingReason, setMissingReason] = useState(initialFields.missingReason);
+  const [citationsText, setCitationsText] = useState(initialFields.citationsText);
+  const [screenshotFileId, setScreenshotFileId] = useState<string | null>(
+    initialFields.screenshotFileId,
+  );
   const [screenshotBusy, setScreenshotBusy] = useState(false);
 
   // 真实人工确认：默认 false，仅在运行最新预判后才允许显式勾选确认
@@ -201,8 +209,9 @@ export function DailyChecklistCapture({
         {
           expected_draft_revision: expectedDraftRevision,
           answer_text: answerText,
-          answer_format: 'TEXT',
+          answer_format: initialDraft?.draft.answer_format ?? 'TEXT',
           web_search_observed: webSearch === 'UNKNOWN' ? null : webSearch === 'YES',
+          raw_payload_file_id: initialDraft?.draft.raw_payload_file_id ?? undefined,
           screenshot_file_id: screenshotFileId,
           citations: finalUrls.map((original_url, idx) => ({
             original_url,

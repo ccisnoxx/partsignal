@@ -1,6 +1,7 @@
+import { EditorView } from '@codemirror/view';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter, RouterProvider } from '@tanstack/react-router';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -608,5 +609,99 @@ describe('FactWorkspacePage', () => {
       }),
     ));
     await waitFor(() => expect(screen.queryByText(/产品事实已超过计划复核时间/)).not.toBeInTheDocument());
+  });
+
+  it('慢保存期间继续编辑 Markdown 与运营元数据文本字段时，响应返回不覆盖新输入并推进基准 revision', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(api, 'GET').mockResolvedValue(response(initialWorkspace));
+
+    let resolveFirstSave!: (value: never) => void;
+    const firstSavePromise = new Promise<never>((resolve) => {
+      resolveFirstSave = resolve;
+    });
+    const put = vi.spyOn(api, 'PUT')
+      .mockImplementationOnce(() => firstSavePromise)
+      .mockImplementationOnce(async (_path, options) => {
+        const body = (options as unknown as { body: FactWorkspaceUpdate }).body;
+        return response({
+          ...initialWorkspace,
+          body_markdown: body.body_markdown,
+          source_owner: body.source_owner ?? null,
+          source_reference: body.source_reference ?? null,
+          applicable_region: body.applicable_region ?? null,
+          content_restrictions: body.content_restrictions ?? null,
+          approved_claims_summary: body.approved_claims_summary ?? null,
+          revision: 5,
+        });
+      });
+
+    renderWorkspace();
+    const markdown = await screen.findByRole('textbox', { name: '事实 Markdown' });
+    const ownerInput = screen.getByLabelText('外部事实负责人');
+    const refInput = screen.getByLabelText('外部资料编号');
+    const regionInput = screen.getByLabelText('适用市场或地区');
+    const restrictionsInput = screen.getByLabelText('禁止公开表达');
+    const claimsInput = screen.getByLabelText('允许公开的核心结论摘要');
+
+    const view = EditorView.findFromDOM(markdown);
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '## 版本 A 事实' } }));
+    await user.type(ownerInput, '负责人 A');
+    await user.type(refInput, 'DOC-A');
+    await user.type(regionInput, '华东');
+    await user.type(restrictionsInput, '禁用 A');
+    await user.type(claimsInput, '结论 A');
+
+    await user.click(screen.getByRole('button', { name: '保存事实' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+
+    // 请求仍在途中：用户继续修改 Markdown 与全部运营元数据文本字段
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '## 版本 B 新输入事实' } }));
+    await user.clear(ownerInput);
+    await user.type(ownerInput, '负责人 B');
+    await user.clear(refInput);
+    await user.type(refInput, 'DOC-B');
+    await user.clear(regionInput);
+    await user.type(regionInput, '华南');
+    await user.clear(restrictionsInput);
+    await user.type(restrictionsInput, '禁用 B');
+    await user.clear(claimsInput);
+    await user.type(claimsInput, '结论 B');
+
+    resolveFirstSave(response({
+      ...initialWorkspace,
+      body_markdown: '## 版本 A 事实',
+      source_owner: '负责人 A',
+      source_reference: 'DOC-A',
+      applicable_region: '华东',
+      content_restrictions: '禁用 A',
+      approved_claims_summary: '结论 A',
+      revision: 4,
+    }));
+
+    expect(
+      (await screen.findAllByText(/上一版已保存（Revision 4），当前仍有未保存的新修改/)).length,
+    ).toBeGreaterThan(0);
+    expect(EditorView.findFromDOM(markdown)?.state.doc.toString()).toBe('## 版本 B 新输入事实');
+    expect(ownerInput).toHaveValue('负责人 B');
+    expect(refInput).toHaveValue('DOC-B');
+    expect(regionInput).toHaveValue('华南');
+    expect(restrictionsInput).toHaveValue('禁用 B');
+    expect(claimsInput).toHaveValue('结论 B');
+
+    // 再次保存应携带新基准 expected_revision=4 与全部保留的版本 B 输入
+    await user.click(screen.getByRole('button', { name: '保存事实' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(put.mock.calls[1]?.[1]).toMatchObject({
+      body: {
+        expected_revision: 4,
+        body_markdown: '## 版本 B 新输入事实',
+        source_owner: '负责人 B',
+        source_reference: 'DOC-B',
+        applicable_region: '华南',
+        content_restrictions: '禁用 B',
+        approved_claims_summary: '结论 B',
+      },
+    });
+    expect(await screen.findByText('已保存 · Revision 5')).toBeInTheDocument();
   });
 });

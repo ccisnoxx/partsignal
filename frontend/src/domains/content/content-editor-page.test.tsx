@@ -736,4 +736,143 @@ describe('ContentEditorPage', () => {
     expect(await screen.findByText('只读')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /批准|要求修改/ })).not.toBeInTheDocument();
   });
+
+  it('慢保存草稿期间继续修改标题、摘要、标签与 Markdown 时保留全部新输入并推进 revision', async () => {
+    const initial = editorContext(version({ revision: 2 }));
+    const savedV1 = version({
+      title: '版本 A 标题',
+      summary: '版本 A 摘要',
+      tags: ['标签A'],
+      body_markdown: '# 版本 A 正文',
+      revision: 3,
+    });
+    const savedV2 = version({
+      title: '版本 B 新标题',
+      summary: '版本 B 新摘要',
+      tags: ['标签B1', '标签B2'],
+      body_markdown: '# 版本 B 新正文',
+      revision: 4,
+    });
+
+    let resolveFirstSave!: (value: never) => void;
+    const firstSavePromise = new Promise<never>((resolve) => {
+      resolveFirstSave = resolve;
+    });
+
+    vi.spyOn(api, 'GET')
+      .mockResolvedValueOnce(response(initial))
+      .mockResolvedValueOnce(response(editorContext(savedV1)))
+      .mockResolvedValue(response(editorContext(savedV2)));
+    const put = vi.spyOn(api, 'PUT')
+      .mockImplementationOnce(() => firstSavePromise)
+      .mockResolvedValueOnce(response(savedV2));
+
+    const user = userEvent.setup();
+    renderEditor();
+
+    const title = await screen.findByRole('textbox', { name: '标题' });
+    const summary = screen.getByRole('textbox', { name: '摘要' });
+    const tags = screen.getByRole('textbox', { name: '标签' });
+    const markdown = screen.getByRole('textbox', { name: '内容 Markdown' });
+    const view = EditorView.findFromDOM(markdown);
+
+    await user.clear(title);
+    await user.type(title, '版本 A 标题');
+    await user.clear(summary);
+    await user.type(summary, '版本 A 摘要');
+    await user.clear(tags);
+    await user.type(tags, '标签A');
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '# 版本 A 正文' } }));
+
+    await user.click(screen.getByRole('button', { name: '保存草稿' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+
+    // 请求延迟返回期间，用户继续修改全部四个可编辑文本字段
+    await user.clear(title);
+    await user.type(title, '版本 B 新标题');
+    await user.clear(summary);
+    await user.type(summary, '版本 B 新摘要');
+    await user.clear(tags);
+    await user.type(tags, '标签B1\n标签B2');
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '# 版本 B 新正文' } }));
+
+    resolveFirstSave(response(savedV1));
+
+    expect(
+      (await screen.findAllByText(/上一版已保存（Revision 3），当前仍有未保存的新修改/)).length,
+    ).toBeGreaterThan(0);
+    expect(title).toHaveValue('版本 B 新标题');
+    expect(summary).toHaveValue('版本 B 新摘要');
+    expect(tags).toHaveValue('标签B1\n标签B2');
+    expect(EditorView.findFromDOM(markdown)?.state.doc.toString()).toBe('# 版本 B 新正文');
+
+    // 再次保存携带推进后的 expected_revision=3 及全部新输入
+    await user.click(screen.getByRole('button', { name: '保存草稿' }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+    expect(put.mock.calls[1]?.[1]).toMatchObject({
+      body: {
+        expected_revision: 3,
+        title: '版本 B 新标题',
+        summary: '版本 B 新摘要',
+        tags: ['标签B1', '标签B2'],
+        body_markdown: '# 版本 B 新正文',
+      },
+    });
+    expect(await screen.findByText('已保存 · Revision 4')).toBeInTheDocument();
+  });
+
+  it('慢创建人工首稿期间继续编辑标题与正文时不覆盖新输入并平滑切换为编辑态', async () => {
+    const emptyCtx = editorContext(null);
+    const createdV1 = version({
+      version: 1,
+      revision: 0,
+      title: '首稿 A 标题',
+      summary: '首稿 A 摘要',
+      tags: ['首稿标签'],
+      body_markdown: '# 首稿 A 正文',
+    });
+
+    let resolveCreate!: (value: never) => void;
+    const createPromise = new Promise<never>((resolve) => {
+      resolveCreate = resolve;
+    });
+
+    vi.spyOn(api, 'GET')
+      .mockResolvedValueOnce(response(emptyCtx))
+      .mockResolvedValue(response(editorContext(createdV1)));
+    const post = vi.spyOn(api, 'POST').mockImplementationOnce(() => createPromise);
+
+    const user = userEvent.setup();
+    renderEditor();
+
+    const title = await screen.findByRole('textbox', { name: '标题' });
+    const summary = screen.getByRole('textbox', { name: '摘要' });
+    const tags = screen.getByRole('textbox', { name: '标签' });
+    const changeSummary = screen.getByRole('textbox', { name: '变更说明' });
+    const markdown = screen.getByRole('textbox', { name: '内容 Markdown' });
+    const view = EditorView.findFromDOM(markdown);
+
+    await user.type(title, '首稿 A 标题');
+    await user.type(summary, '首稿 A 摘要');
+    await user.type(tags, '首稿标签');
+    await user.type(changeSummary, '首稿说明');
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '# 首稿 A 正文' } }));
+
+    await user.click(screen.getByRole('button', { name: '创建人工首稿' }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+
+    // 首稿创建响应延迟期间，用户继续修改标题与正文
+    await user.clear(title);
+    await user.type(title, '首稿后继续编辑标题');
+    act(() => view?.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '# 首稿后继续编辑正文' } }));
+
+    resolveCreate(response(createdV1, 201));
+
+    expect(
+      (await screen.findAllByText(/上一版已保存（v1，Revision 0），当前仍有未保存的新修改/)).length,
+    ).toBeGreaterThan(0);
+    expect(title).toHaveValue('首稿后继续编辑标题');
+    expect(EditorView.findFromDOM(markdown)?.state.doc.toString()).toBe('# 首稿后继续编辑正文');
+    expect(screen.getByRole('button', { name: '保存草稿' })).toBeEnabled();
+  });
 });

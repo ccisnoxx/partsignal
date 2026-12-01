@@ -9,9 +9,15 @@ import {
   type PrincipalContinuation,
 } from '@/app/auth/principal-epoch';
 import { MarkdownEditor, MarkdownPreview } from '@/design-system/editor/markdown-editor';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
 import { ErrorSummary, type ErrorSummaryItem } from '@/design-system/forms/form-layout';
+import {
+  fingerprintDraftSnapshot,
+  hasDraftDivergedFromSnapshot,
+  rebaseFormAfterSave,
+} from '@/design-system/forms/submitted-snapshot';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import {
@@ -170,6 +176,7 @@ function ContentEditorWorkspace({
   const [requestId, setRequestId] = useState<string>();
   const [announcement, setAnnouncement] = useState('');
   const [saved, setSaved] = useState(false);
+  const [continuationNotice, setContinuationNotice] = useState<string | null>(null);
   const [refreshingCommand, setRefreshingCommand] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [submitTrigger, setSubmitTrigger] = useState<HTMLElement | null>(null);
@@ -244,12 +251,39 @@ function ContentEditorWorkspace({
     message: '服务端内容或可用操作已变化，本地输入已保留。请重新加载最新版本后继续。',
   } : undefined);
 
-  const adoptContext = useCallback((canonical: ContentEditorContext) => {
+  const adoptContext = useCallback((
+    canonical: ContentEditorContext,
+    options?: {
+      submittedFingerprint?: string;
+      submittedChangeSummary?: string;
+    },
+  ): { preservedLocalEdits: boolean } => {
+    const nextMode = editorMode(canonical);
+    const nextCanonicalValues = editorFormValues(canonical.current_content);
     setSnapshot({ context: canonical, observed: incomingContext });
-    form.reset(editorFormValues(canonical.current_content));
     setBaseRevision(canonical.current_content?.revision ?? 0);
-    setMode(editorMode(canonical));
+    setMode(nextMode);
     setRequestId(undefined);
+
+    if (options?.submittedFingerprint) {
+      const diverged = hasDraftDivergedFromSnapshot(
+        form.getValues(),
+        options.submittedFingerprint,
+      );
+      if (diverged) {
+        if (
+          options.submittedChangeSummary !== undefined
+          && nextMode === 'edit'
+          && form.getValues('change_summary') === options.submittedChangeSummary
+        ) {
+          form.setValue('change_summary', '', { shouldDirty: false });
+        }
+        return rebaseFormAfterSave(form, nextCanonicalValues, options.submittedFingerprint);
+      }
+    }
+
+    form.reset(nextCanonicalValues);
+    return { preservedLocalEdits: false };
   }, [form, incomingContext]);
 
   useEffect(() => {
@@ -267,20 +301,27 @@ function ContentEditorWorkspace({
     setSaved(false);
   }, [serverConflict, contextChanged, preserveWorkspace, adoptContext, incomingContext, onConflict]);
 
-  async function refreshRelated(continuation: PrincipalContinuation) {
-    if (!continuation.isCurrent()) return;
+  async function refreshRelated(
+    continuation: PrincipalContinuation,
+    options?: {
+      submittedFingerprint?: string;
+      submittedChangeSummary?: string;
+    },
+  ): Promise<{ canonical: ContentEditorContext; preservedLocalEdits: boolean } | undefined> {
+    if (!continuation.isCurrent()) return undefined;
     setRefreshingCommand(true);
     try {
       const canonical = await onReload();
-      if (!continuation.isCurrent()) return;
-      adoptContext(canonical);
+      if (!continuation.isCurrent()) return undefined;
+      const result = adoptContext(canonical, options);
       onClearConflict();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: contentKeys.details(), refetchType: 'none' }),
         queryClient.invalidateQueries({ queryKey: contentKeys.lists(), refetchType: 'none' }),
       ]);
+      return { canonical, preservedLocalEdits: result.preservedLocalEdits };
     } catch (error) {
-      if (!continuation.isCurrent()) return;
+      if (!continuation.isCurrent()) return undefined;
       onConflict({
         blockerKind: 'context-changed',
         message: '操作已完成，但未能读取最新内容。请重新加载最新版本后继续。',
@@ -296,6 +337,7 @@ function ContentEditorWorkspace({
     onClearConflict();
     setRequestId(undefined);
     setSaved(false);
+    setContinuationNotice(null);
   }
 
   function applyMappedMutationError(mapped: ReturnType<typeof mapContentEditorError>) {
@@ -330,14 +372,28 @@ function ContentEditorWorkspace({
     if (conflict || pending) return;
     resetErrors();
     const continuation = capturePrincipalContinuation(queryClient);
+    const submittedRaw = form.getValues();
+    const submittedFingerprint = fingerprintDraftSnapshot(submittedRaw);
     try {
       const version = mode === 'manual'
         ? await createManual.mutateAsync(values)
         : await createRevision.mutateAsync(values);
       if (!continuation.isCurrent()) return;
-      form.reset(editorFormValues(version));
+      setBaseRevision(version.revision);
+      const refreshed = await refreshRelated(continuation, {
+        submittedFingerprint,
+        submittedChangeSummary: submittedRaw.change_summary,
+      });
+      if (!continuation.isCurrent()) return;
+      if (refreshed?.preservedLocalEdits) {
+        const nextRev = refreshed.canonical.current_content?.revision ?? version.revision;
+        const notice = `上一版已保存（v${version.version}，Revision ${nextRev}），当前仍有未保存的新修改，可继续编辑或再次保存。`;
+        setContinuationNotice(notice);
+        setAnnouncement(notice);
+        return;
+      }
+      setContinuationNotice(null);
       setAnnouncement(`内容版本 v${version.version} 已创建`);
-      await refreshRelated(continuation);
     } catch (error) {
       if (!continuation.isCurrent()) return;
       applyMutationError(error);
@@ -348,14 +404,23 @@ function ContentEditorWorkspace({
     if (conflict || pending) return;
     resetErrors();
     const continuation = capturePrincipalContinuation(queryClient);
+    const submittedFingerprint = fingerprintDraftSnapshot(form.getValues());
     try {
       const canonical = await save.mutateAsync(values);
       if (!continuation.isCurrent()) return;
-      form.reset(editorFormValues(canonical));
       setBaseRevision(canonical.revision);
-      setAnnouncement(`内容草稿已保存，Revision ${canonical.revision}`);
-      await refreshRelated(continuation);
+      const refreshed = await refreshRelated(continuation, { submittedFingerprint });
       if (!continuation.isCurrent()) return;
+      if (refreshed?.preservedLocalEdits) {
+        const nextRev = refreshed.canonical.current_content?.revision ?? canonical.revision;
+        const notice = `上一版已保存（Revision ${nextRev}），当前仍有未保存的新修改，可继续编辑或再次保存。`;
+        setSaved(false);
+        setContinuationNotice(notice);
+        setAnnouncement(notice);
+        return;
+      }
+      setContinuationNotice(null);
+      setAnnouncement(`内容草稿已保存，Revision ${canonical.revision}`);
       setSaved(true);
     } catch (error) {
       if (!continuation.isCurrent()) return;
@@ -408,6 +473,7 @@ function ContentEditorWorkspace({
     setSubmitOpen(false);
     setRequestId(undefined);
     setSaved(false);
+    setContinuationNotice(null);
     setAnnouncement(`已重新加载 Revision ${canonical.current_content?.revision ?? 0}`);
     onClearConflict();
   }
@@ -502,6 +568,11 @@ function ContentEditorWorkspace({
       <FormProvider {...form}>
         <form noValidate onSubmit={(event) => event.preventDefault()}>
           <ErrorSummary className="mb-4" errors={summaryErrors} />
+          {continuationNotice && (
+            <InlineBanner className="mb-4" role="status" tone="info">
+              {continuationNotice}
+            </InlineBanner>
+          )}
           <WorkspaceShell
             ariaLabel="Content Editor 工作区"
             context={{ label: '上下文', content: <EditorContextPanel context={context} /> }}

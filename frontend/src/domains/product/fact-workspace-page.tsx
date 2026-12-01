@@ -8,9 +8,15 @@ import {
   type PrincipalContinuation,
 } from '@/app/auth/principal-epoch';
 import { MarkdownEditor } from '@/design-system/editor/markdown-editor';
+import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
 import { ErrorSummary, type ErrorSummaryItem } from '@/design-system/forms/form-layout';
+import {
+  fingerprintDraftSnapshot,
+  hasDraftDivergedFromSnapshot,
+  rebaseFormAfterSave,
+} from '@/design-system/forms/submitted-snapshot';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import {
@@ -139,6 +145,7 @@ function FactWorkspaceEditor({
   const [requestId, setRequestId] = useState<string>();
   const [announcement, setAnnouncement] = useState('');
   const [saved, setSaved] = useState(false);
+  const [continuationNotice, setContinuationNotice] = useState<string | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [confirmReviewOpen, setConfirmReviewOpen] = useState(false);
   const [pendingBlocker, setPendingBlocker] = useState<PendingBlocker>();
@@ -196,6 +203,7 @@ function FactWorkspaceEditor({
     // 路由复用时按产品身份清理临时 blocker，避免一个产品的错误污染另一个产品。
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPendingBlocker(undefined);
+    setContinuationNotice(null);
   }, [productId]);
 
   useEffect(() => {
@@ -226,14 +234,28 @@ function FactWorkspaceEditor({
     setConflict(undefined);
     setRequestId(undefined);
     setSaved(false);
+    setContinuationNotice(null);
     const continuation = capturePrincipalContinuation(queryClient);
+    const submittedFingerprint = fingerprintDraftSnapshot(form.getValues());
     try {
       const canonical = await save.mutateAsync({ continuation, values });
       if (!continuation.isCurrent()) return;
       await refreshRelatedQueries(canonical, continuation);
       if (!continuation.isCurrent()) return;
-      form.reset(factWorkspaceValues(canonical));
       setBaseRevision(canonical.revision);
+      const { preservedLocalEdits } = rebaseFormAfterSave(
+        form,
+        factWorkspaceValues(canonical),
+        submittedFingerprint,
+      );
+      if (preservedLocalEdits) {
+        const notice = `上一版已保存（Revision ${canonical.revision}），当前仍有未保存的新修改，可继续编辑或再次保存。`;
+        setSaved(false);
+        setContinuationNotice(notice);
+        setAnnouncement(notice);
+        return;
+      }
+      setContinuationNotice(null);
       setSaved(true);
       setAnnouncement(`事实工作区已保存，Revision ${canonical.revision}`);
     } catch (error) {
@@ -304,13 +326,29 @@ function FactWorkspaceEditor({
 
   async function handleConfirmReview(values: FactConfirmReviewValues): Promise<FactWorkspace | undefined> {
     const continuation = capturePrincipalContinuation(queryClient);
+    const snapshotBeforeConfirm = fingerprintDraftSnapshot(form.getValues());
+    const hadLocalEditsBeforeConfirm = form.formState.isDirty;
     try {
       const canonical = await confirmReview.mutateAsync({ continuation, values });
       if (!continuation.isCurrent()) return undefined;
       await refreshRelatedQueries(canonical, continuation);
       if (!continuation.isCurrent()) return undefined;
-      form.reset(factWorkspaceValues(canonical));
       setBaseRevision(canonical.revision);
+      const hasLocalEdits = hadLocalEditsBeforeConfirm
+        || hasDraftDivergedFromSnapshot(form.getValues(), snapshotBeforeConfirm);
+      if (hasLocalEdits) {
+        form.reset(factWorkspaceValues(canonical), {
+          keepValues: true,
+          keepDirty: true,
+          keepErrors: true,
+        });
+        setContinuationNotice(
+          `已确认事实无变更并延期复核（Revision ${canonical.revision}），当前仍有未保存的新修改，已为您保留。`,
+        );
+      } else {
+        form.reset(factWorkspaceValues(canonical));
+        setContinuationNotice(null);
+      }
       setConflict(undefined);
       setRequestId(undefined);
       setSaved(false);
@@ -357,6 +395,7 @@ function FactWorkspaceEditor({
     setConflict(undefined);
     setRequestId(undefined);
     setSaved(false);
+    setContinuationNotice(null);
     setAnnouncement(`已重新加载 Revision ${canonical.revision}`);
   }
 
@@ -435,6 +474,11 @@ function FactWorkspaceEditor({
       <FormProvider {...form}>
         <form className="min-w-0 space-y-4" noValidate onKeyDown={handleShortcut} onSubmit={form.handleSubmit(saveWorkspace)}>
           <ErrorSummary errors={summaryErrors} />
+          {continuationNotice && (
+            <InlineBanner role="status" tone="info">
+              {continuationNotice}
+            </InlineBanner>
+          )}
           <WorkspaceShell
             ariaLabel="产品事实工作台"
             context={{ label: '产品上下文', content: <ProductContext workspace={workspace} /> }}
@@ -483,7 +527,7 @@ function FactWorkspaceEditor({
                     required
                     render={(context) => (
                       <Select
-                        disabled={readOnly || save.isPending || submit.isPending || confirmReview.isPending}
+                        disabled={readOnly || submit.isPending || confirmReview.isPending}
                         items={classificationItems}
                         onValueChange={(value) => value && context.field.onChange(value)}
                         value={context.field.value}
@@ -513,7 +557,7 @@ function FactWorkspaceEditor({
                     <Metadata label="待审核或待修订" value={<FactVersionSummary fact={workspace.pending_fact} />} />
                   </dl>
                   <FactOpsMetadataFields
-                    disabled={readOnly || save.isPending || submit.isPending || confirmReview.isPending}
+                    disabled={readOnly || submit.isPending || confirmReview.isPending}
                     fieldIds={fieldIds}
                   />
                 </div>

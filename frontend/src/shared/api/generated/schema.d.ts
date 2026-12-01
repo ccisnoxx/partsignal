@@ -4789,7 +4789,7 @@ export interface components {
          * @description 受约束物理删除的稳定直接引用类型。
          * @enum {string}
          */
-        DeletionBlockerType: "FACT_VERSION" | "CONTENT_TASK" | "GEO_OBSERVATION" | "GEO_ANALYSIS" | "GEO_SUBJECT" | "GEO_PROMPT_VARIANT" | "CONTENT_VERSION" | "GENERATION_JOB" | "PUBLISHED_ARTICLE" | "PLATFORM_PROFILE" | "PLATFORM_ACCOUNT" | "PUBLICATION_WORK" | "PROTECTED_CONTENT_VERSION" | "PUBLISHED_CONTENT_ISSUE" | "GEO_OPTIMIZATION_SOURCE" | "GEO_OPPORTUNITY_ACTION" | "GEO_INTERVENTION" | "OPERATING_COST_ENTRY" | "CONTENT_CAMPAIGN" | "USER_BUSINESS_HISTORY";
+        DeletionBlockerType: "FACT_VERSION" | "CONTENT_TASK" | "GEO_OBSERVATION" | "GEO_ANALYSIS" | "GEO_SUBJECT" | "GEO_PROMPT_VARIANT" | "CONTENT_VERSION" | "GENERATION_JOB" | "PUBLISHED_ARTICLE" | "PLATFORM_PROFILE" | "PLATFORM_ACCOUNT" | "PUBLICATION_WORK" | "PROTECTED_CONTENT_VERSION" | "PUBLISHED_CONTENT_ISSUE" | "GEO_OPTIMIZATION_SOURCE" | "GEO_OPPORTUNITY_ACTION" | "GEO_INTERVENTION" | "OPERATING_COST_ENTRY" | "CONTENT_CAMPAIGN" | "PRODUCT_MATERIAL" | "ARTICLE" | "ARTICLE_AI_GENERATION" | "ARTICLE_AI_GENERATION_JOB" | "USER_BUSINESS_HISTORY";
         DeletionBlocker: {
             type: components["schemas"]["DeletionBlockerType"];
             count: number;
@@ -18178,6 +18178,16 @@ export interface components {
             /** Verified Publication Count */
             verified_publication_count: number;
             /**
+             * Has Active Publication
+             * @default false
+             */
+            has_active_publication: boolean;
+            /**
+             * Removed Publication Count
+             * @default 0
+             */
+            removed_publication_count: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -18306,6 +18316,16 @@ export interface components {
             publication_count: number;
             /** Verified Publication Count */
             verified_publication_count: number;
+            /**
+             * Has Active Publication
+             * @default false
+             */
+            has_active_publication: boolean;
+            /**
+             * Removed Publication Count
+             * @default 0
+             */
+            removed_publication_count: number;
             /**
              * Created At
              * Format: date-time
@@ -19412,6 +19432,12 @@ export interface components {
             surface_id: string;
             /** Platform Name */
             platform_name: string;
+            /**
+             * Cell Status
+             * @default UNSAMPLED
+             * @enum {string}
+             */
+            cell_status: "UNMONITORED" | "UNSAMPLED" | "HIT" | "MISSED" | "NEEDS_REVIEW" | "FAILED";
             /** Valid Count */
             valid_count: number;
             /** Mention Hit Count */
@@ -20261,6 +20287,7 @@ export interface operations {
             400: components["responses"]["ErrorResponse"];
             401: components["responses"]["ErrorResponse"];
             422: components["responses"]["ErrorResponse"];
+            429: components["responses"]["ErrorResponse"];
         };
     };
     logout: {

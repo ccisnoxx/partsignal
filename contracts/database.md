@@ -1569,5 +1569,21 @@ GET Run详情新增required nullable cancellation，返回真实reason/操作者
 
 ## 2026-12-01 P1：人工提交阶段 2 持久化命令（`0084_manual_phase2_commands`）
 
-- **`geo_manual_phase2_commands`（人工提交 Phase 2 outbox）**：与不可变表 `geo_manual_submissions` 保持 1:1 绑定（`submission_identity_hash PK/FK RESTRICT` + `run_id UNIQUE/FK RESTRICT`），不削弱 `0051` 的 `ck_geo_manual_submissions_immutable` 约束。阶段 1 提交同事务持久化 `inline_review_payload`（可空 JSONB 对象，省略 `inline_review` 时为 `NULL`）、`phase2_status ('PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED_RETRYABLE' | 'SUPERSEDED')`、`analysis_revision_id`、`review_id`、`attempt_count`、`last_error_code`、`request_id`、`created_at` 与 `updated_at`。
-- **单终结器与不可变守卫**：触发器 `geo_manual_phase2_command_guard` 禁止删除命令记录、禁止篡改 `submission_identity_hash / run_id / inline_review_payload / request_id / created_at`、禁止回退已终结（`COMPLETED` / `SUPERSEDED`）命令或倒退 `attempt_count`，并核验 `analysis_revision_id / review_id` 同归属 `run_id`。同步 HTTP 提交/幂等重放、人工复核 `POST /reviews` 与后台 Celery 恢复扫描共享统一收敛规则：通用分析 Worker 不得绕过未终结命令将人工提交 `Run` 推进为 `COMPLETED`，存量无成功分析的 `FAILED/CANCELLED` 人工 Run 或过期失联的 `ANALYZING` 人工 Run 收敛为 `SUPERSEDED` 以保持 `POST /reanalyze` 可用。`0084` 为存量 `geo_manual_submissions` 自动回填对应命令状态，不新增用户外键（操作人权威归属 `geo_manual_submissions.submitted_by`），`0084` 降级以 `55000` 拒绝。
+- **`geo_manual_phase2_commands`（人工提交 Phase 2 outbox）**：与不可变表 `geo_manual_submissions` 保持 1:1 绑定（`submission_identity_hash PK/FK RESTRICT` + `run_id UNIQUE/FK RESTRICT`），不削弱 `0051` 的 `ck_geo_manual_submissions_immutable` 约束。`0084` 冻结创建初版表结构、基础状态约束（`'PENDING' | 'RUNNING' | 'COMPLETED' | 'FAILED_RETRYABLE'`）、不可变触发器与存量回填，不新增用户外键（操作人权威归属 `geo_manual_submissions.submitted_by`），`0084` 降级以 `55000` 拒绝。
+
+## 2026-12-01 P1：人工阶段 2 终态约束与存量幂等对账（`0085_manual_phase2_reconcile`）
+
+- **前向幂等修复（不原地修改 `0084`）**：`0085` 显式重建 `ck_geo_manual_phase2_commands_status` 以加入 `'SUPERSEDED'`，替换 `geo_guard_manual_phase2_command()` 触发器函数并重绑 `geo_manual_phase2_command_guard`（禁止修改或回退 `COMPLETED` 与 `SUPERSEDED` 两种终态），并幂等对账旧版 `0084` 回填遗留的非终态 `FAILED` / `CANCELLED` 历史记录（带当前分析版本者收敛为 `COMPLETED`，无当前分析版本者收敛为 `SUPERSEDED` 以保持 `POST /reanalyze` 可用）。兼容从 `0001` 全新升级、从原版 `0084` 升级以及从曾执行过中间改版 `0084` 的库升级；`0085` 降级以 `55000` 拒绝。
+
+## 2026-12-01 P1：轻量文章 AI 生成持久化 Job/Outbox（`0086_article_ai_draft_jobs`）
+
+- **`article_ai_draft_jobs`（持久化外部调用幂等任务与租约）**：以 `uq_article_ai_jobs_actor_key UNIQUE (actor_id, idempotency_key)` 绑定操作者与幂等键，并强制保存 `request_hash`（SHA-256）、`product_facts_revision`、冻结产品（`facts_classification = 'PUBLIC'`）/提示词/模型快照、`status ('RUNNING' | 'COMPLETED' | 'FAILED')`、`provider_call_state ('NOT_STARTED' | 'SENT' | 'SUCCEEDED' | 'FAILED' | 'UNKNOWN')` 与租约字段（`lease_token`、`lease_expires_at`）。外部模型调用前先提交持久化任务，并发同键直接以 `409 AI_GENERATION_IN_PROGRESS` 阻断重复调用，同键异参以 `409 IDEMPOTENCY_CONFLICT` 拒绝，调用后崩溃或租约超时收敛为 `FAILED / UNKNOWN` 不重复计费；调用完成后重锁任务并复核产品状态、PUBLIC 分级、`facts_revision`、渠道/模型与提示词未漂移后幂等落库。
+- **`article_ai_generation_snapshots` 关联与不可变守卫**：将原全局 `uq_article_ai_snap_idempotency` 收紧为按操作者隔离的 `uq_article_ai_snap_actor_key UNIQUE (created_by, idempotency_key)`，新增不可变外键 `job_id (FK article_ai_draft_jobs.id RESTRICT)` 及部分唯一索引 `uq_article_ai_snap_job`；`article_ai_draft_jobs.actor_id` 纳入 `USER_IN_USE` 预检，`article_ai_draft_jobs.product_id` 纳入 `PRODUCT_IN_USE` 预检。`0086` 降级以 `55000` 拒绝。
+
+## 2026-12-01 P2/P3：登录安全审计与滑窗限流（`0087_auth_login_attempts`）
+
+- **`auth_login_attempts`（追加式登录安全事件与多 worker 共享滑窗限流）**：按 `(client_ip, username_normalized, occurred_at DESC)`、`(client_ip, occurred_at DESC)` 与 `(username_normalized, occurred_at DESC)` 建立索引，以 PostgreSQL 唯一事实来源实现 IP+用户名、单 IP 喷洒与单用户名三维滑窗退避限流（`429 RATE_LIMITED` + `Retry-After`），并持久化 `SUCCESS` / `FAILED` / `RATE_LIMITED` 安全事件。`user_id` 采用 `ON DELETE SET NULL` 以不阻塞停用账号物理删除，触发器 `trg_auth_login_attempts_immutable_update` 仅放行 `user_id` 置空并禁止其余篡改。`0087` 降级以 `55000` 拒绝。
+
+## 2026-12-01 P2/P3：历史看板核心问题队列版本化（`0088_geo_plan_cohort_revisions`）
+
+- **`geo_monitoring_plan_revisions`（不可变核心问题队列版本历史）**：每次创建、复制、编辑、启停、归档或删除 `GeoMonitoringPlan` 时追加一条包含 `plan_id`、`plan_revision`、`plan_role`、`status`、`product_ids`、`natural_prompt_variant_ids` 与数据库事务时钟 `effective_from` 的不可变快照（由 `trg_geo_plan_revisions_immutable` 禁止 `UPDATE` / `DELETE`），并在迁移时自动回填存量计划基线。历史时间窗口（`period_to < as_of`）的领导看板与补冻快照按期末有效队列还原核心覆盖率并输出队列漂移可比性警告。`0088` 降级以 `55000` 拒绝。

@@ -55,7 +55,7 @@ def test_static_request_context_metadata_covers_all_operations_and_responses() -
     operations = operation_map(document)
     assert len(operations) == 343
     assert len({operation["operationId"] for operation in operations.values()}) == 343
-    assert sum(len(operation["responses"]) for operation in operations.values()) == 2220
+    assert sum(len(operation["responses"]) for operation in operations.values()) == 2221
 
     expected_parameter = {
         "name": "X-Request-ID",
@@ -123,7 +123,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
             "listPublicationReadyItems",
             "listWorkbenchAssignees",
         ),
-        ("200", "401", "422"): ("login",),
+        ("200", "401", "422", "429"): ("login",),
         ("200", "204", "401", "403"): (
             "getAuthSession",
             "getContentHumanizationPrompt",

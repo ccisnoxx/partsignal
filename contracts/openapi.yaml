@@ -845,6 +845,8 @@ paths:
           $ref: '#/components/responses/ErrorResponse'
         '422':
           $ref: '#/components/responses/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/ErrorResponse'
         '400':
           $ref: '#/components/responses/ErrorResponse'
   /api/v1/auth/logout:
@@ -18614,9 +18616,11 @@ components:
         username:
           type: string
           minLength: 1
+          maxLength: 100
         password:
           type: string
           minLength: 8
+          maxLength: 128
     AuthSession:
       type: object
       additionalProperties: false
@@ -18680,6 +18684,10 @@ components:
       - GEO_INTERVENTION
       - OPERATING_COST_ENTRY
       - CONTENT_CAMPAIGN
+      - PRODUCT_MATERIAL
+      - ARTICLE
+      - ARTICLE_AI_GENERATION
+      - ARTICLE_AI_GENERATION_JOB
       - USER_BUSINESS_HISTORY
       title: DeletionBlockerType
       description: 受约束物理删除的稳定直接引用类型。
@@ -18778,12 +18786,14 @@ components:
         username:
           type: string
           minLength: 3
+          maxLength: 100
         display_name:
           type: string
           minLength: 1
         temporary_password:
           type: string
           minLength: 12
+          maxLength: 128
           description: 仅用于本次创建请求；服务端只保存哈希并强制首次登录改密
         account_type:
           $ref: '#/components/schemas/AccountType'
@@ -18816,6 +18826,7 @@ components:
         temporary_password:
           type: string
           minLength: 8
+          maxLength: 128
         expected_revision:
           type: integer
           minimum: 0
@@ -18829,9 +18840,11 @@ components:
         old_password:
           type: string
           minLength: 8
+          maxLength: 128
         new_password:
           type: string
           minLength: 8
+          maxLength: 128
     UserSummary:
       type: object
       additionalProperties: false
@@ -48988,6 +49001,15 @@ components:
           type: integer
           minimum: 0.0
           title: Verified Publication Count
+        has_active_publication:
+          type: boolean
+          title: Has Active Publication
+          default: false
+        removed_publication_count:
+          type: integer
+          minimum: 0.0
+          title: Removed Publication Count
+          default: 0
         created_at:
           type: string
           format: date-time
@@ -49217,6 +49239,15 @@ components:
           type: integer
           minimum: 0.0
           title: Verified Publication Count
+        has_active_publication:
+          type: boolean
+          title: Has Active Publication
+          default: false
+        removed_publication_count:
+          type: integer
+          minimum: 0.0
+          title: Removed Publication Count
+          default: 0
         created_at:
           type: string
           format: date-time
@@ -51296,6 +51327,17 @@ components:
         platform_name:
           type: string
           title: Platform Name
+        cell_status:
+          type: string
+          enum:
+          - UNMONITORED
+          - UNSAMPLED
+          - HIT
+          - MISSED
+          - NEEDS_REVIEW
+          - FAILED
+          title: Cell Status
+          default: UNSAMPLED
         valid_count:
           type: integer
           minimum: 0.0

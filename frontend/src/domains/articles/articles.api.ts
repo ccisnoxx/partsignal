@@ -59,6 +59,7 @@ export const articleKeys = {
   publications: () => ['articles', 'publications'] as const,
   generationModels: () => ['articles', 'generation-models'] as const,
   productOptions: (search: string) => ['articles', 'product-options', search] as const,
+  productById: (id: string) => ['articles', 'product-option-by-id', id] as const,
   platformProfiles: () => ['articles', 'platform-profiles', 'enabled'] as const,
 };
 
@@ -112,14 +113,34 @@ export function articleGenerationModelsQueryOptions() {
   });
 }
 
-const PRODUCT_OPTIONS_PAGE_SIZE = 100;
+export const PRODUCT_OPTIONS_PAGE_SIZE = 100;
+
+export function articleProductByIdQueryOptions(productId: string) {
+  return queryOptions({
+    queryKey: articleKeys.productById(productId),
+    queryFn: async ({ signal }): Promise<ArticleProductOption> => {
+      const result = await api.GET('/api/v1/products/{product_id}', {
+        params: { path: { product_id: productId } },
+        signal,
+      });
+      if (!result.data) throw unwrapError('读取已选产品', result);
+      return {
+        id: result.data.id,
+        brand: result.data.brand,
+        part_number: result.data.part_number,
+      };
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+}
 
 export function articleProductOptionsInfiniteQueryOptions(search: string) {
   const normalized = search.trim();
   return infiniteQueryOptions({
     queryKey: articleKeys.productOptions(normalized),
     initialPageParam: 1,
-    queryFn: async ({ pageParam }): Promise<ArticleProductPage> => {
+    queryFn: async ({ pageParam, signal }): Promise<ArticleProductPage> => {
       const result = await api.GET('/api/v1/products', {
         params: {
           query: {
@@ -128,6 +149,7 @@ export function articleProductOptionsInfiniteQueryOptions(search: string) {
             ...(normalized ? { search: normalized } : {}),
           },
         },
+        signal,
       });
       if (!result.data) throw unwrapError('读取产品选项列表', result);
       return {

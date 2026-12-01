@@ -1,10 +1,12 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
 
 import { Button } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
 import { cn } from '@/shared/lib/utils';
 import {
+  PRODUCT_OPTIONS_PAGE_SIZE,
+  articleProductByIdQueryOptions,
   articleProductOptionsInfiniteQueryOptions,
   type ArticleProductOption,
 } from './articles.api';
@@ -34,15 +36,24 @@ export function ArticleProductSelect({
   className,
 }: ArticleProductSelectProps) {
   const [searchText, setSearchText] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCache, setSelectedCache] = useState<ArticleProductOption | null>(null);
 
+  useEffect(() => {
+    const trimmed = searchText.trim();
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+    }, trimmed ? 150 : 0);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
+
   const productsQuery = useInfiniteQuery({
-    ...articleProductOptionsInfiniteQueryOptions(searchText),
+    ...articleProductOptionsInfiniteQueryOptions(debouncedSearch),
     enabled,
     placeholderData: (prev) => prev,
   });
 
-  const { items, total } = useMemo(() => {
+  const { loadedItems, loadedIds, total } = useMemo(() => {
     const pages = productsQuery.data?.pages ?? [];
     const seen = new Set<string>();
     const merged: ArticleProductOption[] = [];
@@ -54,14 +65,40 @@ export function ArticleProductSelect({
         }
       }
     }
-    if (value && selectedCache && selectedCache.id === value && !seen.has(value)) {
-      merged.unshift(selectedCache);
-    }
     const latestTotal = pages.at(-1)?.total ?? merged.length;
-    return { items: merged, total: latestTotal };
-  }, [productsQuery.data, value, selectedCache]);
+    return { loadedItems: merged, loadedIds: seen, total: latestTotal };
+  }, [productsQuery.data]);
 
-  const showSearch = !compact || total > items.length || searchText.length > 0;
+  const needsSelectedLookup = Boolean(
+    enabled
+    && value
+    && !loadedIds.has(value)
+    && selectedCache?.id !== value,
+  );
+
+  const selectedProductQuery = useQuery({
+    ...articleProductByIdQueryOptions(value),
+    enabled: needsSelectedLookup,
+  });
+
+  const items = useMemo(() => {
+    if (!value || loadedIds.has(value)) return loadedItems;
+    if (selectedCache && selectedCache.id === value) {
+      return [selectedCache, ...loadedItems];
+    }
+    if (selectedProductQuery.data && selectedProductQuery.data.id === value) {
+      return [selectedProductQuery.data, ...loadedItems];
+    }
+    return loadedItems;
+  }, [loadedItems, loadedIds, value, selectedCache, selectedProductQuery.data]);
+
+  const hasMissingValueFallback = Boolean(value && !items.some((item) => item.id === value));
+  // compact 模式只要总产品数超过单页上限或存在检索词就保持搜索框稳定，避免加载第 2 页后突然消失。
+  const showSearch =
+    !compact
+    || total > PRODUCT_OPTIONS_PAGE_SIZE
+    || Boolean(productsQuery.hasNextPage)
+    || searchText.length > 0;
 
   function handleSelectChange(nextId: string) {
     const match = items.find((item) => item.id === nextId) ?? null;
@@ -95,6 +132,11 @@ export function ArticleProductSelect({
         <option value="">
           {productsQuery.isLoading && items.length === 0 ? '正在加载产品…' : emptyOptionLabel}
         </option>
+        {hasMissingValueFallback && (
+          <option value={value}>
+            {selectedProductQuery.isLoading ? '正在加载已选产品…' : `已选产品（${value.slice(0, 8)}…）`}
+          </option>
+        )}
         {items.map((product) => (
           <option key={product.id} value={product.id}>
             {product.brand} {product.part_number}
@@ -112,7 +154,7 @@ export function ArticleProductSelect({
           >
             {productsQuery.isFetchingNextPage
               ? '加载中…'
-              : `加载更多产品（${items.length}/${total}）`}
+              : `加载更多产品（${loadedItems.length}/${total}）`}
           </Button>
         </div>
       )}

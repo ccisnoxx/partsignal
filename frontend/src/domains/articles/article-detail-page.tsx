@@ -218,7 +218,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
             )}
             {canOperate && art.status === 'DRAFT' && (
               <Button
-                disabled={statusMutation.isPending}
+                disabled={statusMutation.isPending || editing}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -263,15 +263,22 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
           <TabsTrigger value="revisions">修订历史（{art.revisions.length}）</TabsTrigger>
         </TabsList>
 
-        <TabsContent className="mt-5" value="content">
+        <TabsContent className="mt-5" keepMounted={editing} value="content">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-5">
               {editing && canOperate ? (
                 <ArticleEditPanel
                   article={art}
                   csrfToken={csrfToken}
+                  key={art.id}
                   onCancel={() => setEditing(false)}
-                  onReloadCanonical={async () => (await detailQuery.refetch()).data}
+                  onReloadCanonical={async () => {
+                    const refreshed = await detailQuery.refetch();
+                    if (refreshed.isError || !refreshed.data) {
+                      throw refreshed.error ?? new Error('重新加载最新版本失败，已保留当前本地草稿');
+                    }
+                    return refreshed.data;
+                  }}
                   onSaved={(updated) => {
                     setEditing(false);
                     setSavedNotice(`已保存新修订 v${updated.current_revision}（Revision ${updated.revision}）。`);

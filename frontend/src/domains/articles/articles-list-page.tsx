@@ -71,6 +71,7 @@ export function ArticlesListPage({
   const [copyOpen, setCopyOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [createdBanner, setCreatedBanner] = useState<ArticleDetail | null>(null);
+  const [filterResetSeq, setFilterResetSeq] = useState(0);
 
   const listQuery = useQuery(articlesListQueryOptions(filters));
 
@@ -115,6 +116,7 @@ export function ArticlesListPage({
     onSuccess: async (created) => {
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
       setPasteOpen(false);
+      setProductId('');
       setTitle('');
       setSummary('');
       setBodyMarkdown('');
@@ -317,6 +319,7 @@ export function ArticlesListPage({
             ariaLabel="按产品筛选"
             compact
             emptyOptionLabel="全部产品"
+            key={filterResetSeq}
             searchAriaLabel="搜索筛选产品"
             value={filters.product_id ?? ''}
             onChange={(nextId) =>
@@ -355,7 +358,10 @@ export function ArticlesListPage({
               size="sm"
               type="button"
               variant="ghost"
-              onClick={() => setFilters({ page: 1, page_size: pageSize })}
+              onClick={() => {
+                setFilters({ page: 1, page_size: pageSize });
+                setFilterResetSeq((prev) => prev + 1);
+              }}
             >
               重置筛选
             </Button>
@@ -459,7 +465,17 @@ export function ArticlesListPage({
         轻量文章台账支持外部成稿免前置审批直录与一稿多平台 URL 登记；系统绝不为外部粘贴稿件伪造 AI 生成作业，也绝不把“已登记 URL”等同于“已核验通过”。
       </InlineBanner>
 
-      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+      <Dialog
+        open={pasteOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && createMutation.isPending) return;
+          if (!nextOpen) {
+            setProductId('');
+            setFormError(null);
+          }
+          setPasteOpen(nextOpen);
+        }}
+      >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>粘贴 / 录入文章</DialogTitle>
@@ -549,7 +565,18 @@ export function ArticlesListPage({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
+      <Dialog
+        open={copyOpen}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            setCopyProductId('');
+            setCopyError(null);
+            setCopyStatus(null);
+            setCopiedText(null);
+          }
+          setCopyOpen(nextOpen);
+        }}
+      >
         <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>一键复制提示词与产品资料</DialogTitle>

@@ -303,4 +303,57 @@ describe('ArticlesListPage', () => {
     expect(await screen.findByText('检测到 revision 冲突')).toBeInTheDocument();
     expect(screen.getByLabelText('编辑文章标题')).toHaveValue('本地修订后的新标题');
   });
+
+  it('ArticleGenerateDialog 模型加载失败时展示明确报错与重试按钮，关闭后重置表单状态', async () => {
+    let modelAttempt = 0;
+    vi.spyOn(api, 'GET').mockImplementation(async (path: string) => {
+      if (path === '/api/v1/articles/generation-models') {
+        modelAttempt += 1;
+        if (modelAttempt === 1) {
+          return {
+            error: { error: { code: 'INTERNAL_ERROR', message: '模型服务暂时不可用' } },
+            response: new Response(null, { status: 503 }),
+          } as never;
+        }
+        return {
+          data: {
+            items: [
+              {
+                id: '40000000-0000-4000-8000-000000000001',
+                channel_id: '41000000-0000-4000-8000-000000000001',
+                channel_name: '生产 OpenAI 通道',
+                display_name: 'GPT-4o',
+                model_id: 'gpt-4o',
+              },
+            ],
+          },
+          response: new Response(null, { status: 200 }),
+        } as never;
+      }
+      if (path === '/api/v1/products') {
+        return {
+          data: { items: [{ id: '20000000-0000-4000-8000-000000000001', brand: 'PartSignal', part_number: 'PS-1' }], page: 1, page_size: 100, total: 1 },
+          response: new Response(null, { status: 200 }),
+        } as never;
+      }
+      if (path === '/api/v1/platform-profiles') {
+        return { data: { items: [] }, response: new Response(null, { status: 200 }) } as never;
+      }
+      return { data: { items: [], page: 1, page_size: 20, total: 0 }, response: new Response(null, { status: 200 }) } as never;
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ArticlesListPage canOperate csrfToken="csrf-1" />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: '系统 AI 生成草稿' }));
+    expect(await screen.findByText('模型服务暂时不可用')).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: '加载可用 AI 模型失败，请重试' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: '重试加载模型' }));
+    expect(await screen.findByRole('option', { name: /GPT-4o/ })).toBeInTheDocument();
+  });
 });

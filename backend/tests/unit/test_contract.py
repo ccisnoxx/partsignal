@@ -53,9 +53,9 @@ def test_static_request_context_metadata_covers_all_operations_and_responses() -
     contract = Path(__file__).resolve().parents[3] / "contracts" / "openapi.yaml"
     document = yaml.safe_load(contract.read_text(encoding="utf-8"))
     operations = operation_map(document)
-    assert len(operations) == 342
-    assert len({operation["operationId"] for operation in operations.values()}) == 342
-    assert sum(len(operation["responses"]) for operation in operations.values()) == 2216
+    assert len(operations) == 343
+    assert len({operation["operationId"] for operation in operations.values()}) == 343
+    assert sum(len(operation["responses"]) for operation in operations.values()) == 2220
 
     expected_parameter = {
         "name": "X-Request-ID",
@@ -117,6 +117,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
             "getCsrfToken",
             "getGeoLeadershipFilterOptions",
             "getPublicationWorkbenchSummary",
+            "listArticleGenerationModels",
             "listPlatformPrompts",
             "listPlatformTypes",
             "listPublicationReadyItems",
@@ -492,7 +493,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
         if isinstance(operation, dict) and "operationId" in operation
     }
 
-    assert len(expected) == 342
+    assert len(expected) == 343
     assert set(operations) == set(expected)
     for operation_id, operation in operations.items():
         responses = operation["responses"]
@@ -513,6 +514,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
         "getAuthSession",
         "getCurrentUser",
         "getContentHumanizationPrompt",
+        "listArticleGenerationModels",
         "listPlatformPrompts",
         "listPlatformTypes",
         "listPublicationReadyItems",
@@ -520,7 +522,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
         "listWorkbenchAssignees",
         "getWorkbench",
     }
-    assert len(validation_free) == 15
+    assert len(validation_free) == 16
     assert sum("422" in statuses for statuses in expected.values()) == 327
     assert {
         operation_id for operation_id, statuses in expected.items() if "422" not in statuses

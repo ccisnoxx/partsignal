@@ -59,16 +59,39 @@ export function ArticleGenerateDialog({
 
   const readyModels = modelsQuery.data ?? [];
   const platforms = platformsQuery.data ?? [];
+  const effectiveAiModelId = readyModels.some((model) => model.id === aiModelId) ? aiModelId : '';
 
   function resetIdempotency() {
     setIdempotencyKey(createArticleIdempotencyKey());
+  }
+
+  function resetFormState() {
+    setProductId('');
+    setAiModelId('');
+    setPlatformProfileId('');
+    setWritingGoal('');
+    setTargetAudience('');
+    setTargetQuestion('');
+    setKeywordsText('');
+    setErrorMessage(null);
+    resetIdempotency();
+  }
+
+  function handleDialogOpenChange(nextOpen: boolean) {
+    if (!nextOpen && generateMutation.isPending) {
+      return;
+    }
+    if (!nextOpen) {
+      resetFormState();
+    }
+    onOpenChange(nextOpen);
   }
 
   const generateMutation = useMutation({
     mutationFn: async () => {
       if (!csrfToken) throw new Error('缺少会话 CSRF 令牌，无法发起生成请求');
       if (!productId) throw new Error('请选择关联产品');
-      const trimmedModelId = aiModelId.trim();
+      const trimmedModelId = effectiveAiModelId.trim();
       if (!trimmedModelId) {
         throw new Error('请选择已启用且通过测试的 AI 模型');
       }
@@ -87,12 +110,7 @@ export function ArticleGenerateDialog({
       );
     },
     onSuccess: async (article) => {
-      setErrorMessage(null);
-      resetIdempotency();
-      setWritingGoal('');
-      setTargetAudience('');
-      setTargetQuestion('');
-      setKeywordsText('');
+      resetFormState();
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
       onOpenChange(false);
       onCreated(article);
@@ -103,7 +121,7 @@ export function ArticleGenerateDialog({
   });
 
   return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
+    <Dialog onOpenChange={handleDialogOpenChange} open={open}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -168,8 +186,8 @@ export function ArticleGenerateDialog({
             <select
               aria-label="选择 AI 模型"
               className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
-              disabled={modelsQuery.isLoading}
-              value={aiModelId}
+              disabled={modelsQuery.isLoading || modelsQuery.isError}
+              value={effectiveAiModelId}
               onChange={(e) => {
                 setAiModelId(e.target.value);
                 resetIdempotency();
@@ -178,9 +196,11 @@ export function ArticleGenerateDialog({
               <option value="">
                 {modelsQuery.isLoading
                   ? '正在加载可用 AI 模型…'
-                  : readyModels.length === 0
-                    ? '暂无已启用且通过测试的模型，请联系管理员配置'
-                    : '请选择 AI 模型'}
+                  : modelsQuery.isError
+                    ? '加载可用 AI 模型失败，请重试'
+                    : readyModels.length === 0
+                      ? '暂无已启用且通过测试的模型，请联系管理员配置'
+                      : '请选择 AI 模型'}
               </option>
               {readyModels.map((model) => (
                 <option key={model.id} value={model.id}>
@@ -189,9 +209,20 @@ export function ArticleGenerateDialog({
               ))}
             </select>
             {modelsQuery.isError && (
-              <span className="block text-xs text-danger">
-                {modelsQuery.error instanceof Error ? modelsQuery.error.message : '读取可用 AI 模型失败'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-danger">
+                <span>
+                  {modelsQuery.error instanceof Error ? modelsQuery.error.message : '读取可用 AI 模型失败'}
+                </span>
+                <Button
+                  disabled={modelsQuery.isFetching}
+                  size="xs"
+                  type="button"
+                  variant="outline"
+                  onClick={() => void modelsQuery.refetch()}
+                >
+                  重试加载模型
+                </Button>
+              </div>
             )}
           </label>
 
@@ -254,7 +285,7 @@ export function ArticleGenerateDialog({
             disabled={generateMutation.isPending}
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => handleDialogOpenChange(false)}
           >
             取消
           </Button>

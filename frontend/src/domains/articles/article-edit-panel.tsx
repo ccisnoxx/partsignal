@@ -107,6 +107,7 @@ export function ArticleEditPanel({
     || bodyMarkdown !== committedArticle.body_markdown
     || keywordsText !== committedArticle.target_keywords.join(', ')
     || status !== committedArticle.status
+    || changeSummary.trim().length > 0
   );
 
   const saveMutation = useMutation({
@@ -141,16 +142,20 @@ export function ArticleEditPanel({
       setBaseRevision(updated.revision);
 
       const latestBeforeClear = latestDraftRef.current;
-      const hasPendingEdits = buildDraftFingerprint(latestBeforeClear) !== submittedFingerprint;
+      const hadPendingEditsBeforeAwait =
+        buildDraftFingerprint(latestBeforeClear) !== submittedFingerprint;
       if (latestBeforeClear.changeSummary === submittedChangeSummary) {
         setDraftChangeSummary('');
       }
+      const fingerprintAfterClear = buildDraftFingerprint(latestDraftRef.current);
 
       queryClient.setQueryData(articleKeys.detail(article.id), updated);
       await queryClient.invalidateQueries({ queryKey: articleKeys.lists() });
 
-      if (hasPendingEdits) {
-        // 保存期间用户继续输入（含新修订说明）：推进基准 revision 并保持编辑态，绝不覆盖或清空新内容。
+      const editedDuringInvalidate =
+        buildDraftFingerprint(latestDraftRef.current) !== fingerprintAfterClear;
+      if (hadPendingEditsBeforeAwait || editedDuringInvalidate) {
+        // 保存期间或列表刷新等待期间用户继续输入：推进基准 revision 并保持编辑态，绝不覆盖或清空新内容。
         setPendingContinuationNotice(
           `上一版已保存（v${updated.current_revision}，Revision ${updated.revision}），当前仍有未保存的新修改，可继续编辑或再次保存。`,
         );
@@ -172,27 +177,31 @@ export function ArticleEditPanel({
   });
 
   async function handleReloadLatest() {
-    const latest = await onReloadCanonical();
-    if (!latest) return;
-    const nextKeywords = latest.target_keywords.join(', ');
-    latestDraftRef.current = {
-      title: latest.title,
-      summary: latest.summary,
-      bodyMarkdown: latest.body_markdown,
-      keywordsText: nextKeywords,
-      status: latest.status,
-      changeSummary: latestDraftRef.current.changeSummary,
-    };
-    setCommittedArticle(latest);
-    setBaseRevision(latest.revision);
-    setTitle(latest.title);
-    setSummary(latest.summary);
-    setBodyMarkdown(latest.body_markdown);
-    setKeywordsText(nextKeywords);
-    setStatus(latest.status);
-    setConflictMessage(null);
-    setSaveError(null);
-    setPendingContinuationNotice(null);
+    try {
+      const latest = await onReloadCanonical();
+      if (!latest) return;
+      const nextKeywords = latest.target_keywords.join(', ');
+      latestDraftRef.current = {
+        title: latest.title,
+        summary: latest.summary,
+        bodyMarkdown: latest.body_markdown,
+        keywordsText: nextKeywords,
+        status: latest.status,
+        changeSummary: latestDraftRef.current.changeSummary,
+      };
+      setCommittedArticle(latest);
+      setBaseRevision(latest.revision);
+      setTitle(latest.title);
+      setSummary(latest.summary);
+      setBodyMarkdown(latest.body_markdown);
+      setKeywordsText(nextKeywords);
+      setStatus(latest.status);
+      setConflictMessage(null);
+      setSaveError(null);
+      setPendingContinuationNotice(null);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : '重新加载最新版本失败，已保留当前本地草稿');
+    }
   }
 
   return (

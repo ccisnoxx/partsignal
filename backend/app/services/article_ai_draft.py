@@ -184,8 +184,15 @@ def build_product_prompt_copy_bundle(
 
 def list_article_generation_models(db: Session) -> ArticleGenerationModelList:
     """返回已启用、测试通过且协议受支持的脱敏 AI 模型选项，供管理员与运营人员安全选择。"""
+    # 仅投影脱敏标量列，避免加载 AIChannel 实体及其加密密钥/敏感 Header 关联。
     rows = db.execute(
-        select(AIModel, AIChannel)
+        select(
+            AIModel.id,
+            AIChannel.id,
+            AIChannel.name,
+            AIModel.display_name,
+            AIModel.model_id,
+        )
         .join(AIChannel, AIChannel.id == AIModel.channel_id)
         .where(
             AIModel.is_enabled.is_(True),
@@ -198,13 +205,13 @@ def list_article_generation_models(db: Session) -> ArticleGenerationModelList:
     return ArticleGenerationModelList(
         items=[
             GenerationOptionModel(
-                id=model.id,
-                channel_id=channel.id,
-                channel_name=channel.name,
-                display_name=model.display_name,
-                model_id=model.model_id,
+                id=model_pk,
+                channel_id=channel_pk,
+                channel_name=channel_name,
+                display_name=display_name,
+                model_id=model_id,
             )
-            for model, channel in rows
+            for model_pk, channel_pk, channel_name, display_name, model_id in rows
         ]
     )
 

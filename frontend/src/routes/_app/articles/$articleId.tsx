@@ -11,5 +11,12 @@ function ArticleDetailRoute() {
   const { articleId } = Route.useParams();
   const { auth } = Route.useRouteContext();
   const canOperate = auth.user?.account_type === 'ADMIN' || auth.user?.account_type === 'ENGINEER';
-  return <ArticleDetailPage articleId={articleId} canOperate={canOperate} csrfToken={auth.csrfToken} />;
+  return (
+    <ArticleDetailPage
+      articleId={articleId}
+      canOperate={canOperate}
+      csrfToken={auth.csrfToken}
+      key={articleId}
+    />
+  );
 }

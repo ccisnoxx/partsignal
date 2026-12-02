@@ -3,7 +3,7 @@ import { expect, test as base } from '@playwright/test';
 import { URL } from 'node:url';
 
 import type { components } from '../../../src/shared/api/generated/schema';
-import { emptyAggregate } from './workbench.fixture';
+import { emptyAggregate, emptyInbox } from './workbench.fixture';
 
 type PlatformProfile = components['schemas']['PlatformProfile'];
 type PlatformProfileList = components['schemas']['PlatformProfileList'];
@@ -181,6 +181,10 @@ const test = base.extend<PlatformFixtures>({
       }
       if (request.method() === 'GET' && url.pathname === '/api/v1/workbench') {
         await route.fulfill({ status: 200, json: emptyAggregate });
+        return;
+      }
+      if (request.method() === 'GET' && url.pathname === '/api/v1/workbench/inbox') {
+        await route.fulfill({ status: 200, json: emptyInbox });
         return;
       }
       if (request.method() === 'GET' && url.pathname === '/api/v1/platform-profiles') {

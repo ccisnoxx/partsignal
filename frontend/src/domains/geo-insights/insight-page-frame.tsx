@@ -77,7 +77,7 @@ export function InsightPageFrame({
           {
             key: 'article-insights',
             active: resolvedTab === 'article-insights',
-            render: (props) => <Link search={base} to="/geo/insights" {...props}>文章关系洞察</Link>,
+            render: (props) => <a href="/geo/insights" {...props}>文章关系洞察</a>,
           },
         ]}
       />

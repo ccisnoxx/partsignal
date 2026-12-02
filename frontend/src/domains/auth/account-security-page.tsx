@@ -64,7 +64,7 @@ function AccountSecurityPage({ mustChangePassword, onSubmit }: AccountSecurityPa
       title="修改密码"
     >
       <FormProvider {...form}>
-        <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
+        <form className="flex flex-col gap-6" noValidate onSubmit={form.handleSubmit(submit)}>
           <ErrorSummary errors={summaryErrors} />
           <FormField<ChangePasswordFormValues, 'old_password'>
             id={fieldIds.old_password}
@@ -79,6 +79,7 @@ function AccountSecurityPage({ mustChangePassword, onSubmit }: AccountSecurityPa
                 aria-required={context['aria-required']}
                 autoComplete="current-password"
                 autoFocus
+                className="h-11 md:h-10"
                 disabled={isSubmitting}
                 id={context.inputId}
                 type={passwordsVisible ? 'text' : 'password'}
@@ -97,6 +98,7 @@ function AccountSecurityPage({ mustChangePassword, onSubmit }: AccountSecurityPa
                 aria-invalid={context['aria-invalid']}
                 aria-required={context['aria-required']}
                 autoComplete="new-password"
+                className="h-11 md:h-10"
                 disabled={isSubmitting}
                 id={context.inputId}
                 type={passwordsVisible ? 'text' : 'password'}
@@ -105,6 +107,7 @@ function AccountSecurityPage({ mustChangePassword, onSubmit }: AccountSecurityPa
           />
           <Button
             aria-label={passwordsVisible ? '隐藏密码' : '显示密码'}
+            className="h-11 md:h-10"
             disabled={isSubmitting}
             onClick={() => setPasswordsVisible((visible) => !visible)}
             type="button"
@@ -112,7 +115,7 @@ function AccountSecurityPage({ mustChangePassword, onSubmit }: AccountSecurityPa
           >
             {passwordsVisible ? '隐藏密码' : '显示密码'}
           </Button>
-          <Button className="w-full" disabled={isSubmitting} type="submit">
+          <Button className="h-11 w-full text-[14px] shadow-none md:h-10" disabled={isSubmitting} type="submit">
             {isSubmitting ? '修改中…' : '确认修改'}
           </Button>
         </form>

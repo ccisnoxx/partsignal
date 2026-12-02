@@ -157,6 +157,7 @@ const inactiveProductId = '10000000-0000-4000-8000-000000000203';
 const noFactsProductId = '10000000-0000-4000-8000-000000000204';
 const creationFactId = '20000000-0000-4000-8000-000000000201';
 const secondCreationFactId = '20000000-0000-4000-8000-000000000202';
+const creationTopicId = '70000000-0000-4000-8000-000000000201';
 const createdTaskId = '00000000-0000-4000-8000-999999999998';
 const editorTaskId = '00000000-0000-4000-8000-000000000002';
 const reviewTaskId = editorTaskId;
@@ -251,7 +252,14 @@ const creationOptions = {
     { id: platformId, name: platform.name },
     { id: secondPlatformId, name: '开发者问答' },
   ],
-  topics: [],
+  topics: [
+    {
+      id: creationTopicId,
+      canonical_question: 'PS-CREATE-001 选型与应用注意事项有哪些？',
+      intent_type: 'PRODUCT',
+      description: 'Fixture 默认目标问题主题',
+    },
+  ],
   campaigns: [],
   requested_product: null,
   requested_campaign: null,
@@ -1093,6 +1101,14 @@ const test = base.extend<ContentFixtures>({
         && productDetailMatch[1] === creationProductId
       ) {
         await route.fulfill({ status: 200, json: productDetail });
+        return;
+      }
+      const productMaterialsMatch = url.pathname.match(/^\/api\/v1\/products\/([^/]+)\/materials$/);
+      if (method === 'GET' && productMaterialsMatch) {
+        await route.fulfill({
+          status: 200,
+          json: { items: [] } satisfies components['schemas']['ProductMaterialAttachmentList'],
+        });
         return;
       }
       if (method === 'GET' && url.pathname === '/api/v1/platform-profiles') {
@@ -2025,6 +2041,7 @@ export {
   contentVersionTaskId,
   creationFactId,
   creationProductId,
+  creationTopicId,
   editorTaskId,
   expect,
   inactiveProductId,

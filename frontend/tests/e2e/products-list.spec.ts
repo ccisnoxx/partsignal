@@ -2,7 +2,7 @@ import { createProducts, expect, test } from './fixtures/products.fixture';
 
 test('Products 列表仅以 GET projection 驱动 URL 搜索、筛选、排序和分页', async ({ page, productsApi }) => {
   await page.goto('/products?page=3');
-  await expect(page.getByRole('heading', { level: 1, name: '产品事实' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '产品资料' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(6);
   await expect(page.getByRole('link', { name: 'PS-0041' })).toBeVisible();
   expect(productsApi.productRequests).toHaveLength(1);
@@ -119,7 +119,7 @@ test('Products 在目标宽度无页面级横向溢出且键盘焦点可操作',
   await page.goto('/products?page=1');
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.getByRole('heading', { level: 1, name: '产品事实' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '产品资料' })).toBeVisible();
     const statusColumn = width < 768 ? 'primary' : 'status';
     const statusCell = page.getByRole('row', { name: /PS-0001/ }).locator(`td[data-column-role="${statusColumn}"]`);
     await expect(statusCell.getByText('未录入')).toBeVisible();

@@ -37,7 +37,7 @@ function WorkbenchInboxSection() {
           </p>
         </div>
         {inboxQuery.data && (
-          <span className="text-xs text-text-muted">
+          <span className="font-mono text-[11.5px] text-text-muted">
             时区：{inboxQuery.data.timezone}
           </span>
         )}
@@ -45,7 +45,7 @@ function WorkbenchInboxSection() {
 
       <div
         aria-label="运营收件箱分桶"
-        className="flex flex-wrap gap-2"
+        className="flex flex-wrap gap-1.5 rounded-[var(--radius-panel)] border border-border-subtle/85 bg-surface-raised/60 p-1.5"
         role="tablist"
       >
         {inboxBucketOrder.map((bucket) => {
@@ -56,12 +56,12 @@ function WorkbenchInboxSection() {
             <button
               aria-selected={selected}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1.5 rounded-[var(--radius-control)] border px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                 selected
-                  ? 'border-primary bg-primary text-primary-foreground'
+                  ? 'border-primary bg-primary text-primary-foreground shadow-[var(--shadow-control)]'
                   : isOverdueAlert
                     ? 'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/15'
-                    : 'border-border-subtle bg-surface-panel text-text-secondary hover:bg-surface-selected/45',
+                    : 'border-transparent bg-transparent text-text-secondary hover:border-border-subtle hover:bg-surface-panel hover:text-text-primary',
               )}
               key={bucket}
               onClick={() => setActiveBucket(bucket)}
@@ -69,16 +69,27 @@ function WorkbenchInboxSection() {
               type="button"
             >
               <span>{inboxBucketLabels[bucket]}</span>
-              <span className="font-mono tabular-nums opacity-90">{count ?? '—'}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
+                  selected
+                    ? 'bg-primary-foreground/15 text-primary-foreground'
+                    : isOverdueAlert
+                      ? 'bg-destructive/15 text-destructive'
+                      : 'bg-surface-panel text-text-muted',
+                )}
+              >
+                {count ?? '—'}
+              </span>
             </button>
           );
         })}
       </div>
 
       {inboxQuery.isPending || isSwitchingBucket ? (
-        <div className="space-y-2 rounded-xl border border-border-subtle bg-surface-panel p-4" aria-busy="true">
-          <Skeleton className="h-14 rounded-lg" />
-          <Skeleton className="h-14 rounded-lg" />
+        <div className="space-y-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]" aria-busy="true">
+          <Skeleton className="h-14 rounded-[var(--radius-control)]" />
+          <Skeleton className="h-14 rounded-[var(--radius-control)]" />
         </div>
       ) : inboxQuery.isError || !inboxQuery.data ? (
         <InlineBanner
@@ -93,26 +104,26 @@ function WorkbenchInboxSection() {
           {inboxQuery.error instanceof Error ? inboxQuery.error.message : '读取运营收件箱失败'}
         </InlineBanner>
       ) : inboxQuery.data.items.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-default bg-surface-panel/70 px-6 py-8 text-center">
+        <div className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border border-dashed border-border-default bg-surface-panel/70 px-6 py-8 text-center">
           <CheckCircle2Icon aria-hidden="true" className="size-5 text-success" />
           <p className="text-sm font-medium text-text-secondary">
             “{inboxBucketLabels[activeBucket]}”分桶当前没有待处理事项。
           </p>
         </div>
       ) : (
-        <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
+        <ul className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">
           {inboxQuery.data.items.map((item) => {
             const kindMeta = inboxItemKindPresentations[item.item_kind];
             const priorityMeta = inboxPriorityPresentations[item.priority];
             return (
               <li className="min-w-0" key={`${item.item_kind}:${item.resource_id}`}>
                 <a
-                  className="group flex min-w-0 items-start justify-between gap-3 p-4 transition-colors hover:bg-surface-selected/45"
+                  className="group flex min-w-0 items-start justify-between gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
                   href={item.href}
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={kindMeta.tone}>{kindMeta.label}</Badge>
+                      <Badge dot variant={kindMeta.tone}>{kindMeta.label}</Badge>
                       <Badge variant={priorityMeta.tone}>优先级：{priorityMeta.label}</Badge>
                       {item.is_overdue && (
                         <Badge variant="destructive">
@@ -120,7 +131,7 @@ function WorkbenchInboxSection() {
                           已超时
                         </Badge>
                       )}
-                      <span className="min-w-0 break-words text-sm font-semibold text-text-primary group-hover:text-primary">
+                      <span className="min-w-0 break-words text-sm font-semibold text-text-primary transition-colors group-hover:text-primary">
                         {item.title}
                       </span>
                     </div>
@@ -128,13 +139,13 @@ function WorkbenchInboxSection() {
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-tertiary">
                       <span>负责人：{item.assignee ? item.assignee.display_name : '未分派'}</span>
                       {item.due_at && (
-                        <span>
+                        <span className="font-mono text-[11.5px] tabular-nums">
                           截止：{formatWorkbenchDateTime(item.due_at, inboxQuery.data.timezone)}
                         </span>
                       )}
                     </div>
                     {item.blocked_reason && (
-                      <p className="rounded bg-warning/10 px-2 py-1 text-xs text-warning-foreground">
+                      <p className="rounded-[var(--radius-control)] border border-warning-border/70 bg-warning-bg px-2.5 py-1 text-xs text-warning">
                         阻塞说明：{item.blocked_reason}
                       </p>
                     )}

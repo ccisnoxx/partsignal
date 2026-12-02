@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ExternalLinkIcon, PencilIcon, PlusIcon } from 'lucide-react';
+import { ArrowLeftIcon, ExternalLinkIcon, PencilIcon, PlusIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { RingProgress } from '@/design-system/data-viz/precision-charts';
 import { MarkdownPreview } from '@/design-system/editor/markdown-editor';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
-import { Button } from '@/design-system/primitives/button';
+import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
   Dialog,
   DialogContent,
@@ -192,14 +193,15 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
       <PageHeader
         badges={(
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>
-            <Badge variant={hasActivePublication ? 'info' : 'outline'}>
+            <Badge dot variant={articleStatusTones[art.status]}>{articleStatusLabels[art.status]}</Badge>
+            <Badge dot={hasActivePublication} variant={hasActivePublication ? 'info' : 'outline'}>
               {hasActivePublication
                 ? `在线发布 ${registeredCount} 条`
                 : removedCount > 0
                   ? '历史发布均已移除'
                   : '暂无活跃发布'}
             </Badge>
+            <Badge className="font-mono" variant="outline">v{art.current_revision}</Badge>
           </div>
         )}
         title={art.title}
@@ -246,7 +248,8 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                 标记为可发布
               </Button>
             )}
-            <Link className="text-sm font-medium text-primary hover:underline" to="/articles">
+            <Link className={buttonVariants({ size: 'sm', variant: 'ghost' })} to="/articles">
+              <ArrowLeftIcon aria-hidden="true" className="size-3.5" />
               返回文章列表
             </Link>
           </div>
@@ -405,12 +408,33 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                 )}
                 title="发布概况"
               >
+                <div className="mb-4 flex items-center gap-3.5 rounded-[var(--radius-control)] border border-border-subtle/85 bg-surface-raised/55 p-3">
+                  <RingProgress
+                    centerLabel={
+                      <span className="font-mono text-[10px] font-semibold tabular-nums text-text-primary">
+                        {registeredCount > 0 ? `${Math.round((verifiedCount / registeredCount) * 100)}%` : '—'}
+                      </span>
+                    }
+                    size={44}
+                    strokeWidth={4}
+                    tone="success"
+                    value={registeredCount > 0 ? verifiedCount / registeredCount : null}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-medium text-text-primary">
+                      外链核验通过率（登记 ≠ 核验）
+                    </div>
+                    <div className="mt-0.5 font-mono text-[11px] tabular-nums text-text-muted">
+                      已核验 {verifiedCount} / 活跃登记 {registeredCount} 条
+                    </div>
+                  </div>
+                </div>
                 <KeyValueList
                   items={[
-                    { label: '已登记有效 URL', value: <span className="font-semibold tabular-nums">{registeredCount} 条</span> },
-                    { label: '已核验通过', value: <Badge variant={verifiedCount > 0 ? 'success' : 'secondary'}>{verifiedCount} 条</Badge> },
-                    { label: '待处理问题', value: <Badge variant={issueCount > 0 ? 'warning' : 'secondary'}>{issueCount} 条</Badge> },
-                    { label: '已标记移除', value: <span className="tabular-nums text-text-muted">{removedCount} 条</span> },
+                    { label: '已登记有效 URL', value: <span className="font-mono font-semibold tabular-nums">{registeredCount} 条</span> },
+                    { label: '已核验通过', value: <Badge dot={verifiedCount > 0} variant={verifiedCount > 0 ? 'success' : 'secondary'}>{verifiedCount} 条</Badge> },
+                    { label: '待处理问题', value: <Badge dot={issueCount > 0} variant={issueCount > 0 ? 'warning' : 'secondary'}>{issueCount} 条</Badge> },
+                    { label: '已标记移除', value: <span className="font-mono tabular-nums text-text-muted">{removedCount} 条</span> },
                   ]}
                 />
               </Panel>
@@ -514,14 +538,14 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                           {pub.notes && <p className="mt-1 text-xs text-text-muted">备注：{pub.notes}</p>}
                         </td>
                         <td className="whitespace-nowrap">
-                          <Badge variant={pub.registration_status === 'REGISTERED' ? 'info' : 'outline'}>
+                          <Badge dot variant={pub.registration_status === 'REGISTERED' ? 'info' : 'outline'}>
                             {pub.registration_status === 'REGISTERED' ? '已登记' : '已移除'}
                           </Badge>
                         </td>
                         <td className="whitespace-nowrap">
-                          <Badge variant={verMeta.tone}>{verMeta.label}</Badge>
+                          <Badge dot variant={verMeta.tone}>{verMeta.label}</Badge>
                         </td>
-                        <td className="whitespace-nowrap text-xs text-text-secondary tabular-nums">
+                        <td className="whitespace-nowrap font-mono text-xs text-text-secondary tabular-nums">
                           {new Date(pub.published_at).toLocaleString('zh-CN', { hour12: false })}
                         </td>
                         <td className="whitespace-nowrap">
@@ -620,7 +644,7 @@ export function ArticleDetailPage({ articleId, csrfToken, canOperate }: Props) {
                 <span className="font-medium text-text-primary">已配置平台档案（可选）</span>
                 <select
                   aria-label="选择已配置平台"
-                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary shadow-[var(--shadow-control)] outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50"
                   value={platformProfileId}
                   onChange={(e) => {
                     const nextId = e.target.value;

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { CopyIcon, PlusIcon, SparklesIcon } from 'lucide-react';
+import { CopyIcon, PlusIcon, RotateCcwIcon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { TablePagination } from '@/design-system/data-table/table-pagination';
+import { RingProgress } from '@/design-system/data-viz/precision-charts';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
@@ -24,8 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/design-system/primitives/select';
+import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
-import { MetricStrip, MetricStripItem, Panel } from '@/design-system/workspace/panel';
+import { EmptyState, MetricStrip, MetricStripItem, Panel } from '@/design-system/workspace/panel';
+import { cn } from '@/shared/lib/utils';
 import { ArticleGenerateDialog } from './article-generate-dialog';
 import { ArticleProductSelect } from './article-product-select';
 import {
@@ -262,6 +265,19 @@ export function ArticlesListPage({
           label="当前页登记 URL"
           subline={`已核验通过 ${pageVerifiedSum} 条（登记 ≠ 核验）`}
           value={pagePubUrlSum}
+          visual={
+            <RingProgress
+              centerLabel={
+                <span className="font-mono text-[10px] font-semibold tabular-nums text-text-secondary">
+                  {pagePubUrlSum > 0 ? `${Math.round((pageVerifiedSum / pagePubUrlSum) * 100)}%` : '—'}
+                </span>
+              }
+              size={44}
+              strokeWidth={4}
+              tone="success"
+              value={pagePubUrlSum > 0 ? pageVerifiedSum / pagePubUrlSum : null}
+            />
+          }
         />
         <MetricStripItem
           label="当前页来源构成"
@@ -276,7 +292,7 @@ export function ArticlesListPage({
       </MetricStrip>
 
       <Panel flush>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 pt-3 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle bg-surface-raised/45 px-5 pt-2 sm:px-6">
           <div aria-label="按文章状态切换" className="flex flex-wrap gap-5" role="tablist">
             {statusTabs.map((tab) => {
               const active = (filters.status ?? '') === tab.value;
@@ -284,11 +300,12 @@ export function ArticlesListPage({
                 <button
                   key={tab.value || 'ALL'}
                   aria-selected={active}
-                  className={`relative pb-3 text-[13px] font-medium transition-colors ${
+                  className={cn(
+                    'relative pb-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                     active
-                      ? 'text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
-                      : 'text-text-muted hover:text-text-primary'
-                  }`}
+                      ? 'font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary'
+                      : 'text-text-muted hover:text-text-primary',
+                  )}
                   role="tab"
                   type="button"
                   onClick={() => setFilters((prev) => ({
@@ -302,19 +319,35 @@ export function ArticlesListPage({
               );
             })}
           </div>
-          <div className="pb-2.5 text-xs text-text-muted tabular-nums">
+          <div className="pb-2.5 font-mono text-[11.5px] text-text-muted tabular-nums">
             共 {total} 篇匹配文章
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle bg-surface-raised/60 px-5 py-3.5 sm:px-6">
-          <Input
-            aria-label="搜索文章标题"
-            className="w-full sm:max-w-xs"
-            placeholder="搜索标题或摘要…"
-            value={filters.q ?? ''}
-            onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
-          />
+        <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle bg-surface-panel px-5 py-3.5 sm:px-6">
+          <div className="relative w-full sm:max-w-xs">
+            <SearchIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary"
+            />
+            <Input
+              aria-label="搜索文章标题"
+              className="pr-8 pl-9"
+              placeholder="搜索标题或摘要…"
+              value={filters.q ?? ''}
+              onChange={(e) => setFilters((prev) => ({ ...prev, q: e.target.value || undefined, page: 1 }))}
+            />
+            {filters.q && (
+              <button
+                aria-label="清空文章搜索词"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-text-tertiary hover:bg-surface-raised hover:text-text-primary"
+                onClick={() => setFilters((prev) => ({ ...prev, q: undefined, page: 1 }))}
+                type="button"
+              >
+                <XIcon aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
+          </div>
           <ArticleProductSelect
             ariaLabel="按产品筛选"
             compact
@@ -363,6 +396,7 @@ export function ArticlesListPage({
                 setFilterResetSeq((prev) => prev + 1);
               }}
             >
+              <RotateCcwIcon aria-hidden="true" className="size-3.5" />
               重置筛选
             </Button>
           )}
@@ -391,22 +425,28 @@ export function ArticlesListPage({
             </thead>
             <tbody>
               {listQuery.isLoading ? (
-                <tr>
-                  <td className="py-10 text-center text-text-muted" colSpan={7}>
-                    正在加载文章台账…
-                  </td>
-                </tr>
+                Array.from({ length: 4 }, (_, i) => (
+                  <tr aria-busy="true" key={`article-skel-${i}`}>
+                    <td colSpan={7}>
+                      <Skeleton className="h-9 w-full rounded-[var(--radius-control)]" />
+                    </td>
+                  </tr>
+                ))
               ) : items.length === 0 ? (
                 <tr>
-                  <td className="py-10 text-center text-text-muted" colSpan={7}>
-                    暂无文章记录，可直接粘贴外部 AI / 人工稿件，或使用系统 AI 生成草稿。
+                  <td colSpan={7}>
+                    <EmptyState
+                      className="py-12"
+                      description="暂无文章记录，可直接粘贴外部 AI / 人工稿件，或使用系统 AI 生成草稿。"
+                      title="暂无匹配文章"
+                    />
                   </td>
                 </tr>
               ) : items.map((art) => (
                 <tr key={art.id}>
                   <td className="max-w-md">
                     <Link
-                      className="font-medium text-text-primary hover:text-primary hover:underline"
+                      className="font-medium text-text-primary transition-colors hover:text-primary hover:underline"
                       params={{ articleId: art.id }}
                       to="/articles/$articleId"
                     >
@@ -421,30 +461,36 @@ export function ArticlesListPage({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={originTones[art.origin_type]}>{originLabels[art.origin_type]}</Badge>
                       {art.external_model_name && (
-                        <span className="text-xs text-text-muted">{art.external_model_name}</span>
+                        <span className="rounded border border-border-subtle bg-surface-raised/80 px-1.5 py-0.5 font-mono text-[11px] text-text-secondary">
+                          {art.external_model_name}
+                        </span>
                       )}
                     </div>
                   </td>
                   <td>
-                    <Badge variant={articleStatusTones[art.status]}>
+                    <Badge dot variant={articleStatusTones[art.status]}>
                       {articleStatusLabels[art.status]}
                     </Badge>
                   </td>
                   <td className="whitespace-nowrap tabular-nums">
-                    <span className="font-medium text-text-primary">{art.publication_count} 条</span>
-                    {art.verified_publication_count > 0 && (
-                      <span className="ml-1.5 text-xs text-success">
-                        已核验 {art.verified_publication_count}
-                      </span>
-                    )}
-                    {(art.removed_publication_count ?? 0) > 0 && (
-                      <span className="ml-1.5 text-xs text-text-muted">
-                        已移除 {art.removed_publication_count}
-                      </span>
-                    )}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono font-medium text-text-primary">{art.publication_count} 条</span>
+                      {art.verified_publication_count > 0 ? (
+                        <Badge dot variant="success">
+                          已核验 {art.verified_publication_count}
+                        </Badge>
+                      ) : art.publication_count > 0 ? (
+                        <span className="text-[11px] text-text-muted">待核验</span>
+                      ) : null}
+                      {(art.removed_publication_count ?? 0) > 0 && (
+                        <span className="text-[11px] text-text-muted">
+                          已移除 {art.removed_publication_count}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="whitespace-nowrap text-text-secondary">{art.owner_name || '—'}</td>
-                  <td className="whitespace-nowrap text-xs text-text-muted tabular-nums">
+                  <td className="whitespace-nowrap font-mono text-xs text-text-muted tabular-nums">
                     {new Date(art.updated_at).toLocaleDateString('zh-CN')}
                   </td>
                 </tr>
@@ -506,7 +552,7 @@ export function ArticlesListPage({
                 <span className="font-medium text-text-primary">文章来源</span>
                 <select
                   aria-label="文章来源"
-                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary"
+                  className="h-9 w-full rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary shadow-[var(--shadow-control)] outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50"
                   value={originType}
                   onChange={(e) => setOriginType(e.target.value as ArticleOriginType)}
                 >

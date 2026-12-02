@@ -8,7 +8,16 @@ async function registerCurrentRealStackCookies(
   context: BrowserContext,
   apiBaseUrl: string,
 ): Promise<string[]> {
-  const values = (await context.cookies(apiBaseUrl))
+  let cookies: Awaited<ReturnType<BrowserContext['cookies']>>;
+  try {
+    cookies = await context.cookies(apiBaseUrl);
+  } catch (error) {
+    if (error instanceof Error && /Target page, context or browser has been closed|Failed to find browser context/.test(error.message)) {
+      return [];
+    }
+    throw error;
+  }
+  const values = cookies
     .filter((cookie) => sessionCookieNames.has(cookie.name) && cookie.value.length > 0)
     .map((cookie) => cookie.value);
   await registerArtifactSecrets(values);

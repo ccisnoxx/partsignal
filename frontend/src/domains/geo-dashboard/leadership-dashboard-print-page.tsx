@@ -70,16 +70,27 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-text-primary pb-5">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <BrandMark />
-          <span className="font-heading text-xl font-bold tracking-tight text-text-primary">
-            PartSignal
-          </span>
+          <div>
+            <span className="block font-heading text-lg leading-none font-bold tracking-[-0.025em] text-text-primary">
+              PartSignal
+            </span>
+            <span className="mt-1 block text-[11px] text-text-tertiary">
+              GEO 效果监测报告
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-3">
-          <div className="text-right text-[11px] leading-snug text-text-muted">
-            <p className="font-semibold tracking-wider text-text-secondary">GEO OBSERVATORY</p>
-            <p>{isSnapshot ? '冻结快照只读汇报' : '实时口径打印汇报'}</p>
+          <div className="text-right text-xs leading-snug text-text-muted">
+            <p className="font-medium text-text-secondary">
+              {isSnapshot ? '冻结快照只读汇报' : '实时口径打印汇报'}
+            </p>
+            {periodRangeLabel && (
+              <p className="mt-0.5 font-mono text-[11px] tabular-nums text-text-tertiary">
+                {periodRangeLabel}
+              </p>
+            )}
           </div>
           <div className="geo-report-controls flex items-center gap-2 print:hidden">
             <Link
@@ -97,13 +108,13 @@ export function LeadershipDashboardPrintPage({ search }: { search: DashboardPrin
         </div>
       </div>
 
-      <header className="space-y-1.5">
-        <h1 className="text-2xl font-bold tracking-tight text-text-primary sm:text-[30px] sm:leading-tight">
+      <header className="space-y-2.5">
+        <h1 className="text-2xl font-bold tracking-[-0.025em] text-text-primary sm:text-[28px] sm:leading-tight">
           {isSnapshot && snapshotQuery.data
             ? `${snapshotQuery.data.title}（v${snapshotQuery.data.revision_no} 冻结快照）`
             : 'PartSignal GEO 效果总览汇报'}
         </h1>
-        <p className="text-xs leading-relaxed text-text-muted">
+        <p className="font-mono text-xs leading-relaxed tabular-nums text-text-muted">
           {isSnapshot && snapshotQuery.data
             ? `冻结版本 v${snapshotQuery.data.revision_no} · 统计周期 ${periodRangeLabel} · 数据截止 ${formatShortDateTime(snapshotQuery.data.data_cutoff_at, activeTimezone)} · 证据样本 ${snapshotQuery.data.evidence_run_count} 条`
             : payload

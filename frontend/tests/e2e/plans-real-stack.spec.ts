@@ -178,7 +178,7 @@ test('工程师 MANUAL 八步创建、CRON 不可选、服务端预览、启停�
     expect(created).toMatchObject({ status: 'DISABLED', revision: 0, prompt_variant_ids: [variant.id], collection_profile_ids: [profile.summary.id], subjects: [{ subject_id: subject.id, role: 'PRIMARY' }], schedule_kind: 'MANUAL_ONLY', cron_expression: null });
     await expect(engineer).toHaveURL(new RegExp(`selected=${created.id}`));
     const detail = engineer.getByRole('region', { name: '监测计划详情' });
-    await expect(detail.getByText(/NOT_IMPLEMENTED/)).toBeVisible();
+    await expect(detail.getByRole('link', { name: '运行中心' })).toHaveAttribute('href', `/geo/runs?plan_id=${created.id}&create=1`);
     for (const [command, label, revision, status] of [['activate', '启用计划', 1, 'ACTIVE'], ['pause', '暂停计划', 2, 'PAUSED'], ['resume', '恢复计划', 3, 'ACTIVE']] as const) {
       await planAction(engineer, label);
       const result = await mutate<Plan>(command, 'POST', `${plans}/${created.id}/${command}`, () => engineer.getByRole('dialog', { name: `确认${label}` }).getByRole('button', { name: '确认操作' }).click());

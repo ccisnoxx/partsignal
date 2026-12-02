@@ -85,6 +85,17 @@ async function createSupportData(page: Page, session: AuthSession, suffix: strin
     slug: `configuration-platform-${suffix}`,
   });
 
+  const topic = await command<components['schemas']['QueryTopic']>(
+    page,
+    session.csrf_token,
+    '/api/v1/query-topics',
+    {
+      canonical_question: `Configuration E2E 选型与适配要点 ${suffix}？`,
+      intent_type: 'PRODUCT',
+      variants: [`Configuration E2E ${suffix}`],
+    },
+  );
+
   async function createContentTask(kind: 'preview' | 'generation') {
     const partNumber = kind === 'preview'
       ? `CONFIG-PREVIEW-${suffix}`
@@ -127,6 +138,15 @@ async function createSupportData(page: Page, session: AuthSession, suffix: strin
         fact_version_id: fact.id,
         platform_profile_id: platform.id,
         product_id: product.id,
+        query_topic_id: topic.id,
+        brief: {
+          target_question: topic.canonical_question,
+          search_intent: 'PRODUCT',
+          content_angle: `Configuration ${label} 选型指南`,
+          target_audience: '',
+          content_format: '',
+          cta: '',
+        },
       },
       'POST',
       { 'Idempotency-Key': `configuration-${suffix}-${kind}` },

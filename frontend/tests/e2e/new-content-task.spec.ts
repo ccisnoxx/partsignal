@@ -4,6 +4,7 @@ import {
   createdTaskId,
   creationFactId,
   creationProductId,
+  creationTopicId,
   expect,
   inactiveProductId,
   noFactsProductId,
@@ -21,10 +22,12 @@ async function choose(page: Page, label: string, option: string) {
 
 async function fillCreationForm(page: Page) {
   await choose(page, '已批准事实版本', 'v3 · 公开');
+  await choose(page, '目标问题主题', 'PS-CREATE-001 选型与应用注意事项有哪些？');
   await choose(page, '目标平台', '工程师社区');
+  await page.getByRole('textbox', { name: '内容角度' }).fill('技术选型指南');
 }
 
-test('Content Task List Page Primary 进入可直达、刷新的三字段创建页', async ({ page }) => {
+test('Content Task List Page Primary 进入可直达、刷新的创建页', async ({ page }) => {
   await page.goto(listUrl);
   const primary = page.getByRole('link', { name: '创建内容任务', exact: true });
   await expect(primary).toHaveCount(1);
@@ -33,17 +36,21 @@ test('Content Task List Page Primary 进入可直达、刷新的三字段创建�
   await expect(page.getByRole('heading', { level: 1, name: '创建内容任务' })).toBeVisible();
   await page.reload();
   await expect(page).toHaveURL('/content/tasks/new');
-  await expect(page.locator('form label')).toHaveText([
+  for (const label of [
+    '所属内容活动',
     '产品*',
     '已批准事实版本*',
+    '目标问题主题*',
     '目标平台*',
-  ]);
+    '目标问题*',
+    '搜索意图*',
+    '内容角度*',
+  ]) {
+    await expect(page.locator('form label', { hasText: label }).first()).toBeVisible();
+  }
   await expect(page.getByRole('button', { name: '创建', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '取消' })).toBeVisible();
-  await expect(page.locator('form')).not.toContainText('Topic');
-  await expect(page.locator('form')).not.toContainText('Intent');
   await expect(page.locator('form')).not.toContainText('generation');
-  await expect(page.locator('form')).not.toContainText('notes');
   await expect(page.locator('form')).not.toContainText('AI model');
 });
 
@@ -152,8 +159,22 @@ test('POST 发送精确 ContentTaskCreate 与稳定 Idempotency-Key，pending �
     product_id: creationProductId,
     fact_version_id: creationFactId,
     platform_profile_id: platformId,
+    campaign_id: null,
+    query_topic_id: creationTopicId,
+    brief: {
+      target_question: 'PS-CREATE-001 选型与应用注意事项有哪些？',
+      search_intent: 'PRODUCT',
+      content_angle: '技术选型指南',
+      target_audience: '',
+      must_answer_questions: [],
+      required_fact_points: [],
+      forbidden_expressions: [],
+      content_format: '',
+      cta: '',
+      target_keywords: [],
+      success_metrics: { notes: null },
+    },
   });
-  expect(Object.keys(request.body)).toHaveLength(3);
   expect(request.csrfToken).toBe('content-e2e-csrf');
   expect(request.idempotencyKey).toMatch(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
   expect(request.idempotencyKey).not.toBe(creationProductId);
@@ -208,7 +229,7 @@ test('失败保留选择与同键重试，字段错误、403/404/409 与 IDEMPOT
 test('options loading/error/retry/empty 均有明确恢复路径', async ({ page, contentApi }) => {
   contentApi.setCreationOptionsMode('loading');
   const navigation = page.goto('/content/tasks/new');
-  await expect(page.getByText('正在读取可选产品、事实版本和平台…')).toBeVisible();
+  await expect(page.getByText('正在读取可选活动、产品、事实版本、问题主题和平台…')).toBeVisible();
   contentApi.releaseOptionsLoading();
   await navigation;
   await expect(page.getByRole('combobox', { name: '产品' })).toBeVisible();

@@ -30,7 +30,7 @@ test('已有机会 → 显式继续 → 人工解决 → 刷新保留处理历�
   const run = runPage.items[0]; if (!run) throw new Error('706前置没有运行');
   const entry = await body<Schema['GeoManualEntryContext']>(await page.request.get(`${api}${runs}/${run.id}/manual-entry`));
   // require_screenshot=false 仍要求截图或原始证据；走真实上传与校验合同。
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
   const upload = await body<Schema['UploadIntent']>(await page.request.post(`${api}/api/v1/files/upload-intents`, {
     headers, data: { category: 'OPERATION_SCREENSHOT', access_level: 'INTERNAL', original_filename: 'geo706-fixture.png', content_type: 'image/png', size: png.length, sha256: createHash('sha256').update(png).digest('hex') } satisfies Schema['UploadIntentCreate'],
   }), 201);

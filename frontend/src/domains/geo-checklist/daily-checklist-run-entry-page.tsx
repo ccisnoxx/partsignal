@@ -3,6 +3,7 @@ import { ArrowLeftIcon, RefreshCwIcon } from 'lucide-react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Panel } from '@/design-system/workspace/panel';
@@ -82,13 +83,18 @@ export function DailyChecklistRunEntryPage({ runId, csrfToken, onReturnToCheckli
             </Button>
           )}
           description="正在从服务端恢复该监测运行的冻结问题与采集配置上下文…"
+          meta={
+            <Badge className="font-mono" variant="outline">
+              RUN {runId.slice(0, 8)}
+            </Badge>
+          }
           title="人工观测录入"
         />
         <Panel>
           <div aria-busy="true" className="space-y-3">
-            <Skeleton className="h-8 w-2/3" />
-            <Skeleton className="h-36 w-full" />
-            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-8 w-2/3 rounded-[var(--radius-control)]" />
+            <Skeleton className="h-36 w-full rounded-[var(--radius-panel)]" />
+            <Skeleton className="h-16 w-full rounded-[var(--radius-control)]" />
           </div>
         </Panel>
       </div>
@@ -114,6 +120,11 @@ export function DailyChecklistRunEntryPage({ runId, csrfToken, onReturnToCheckli
             </Button>
           )}
           description="人工录入上下文由服务端持久化 Run 事实驱动，可安全刷新恢复。"
+          meta={
+            <Badge className="font-mono" variant="outline">
+              RUN {runId.slice(0, 8)}
+            </Badge>
+          }
           title="人工观测录入"
         />
         <InlineBanner

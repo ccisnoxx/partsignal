@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ExternalLinkIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, ExternalLinkIcon, FileTextIcon } from 'lucide-react';
 import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
@@ -36,9 +36,23 @@ type Props = {
 export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props) {
   const queryClient = useQueryClient();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [copiedRunId, setCopiedRunId] = useState<string | null>(null);
   const query = useQuery(dailyChecklistEvidenceQueryOptions(item?.run_id ?? '', Boolean(item)));
   const record = query.data?.items[0];
   const screenshotId = record?.screenshot_file_id ?? null;
+  const isCopied = Boolean(item && copiedRunId === item.run_id);
+
+  async function handleCopyAnswer(runId: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedRunId(runId);
+      window.setTimeout(() => {
+        setCopiedRunId((curr) => (curr === runId ? null : curr));
+      }, 2000);
+    } catch {
+      // 无剪贴板权限时静默忽略，用户仍可直接选中正文复制。
+    }
+  }
 
   const screenshotQuery = useQuery({
     queryKey: ['geo-checklist-screenshot-url', screenshotId],
@@ -78,8 +92,26 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
       open={Boolean(item)}
     >
       <SheetContent size="xl">
-        <SheetHeader>
-          <SheetTitle>原始回答与引用证据</SheetTitle>
+        <SheetHeader className="bg-surface-canvas/70">
+          <div className="flex flex-wrap items-center gap-2">
+            <SheetTitle>原始回答与引用证据</SheetTitle>
+            {item && (
+              <Badge
+                dot
+                variant={
+                  item.status === 'COMPLETED'
+                    ? 'success'
+                    : item.status === 'NEEDS_REVIEW'
+                      ? 'warning'
+                      : item.status === 'FAILED'
+                        ? 'destructive'
+                        : 'secondary'
+                }
+              >
+                {runStatusLabels[item.status] ?? item.status}
+              </Badge>
+            )}
+          </div>
           <SheetDescription>
             {item
               ? `${item.platform_name} · ${item.profile_name} · ${promptCategoryLabels[item.prompt_category]}`
@@ -87,13 +119,13 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
           </SheetDescription>
         </SheetHeader>
 
-        <SheetBody className="space-y-4">
+        <SheetBody className="space-y-4 bg-surface-canvas/45">
           {actionError && <InlineBanner role="alert" tone="danger">{actionError}</InlineBanner>}
 
           {query.isLoading && (
             <div className="space-y-3" aria-busy="true">
-              <Skeleton className="h-28" />
-              <Skeleton className="h-44" />
+              <Skeleton className="h-28 rounded-[var(--radius-panel)]" />
+              <Skeleton className="h-44 rounded-[var(--radius-panel)]" />
             </div>
           )}
 
@@ -124,10 +156,11 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
           )}
 
           {record && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <article className="space-y-5 rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-border-subtle/75 pb-3">
                 <Badge variant="info">{record.platform_name}</Badge>
                 <Badge
+                  dot
                   variant={
                     record.status === 'COMPLETED'
                       ? 'success'
@@ -141,11 +174,15 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
                   {runStatusLabels[record.status] ?? record.status}
                 </Badge>
                 {record.is_backfill && (
-                  <Badge variant="info">
+                  <Badge dot variant="info">
                     历史补录{record.backfill_source ? ` · ${record.backfill_source}` : ''}
                   </Badge>
                 )}
-                {record.query_modified && <Badge variant="warning">实际已改问</Badge>}
+                {record.query_modified && (
+                  <Badge dot variant="warning">
+                    实际已改问
+                  </Badge>
+                )}
               </div>
 
               {record.status === 'NEEDS_REVIEW' && (
@@ -165,8 +202,8 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
                 </InlineBanner>
               )}
 
-              <div className="space-y-2">
-                <p className="text-base font-semibold leading-snug text-text-primary">
+              <div className="space-y-1.5">
+                <p className="text-[15px] font-semibold leading-snug text-text-primary">
                   {record.prompt_text}
                 </p>
                 {record.query_modified && record.actual_prompt_text && (
@@ -181,15 +218,40 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
               )}
 
               {record.answer_text ? (
-                <blockquote className="max-h-72 overflow-y-auto border-l-2 border-info-border bg-surface-raised/60 py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
-                  {record.answer_text}
-                </blockquote>
+                <div className="overflow-hidden rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/60">
+                  <div className="flex items-center justify-between gap-2 border-b border-border-subtle/80 bg-surface-raised px-3.5 py-2">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-text-muted">
+                      <FileTextIcon aria-hidden="true" className="size-3.5" />
+                      AI 回答原文快照（只读）
+                    </span>
+                    <button
+                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary"
+                      onClick={() => void handleCopyAnswer(record.run_id, record.answer_text!)}
+                      type="button"
+                    >
+                      {isCopied ? (
+                        <>
+                          <CheckIcon aria-hidden="true" className="size-3 text-success" />
+                          已复制
+                        </>
+                      ) : (
+                        <>
+                          <CopyIcon aria-hidden="true" className="size-3" />
+                          复制原文
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <blockquote className="max-h-72 overflow-y-auto px-4 py-3 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
+                    {record.answer_text}
+                  </blockquote>
+                </div>
               ) : (
                 <p className="text-xs text-text-muted">暂无文本回答快照。</p>
               )}
 
               {screenshotId && (
-                <div className="space-y-2 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-raised/40 p-3.5">
+                <div className="space-y-2.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/45 p-3.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-text-secondary">回答现场截图证据</span>
                     {screenshotQuery.data?.url && (
@@ -207,18 +269,20 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
                   {screenshotQuery.isLoading ? (
                     <Skeleton className="h-36 w-full" />
                   ) : screenshotQuery.data?.url ? (
-                    <img
-                      alt="人工观测现场截图"
-                      className="max-h-64 rounded border border-border-subtle object-contain"
-                      src={screenshotQuery.data.url}
-                    />
+                    <div className="rounded-[var(--radius-control)] border border-border-subtle bg-surface-canvas/70 p-2">
+                      <img
+                        alt="人工观测现场截图"
+                        className="max-h-64 rounded object-contain"
+                        src={screenshotQuery.data.url}
+                      />
+                    </div>
                   ) : (
                     <p className="text-xs text-text-muted">已留存截图证据，暂无法加载预览。</p>
                   )}
                 </div>
               )}
 
-              <div className="grid gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-raised/40 p-4 sm:grid-cols-2">
+              <div className="grid gap-4 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/45 p-4 sm:grid-cols-2">
                 <KeyValueList
                   items={[
                     {
@@ -259,72 +323,93 @@ export function DailyChecklistEvidenceSheet({ item, csrfToken, onClose }: Props)
 
               {record.citation_links.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-semibold text-text-primary">引用与文章归因</h3>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-text-primary">引用与文章归因</h3>
+                    <span className="font-mono text-[11px] tabular-nums text-text-muted">
+                      {record.citation_links.length} 条引用
+                    </span>
+                  </div>
                   <ul className="space-y-2 text-xs">
-                    {record.citation_links.map((link) => (
-                      <li
-                        className="space-y-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel p-3"
-                        key={link.id}
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-medium text-text-primary">
-                            {link.article_title ?? '外部引用链接'}
-                          </span>
-                          <Badge
-                            variant={
-                              link.link_status === 'AUTO_EXACT' || link.link_status === 'CONFIRMED'
-                                ? 'success'
-                                : link.link_status === 'CANDIDATE'
-                                  ? 'warning'
-                                  : 'secondary'
-                            }
-                          >
-                            {linkStatusLabels[link.link_status] ?? link.link_status}
-                          </Badge>
-                        </div>
-                        <p className="break-all font-mono text-[11px] text-text-muted">
-                          {link.citation_url}
-                        </p>
-                        {link.link_status === 'CANDIDATE' && csrfToken && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            <Button
-                              disabled={decideLinkMutation.isPending}
-                              onClick={() =>
-                                decideLinkMutation.mutate({
-                                  linkId: link.id,
-                                  revision: link.revision,
-                                  status: 'CONFIRMED',
-                                })
+                    {record.citation_links.map((link) => {
+                      const isHttpUrl = /^https?:\/\//i.test(link.citation_url);
+                      return (
+                        <li
+                          className="space-y-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/35 p-3"
+                          key={link.id}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium text-text-primary">
+                              {link.article_title ?? '外部引用链接'}
+                            </span>
+                            <Badge
+                              dot
+                              variant={
+                                link.link_status === 'AUTO_EXACT' || link.link_status === 'CONFIRMED'
+                                  ? 'success'
+                                  : link.link_status === 'CANDIDATE'
+                                    ? 'warning'
+                                    : 'secondary'
                               }
-                              size="xs"
-                              type="button"
-                              variant="outline"
                             >
-                              确认为我方文章
-                            </Button>
-                            <Button
-                              disabled={decideLinkMutation.isPending}
-                              onClick={() =>
-                                decideLinkMutation.mutate({
-                                  linkId: link.id,
-                                  revision: link.revision,
-                                  status: 'REJECTED',
-                                })
-                              }
-                              size="xs"
-                              type="button"
-                              variant="ghost"
-                            >
-                              排除此匹配
-                            </Button>
+                              {linkStatusLabels[link.link_status] ?? link.link_status}
+                            </Badge>
                           </div>
-                        )}
-                      </li>
-                    ))}
+                          {isHttpUrl ? (
+                            <a
+                              className="inline-flex max-w-full items-center gap-1 break-all font-mono text-[11px] text-primary hover:underline"
+                              href={link.citation_url}
+                              rel="noreferrer"
+                              target="_blank"
+                            >
+                              <span className="break-all">{link.citation_url}</span>
+                              <ExternalLinkIcon aria-hidden="true" className="size-3 shrink-0" />
+                            </a>
+                          ) : (
+                            <p className="break-all font-mono text-[11px] text-text-muted">
+                              {link.citation_url}
+                            </p>
+                          )}
+                          {link.link_status === 'CANDIDATE' && csrfToken && (
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              <Button
+                                disabled={decideLinkMutation.isPending}
+                                onClick={() =>
+                                  decideLinkMutation.mutate({
+                                    linkId: link.id,
+                                    revision: link.revision,
+                                    status: 'CONFIRMED',
+                                  })
+                                }
+                                size="xs"
+                                type="button"
+                                variant="outline"
+                              >
+                                确认为我方文章
+                              </Button>
+                              <Button
+                                disabled={decideLinkMutation.isPending}
+                                onClick={() =>
+                                  decideLinkMutation.mutate({
+                                    linkId: link.id,
+                                    revision: link.revision,
+                                    status: 'REJECTED',
+                                  })
+                                }
+                                size="xs"
+                                type="button"
+                                variant="ghost"
+                              >
+                                排除此匹配
+                              </Button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}
-            </div>
+            </article>
           )}
         </SheetBody>
 

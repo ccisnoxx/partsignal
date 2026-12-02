@@ -29,8 +29,8 @@ function WorkspacePane({ area, children, label, className }: WorkspacePaneProps)
     <section
       aria-label={label}
       className={cn(
-        'min-w-0 rounded-xl border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]',
-        area === 'main' ? 'min-h-[32rem]' : 'min-h-48',
+        'min-w-0 rounded-[var(--radius-panel)] border border-border-subtle shadow-[var(--shadow-panel)]',
+        area === 'main' ? 'min-h-[32rem] bg-surface-panel' : 'min-h-48 bg-surface-panel/92',
         className,
       )}
       data-workspace-area={area}

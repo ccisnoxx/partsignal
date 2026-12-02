@@ -1,4 +1,3 @@
-import { SearchIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/utils';
@@ -23,14 +22,14 @@ function Panel({
   return (
     <section
       className={cn(
-        'min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]',
+        'min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]',
         className,
       )}
     >
       {(title || description || action) && (
         <div
           className={cn(
-            'flex flex-wrap items-start justify-between gap-3 px-5 pt-4.5 sm:px-6',
+            'flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6',
             flush ? 'border-b border-border-subtle pb-4' : 'pb-0',
           )}
         >
@@ -123,20 +122,22 @@ function MetricStrip({
 }) {
   const colsClass =
     columns === 2
-      ? 'grid-cols-1 sm:grid-cols-2 sm:divide-x'
+      ? 'grid-cols-1 @[30rem]:grid-cols-2 @[30rem]:divide-x'
       : columns === 3
-        ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 lg:divide-x'
-        : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 xl:divide-x';
+        ? 'grid-cols-1 @[30rem]:grid-cols-2 @[52rem]:grid-cols-3 @[52rem]:divide-x'
+        : 'grid-cols-1 @[30rem]:grid-cols-2 @[60rem]:grid-cols-4 @[60rem]:divide-x';
   return (
-    <div
-      className={cn(
-        'grid divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)] sm:divide-y-0',
-        columns === 4 && 'sm:[&>*:nth-child(n+3)]:border-t sm:[&>*:nth-child(n+3)]:border-border-subtle xl:[&>*:nth-child(n+3)]:border-t-0 sm:[&>*:nth-child(even)]:border-l sm:[&>*:nth-child(even)]:border-border-subtle xl:[&>*:nth-child(even)]:border-l-0',
-        colsClass,
-        className,
-      )}
-    >
-      {children}
+    <div className={cn('@container min-w-0', className)}>
+      <div
+        className={cn(
+          'grid divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)] @[30rem]:divide-y-0',
+          columns === 4 &&
+            '@[30rem]:[&>*:nth-child(n+3)]:border-t @[30rem]:[&>*:nth-child(n+3)]:border-border-subtle @[60rem]:[&>*:nth-child(n+3)]:border-t-0 @[30rem]:[&>*:nth-child(even)]:border-l @[30rem]:[&>*:nth-child(even)]:border-border-subtle @[60rem]:[&>*:nth-child(even)]:border-l-0',
+          colsClass,
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -149,6 +150,7 @@ type MetricStripItemProps = {
   meta?: ReactNode;
   subline?: ReactNode;
   value: ReactNode;
+  visual?: ReactNode;
 };
 
 function MetricStripItem({
@@ -159,13 +161,16 @@ function MetricStripItem({
   meta,
   subline,
   value,
+  visual,
 }: MetricStripItemProps) {
   return (
     <div
       className={cn(
-        'relative flex min-w-0 flex-col justify-between p-5',
-        accent === 'primary' && 'before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-primary',
-        accent === 'success' && 'before:absolute before:inset-x-0 before:top-0 before:h-[2px] before:bg-success',
+        'relative flex min-w-0 flex-col justify-between p-5 transition-colors duration-150 hover:bg-surface-hover/45 sm:px-6',
+        accent === 'primary' &&
+          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-1)] before:to-[var(--chart-1)]/45',
+        accent === 'success' &&
+          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-2)] before:to-[var(--chart-2)]/45',
         className,
       )}
     >
@@ -174,7 +179,10 @@ function MetricStripItem({
           <span className="text-xs font-medium text-text-secondary">{label}</span>
           {meta && <span className="shrink-0 text-[11px] text-text-tertiary">{meta}</span>}
         </div>
-        <div className="type-kpi mt-2.5 text-text-primary">{value}</div>
+        <div className="mt-2.5 flex min-h-[2.875rem] items-center justify-between gap-3">
+          <div className="type-kpi min-w-0 text-text-primary">{value}</div>
+          {visual && <div className="shrink-0">{visual}</div>}
+        </div>
         {subline && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-text-muted">
             {subline}
@@ -182,7 +190,7 @@ function MetricStripItem({
         )}
       </div>
       {footer && (
-        <div className="mt-3.5 min-h-[2.75rem] border-t border-border-subtle pt-2.5 text-xs leading-relaxed text-text-tertiary">
+        <div className="mt-3.5 border-t border-border-subtle/80 pt-2.5 text-xs leading-relaxed text-text-tertiary">
           {footer}
         </div>
       )}
@@ -226,16 +234,40 @@ type EmptyStateProps = {
   title: ReactNode;
 };
 
+function DefaultEmptyGraphic() {
+  return (
+    <svg aria-hidden="true" className="size-6" fill="none" viewBox="0 0 24 24">
+      <rect
+        height="16"
+        rx="3.5"
+        stroke="currentColor"
+        strokeOpacity="0.32"
+        strokeWidth="1.5"
+        width="18"
+        x="3"
+        y="4"
+      />
+      <path
+        d="M6.5 13.5h2.4l1.6-4.2 2.4 6.2 1.8-3.8h2.8"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.7"
+      />
+    </svg>
+  );
+}
+
 function EmptyState({ action, className, description, icon, title }: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
       <div
         aria-hidden="true"
-        className="mb-4 flex size-14 items-center justify-center rounded-[var(--radius-overlay)] border border-border-subtle bg-surface-raised text-primary"
+        className="mb-4 flex size-14 items-center justify-center rounded-2xl border border-border-subtle bg-gradient-to-b from-surface-panel to-surface-raised text-primary shadow-[var(--shadow-panel)] ring-4 ring-surface-raised/60"
       >
-        {icon ?? <SearchIcon className="size-6" />}
+        {icon ?? <DefaultEmptyGraphic />}
       </div>
-      <h2 className="text-base font-semibold text-text-primary">{title}</h2>
+      <h2 className="text-base font-semibold tracking-[-0.01em] text-text-primary">{title}</h2>
       {description && (
         <p className="mt-2 max-w-md text-[13px] leading-relaxed text-text-muted">{description}</p>
       )}
@@ -255,24 +287,40 @@ function BrandMark({
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex h-8 w-8 shrink-0 items-center justify-center gap-[3px] rounded-[8px]',
-        inverted ? 'bg-surface-panel ring-1 ring-border-subtle' : 'bg-cta-primary',
+        'relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px]',
+        inverted
+          ? 'bg-surface-panel shadow-[var(--shadow-panel)] ring-1 ring-border-subtle'
+          : 'bg-cta-primary shadow-[0_1px_2px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.14)] ring-1 ring-white/10',
         className,
       )}
     >
-      <span
-        className={cn(
-          'h-[9px] w-[2.5px] rounded-[1.5px]',
-          inverted ? 'bg-text-primary' : 'bg-cta-primary-foreground/85',
-        )}
-      />
-      <span className="h-[16px] w-[2.5px] rounded-[1.5px] bg-primary" />
-      <span
-        className={cn(
-          'h-[12px] w-[2.5px] rounded-[1.5px]',
-          inverted ? 'bg-text-primary' : 'bg-cta-primary-foreground/85',
-        )}
-      />
+      <svg className="size-[18px]" fill="none" viewBox="0 0 20 20">
+        <rect
+          fill={inverted ? 'var(--text-primary)' : 'var(--cta-primary-foreground)'}
+          fillOpacity="0.72"
+          height="6.5"
+          rx="1.25"
+          width="2.6"
+          x="3"
+          y="9.5"
+        />
+        <rect
+          fill="var(--chart-1)"
+          height="13.5"
+          rx="1.25"
+          width="2.8"
+          x="8.6"
+          y="2.5"
+        />
+        <rect
+          fill="var(--chart-2)"
+          height="9.5"
+          rx="1.25"
+          width="2.6"
+          x="14.4"
+          y="6.5"
+        />
+      </svg>
     </span>
   );
 }

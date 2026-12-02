@@ -105,6 +105,16 @@ async function createReadableVersion(page: Page, session: AuthSession, suffix: s
     `/api/v1/fact-versions/${fact.id}/approve`,
     { comment: '', expected_revision: fact.revision },
   );
+  const topic = await post<components['schemas']['QueryTopic']>(
+    page,
+    session.csrf_token,
+    '/api/v1/query-topics',
+    {
+      canonical_question: `CVD-${suffix} 选型与应用参数说明？`,
+      intent_type: 'PRODUCT',
+      variants: [`CVD-${suffix} 选型`],
+    },
+  );
   const task = await post<ContentTask>(
     page,
     session.csrf_token,
@@ -113,6 +123,15 @@ async function createReadableVersion(page: Page, session: AuthSession, suffix: s
       fact_version_id: fact.id,
       platform_profile_id: platform.id,
       product_id: product.id,
+      query_topic_id: topic.id,
+      brief: {
+        target_question: topic.canonical_question,
+        search_intent: 'PRODUCT',
+        content_angle: '选型与应用指南',
+        target_audience: '',
+        content_format: '',
+        cta: '',
+      },
     },
     { 'Idempotency-Key': `content-version-detail-${suffix}` },
   );

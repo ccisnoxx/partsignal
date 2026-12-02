@@ -185,7 +185,10 @@ export async function submitLoopBatch(page: Page, batchId: string, partNumber: s
     await expect.poll(async () => (await detail(page, run.id)).run.status, { timeout: 90_000 }).toMatch(/^(COMPLETED|NEEDS_REVIEW|FAILED|CANCELLED|BUDGET_BLOCKED)$/);
     const machine = await detail(page, run.id);
     if (machine.run.status === 'NEEDS_REVIEW') {
-      expect(machine.analysis.review_required).toBe(true);
+      expect(machine.analysis.available_actions).toContain('REVIEW');
+      expect(machine.analysis.review_required).toBe(
+        (machine.analysis.revisions[0]?.analysis.review_required_reasons.length ?? 0) > 0,
+      );
       expect(machine.analysis.revisions[0]?.claims.filter((claim) => ['HIGH', 'CRITICAL'].includes(claim.severity))).toEqual([]);
       await page.getByRole('button', { name: '开始人工复核', exact: true }).click();
       await choose(page, '复核结论', 'CONFIRMED · 确认机器结论');
@@ -224,7 +227,10 @@ export async function completeLoopContent(page: Page, taskId: string, graph: Awa
   expect(version).toMatchObject({ fact_version_id: graph.fact.id, source_type: 'HUMAN' });
   await expect(page.getByRole('button', { name: '保存草稿', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '提交审核', exact: true }).click();
-  await uiCommand(page, `/api/v1/content-versions/${version.id}/submit-review`, () => page.getByRole('dialog', { name: '提交内容审核', exact: true }).getByRole('button', { name: '确认提交审核', exact: true }).click());
+  const submitDialog = page.getByRole('dialog', { name: '提交内容审核', exact: true });
+  const ackWarnings = submitDialog.locator('#content-submit-ack-warnings');
+  if (await ackWarnings.isVisible()) await ackWarnings.check();
+  await uiCommand(page, `/api/v1/content-versions/${version.id}/submit-review`, () => submitDialog.getByRole('button', { name: '确认提交审核', exact: true }).click());
   await page.getByRole('link', { name: '返回任务详情', exact: true }).click();
   await page.getByRole('link', { name: '审核内容', exact: true }).click();
   await expect(page.locator('#content-review-title')).toHaveText(title);

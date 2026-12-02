@@ -329,6 +329,9 @@ describe('LeadershipDashboardPage', () => {
       }),
     );
 
+    fireEvent.click(screen.getByRole('button', { name: '重置筛选' }));
+    expect(onSearchChange).toHaveBeenCalledWith({});
+
     // 校验非 UUID、非法日历日期及倒置区间均被安全丢弃，避免后端 422
     expect(
       dashboardSearchSchema.parse({
@@ -347,5 +350,66 @@ describe('LeadershipDashboardPage', () => {
         period_to_date: '2026-11-01',
       }),
     ).toEqual({});
+  });
+
+  it('supports platform bar cross-filtering, active filter chip removal, and matrix status filter', async () => {
+    const validSurfaceId = '22222222-2222-4222-8222-222222222222';
+    mockGet.mockImplementation(async (path: string) => {
+      if (path === '/api/v1/geo/leadership-dashboard/filter-options') {
+        return {
+          data: {
+            products: [{ id: '11111111-1111-4111-8111-111111111111', label: 'OPA2333 工业低功耗运放', meta: 'PartSignal' }],
+            platforms: [{ id: validSurfaceId, label: '豆包', meta: 'MANUAL' }],
+            core_plans: [],
+          },
+          response: new Response(null, { status: 200 }),
+        };
+      }
+      return {
+        data: {
+          ...sampleDashboard,
+          platform_comparisons: sampleDashboard.platform_comparisons.map((row) => ({
+            ...row,
+            surface_id: validSurfaceId,
+          })),
+        },
+        response: new Response(null, { status: 200 }),
+      };
+    });
+
+    const onSearchChange = vi.fn();
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <LeadershipDashboardPage
+          canOperate
+          csrfToken="csrf-1d"
+          onSearchChange={onSearchChange}
+          search={{ collection_mode: 'MANUAL' }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('60.0%')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /豆包.*人工录入/ }));
+    expect(onSearchChange).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection_mode: 'MANUAL',
+        surface_id: validSurfaceId,
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '移除筛选 方式：人工录入' }));
+    expect(onSearchChange).toHaveBeenCalledWith({});
+
+    fireEvent.click(screen.getByRole('button', { name: '待判/异常' }));
+    expect(screen.getByText('当前状态下暂无匹配的核心问题。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '显示全部问题' }));
+    expect(screen.getByText('工业控制用低功耗运放有哪些选择？')).toBeTruthy();
+
+    // 顶部待判断提示条一键定位并切换矩阵筛选至「待判/异常」
+    fireEvent.click(screen.getByRole('button', { name: '定位待判断问题' }));
+    expect(screen.getByRole('button', { name: '待判/异常' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

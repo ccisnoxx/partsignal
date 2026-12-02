@@ -9,7 +9,9 @@ type RuntimeTuple = {
   phase: RuntimePhase;
 };
 
-type RuntimeCancellation = RuntimeTuple & {
+type RuntimeCancellation = Omit<RuntimeTuple, 'pathname'> & {
+  pathname?: string;
+  pathnamePrefix?: string;
   reason: string;
 };
 
@@ -151,9 +153,16 @@ function createRealStackRuntimeAudit(config: RuntimeAuditConfig) {
     }
   }
 
-  function observeCancellation(observation: RuntimeCancellation) {
+  function observeCancellation(observation: RuntimeTuple & { reason: string }) {
     const allowed = config.allowedCancellations?.some((item) => (
-      sameTuple(observation, item) && observation.reason === item.reason
+      item.phase === observation.phase
+      && item.origin === observation.origin
+      && item.method === observation.method
+      && item.reason === observation.reason
+      && (
+        (item.pathname !== undefined && observation.pathname === item.pathname)
+        || (item.pathnamePrefix !== undefined && observation.pathname.startsWith(item.pathnamePrefix))
+      )
     ));
     if (!allowed) {
       errors.push(`requestfailed: ${observation.phase}: ${observation.method} ${observation.origin}${observation.pathname} ${observation.reason}`);

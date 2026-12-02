@@ -2,7 +2,7 @@ import { aggregate, expect, test } from './fixtures/workbench.fixture';
 
 test('单一 aggregate 完整绘制 Operations Inbox、canonical links 和四档布局', async ({ page, workbenchApi }, testInfo) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
   expect(workbenchApi.requests).toHaveLength(1);
 
   const counts = page.getByRole('region', { name: '需要处理' });
@@ -41,11 +41,11 @@ test('单一 aggregate 完整绘制 Operations Inbox、canonical links 和四档
   await expect(page.getByText('暂无数据')).toBeVisible();
   await expect(page.getByText('0 / 2')).toBeVisible();
 
-  const main = page.getByRole('main');
-  await main.focus();
   const focusOrder = page.locator('.workbench-action-link, .workbench-attention-link');
   await expect(focusOrder).toHaveCount(expectedCountLinks.length + aggregate.recent_attention_items.length);
-  for (let index = 0; index < await focusOrder.count(); index += 1) {
+  await focusOrder.first().focus();
+  await expect(focusOrder.first()).toBeFocused();
+  for (let index = 1; index < await focusOrder.count(); index += 1) {
     await page.keyboard.press('Tab');
     await expect(focusOrder.nth(index)).toBeFocused();
   }

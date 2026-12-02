@@ -24,7 +24,10 @@ test('五次覆盖缺口 → 确认与内容发布 → 五次严格复测恢复 
   const auth = await login(page);
   const graph = await loopConfiguration(page, auth.csrf_token);
   const apiOrigin = new URL(api).origin;
-  const cancellations: RuntimeCancellation[] = [];
+  const storageOrigin = `http://127.0.0.1:${process.env.PARTSIGNAL_E2E_STORAGE_PORT ?? '19009'}`;
+  const cancellations: RuntimeCancellation[] = [
+    { phase: 'geo707', method: 'GET', origin: storageOrigin, pathnamePrefix: '/objects/', reason: 'net::ERR_ABORTED' },
+  ];
   const allowedPaths = new Set<string>();
   const allowRead = (pathname: string) => {
     if (allowedPaths.has(pathname)) return;

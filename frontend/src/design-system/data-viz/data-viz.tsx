@@ -1,5 +1,5 @@
 import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { cn } from '@/shared/lib/utils';
 
@@ -218,6 +218,10 @@ type TrendBucketPoint = {
 type TrendLineChartProps = {
   ariaLabel: string;
   className?: string;
+  hoveredIndex?: number | null;
+  onHoveredIndexChange?: (index: number | null) => void;
+  onPinnedIndexChange?: (index: number | null) => void;
+  pinnedIndex?: number | null;
   points: readonly TrendBucketPoint[];
   primaryLabel: string;
   secondaryLabel?: string;
@@ -241,16 +245,73 @@ function buildSegmentedPaths(coords: Array<{ x: number; y: number | null }>) {
   return segments;
 }
 
+/** 构造单调防过冲的平滑曲线路径，确保不会超出 [minY, maxY] 有效边界。 */
+function buildClampedSmoothPath(
+  seg: readonly { x: number; y: number }[],
+  minY: number,
+  maxY: number,
+): string {
+  if (seg.length === 0) return '';
+  if (seg.length === 1) return `M${seg[0]!.x.toFixed(1)},${seg[0]!.y.toFixed(1)}`;
+  if (seg.length === 2) {
+    return `M${seg[0]!.x.toFixed(1)},${seg[0]!.y.toFixed(1)} L${seg[1]!.x.toFixed(1)},${seg[1]!.y.toFixed(1)}`;
+  }
+
+  const clampY = (y: number) => Math.min(maxY, Math.max(minY, y));
+  let path = `M${seg[0]!.x.toFixed(1)},${seg[0]!.y.toFixed(1)}`;
+  for (let i = 0; i < seg.length - 1; i += 1) {
+    const p0 = seg[Math.max(0, i - 1)]!;
+    const p1 = seg[i]!;
+    const p2 = seg[i + 1]!;
+    const p3 = seg[Math.min(seg.length - 1, i + 2)]!;
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = clampY(p1.y + (p2.y - p0.y) / 6);
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = clampY(p2.y - (p3.y - p1.y) / 6);
+    path += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+  }
+  return path;
+}
+
 function TrendLineChart({
   ariaLabel,
   className,
+  hoveredIndex: controlledHoveredIndex,
+  onHoveredIndexChange,
+  onPinnedIndexChange,
+  pinnedIndex: controlledPinnedIndex,
   points,
   primaryLabel,
   secondaryLabel,
   xAxisCaption,
 }: TrendLineChartProps) {
   const gradientId = useId();
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [internalHoveredIndex, setInternalHoveredIndex] = useState<number | null>(null);
+  const [internalPinnedIndex, setInternalPinnedIndex] = useState<number | null>(null);
+  const [showPrimary, setShowPrimary] = useState(true);
+  const [showSecondary, setShowSecondary] = useState(true);
+  const hitRefs = useRef<Array<SVGRectElement | null>>([]);
+
+  const hoveredIndex =
+    controlledHoveredIndex !== undefined ? controlledHoveredIndex : internalHoveredIndex;
+  const pinnedIndex =
+    controlledPinnedIndex !== undefined ? controlledPinnedIndex : internalPinnedIndex;
+
+  function setHoveredIndex(
+    next: number | null | ((prev: number | null) => number | null),
+  ) {
+    const resolved = typeof next === 'function' ? next(hoveredIndex) : next;
+    if (controlledHoveredIndex === undefined) setInternalHoveredIndex(resolved);
+    onHoveredIndexChange?.(resolved);
+  }
+
+  function setPinnedIndex(
+    next: number | null | ((prev: number | null) => number | null),
+  ) {
+    const resolved = typeof next === 'function' ? next(pinnedIndex) : next;
+    if (controlledPinnedIndex === undefined) setInternalPinnedIndex(resolved);
+    onPinnedIndexChange?.(resolved);
+  }
 
   const width = 580;
   const height = 240;
@@ -280,62 +341,127 @@ function TrendLineChart({
   const secondarySegments = buildSegmentedPaths(secondaryCoords);
 
   const labelStep = points.length > 10 ? Math.ceil(points.length / 7) : 1;
-  const activePoint = hoveredIndex !== null ? points[hoveredIndex] : null;
-  const activeX = hoveredIndex !== null ? xForIndex(hoveredIndex) : null;
+  const safePinnedIndex = pinnedIndex !== null && pinnedIndex < points.length ? pinnedIndex : null;
+  const activeIndex = hoveredIndex ?? safePinnedIndex;
+  const isPinnedActive = hoveredIndex === null && safePinnedIndex !== null;
+  const activePoint = activeIndex !== null ? points[activeIndex] : null;
+  const activeX = activeIndex !== null ? xForIndex(activeIndex) : null;
   const hitWidth = points.length <= 1 ? spanX : Math.max(18, spanX / Math.max(1, points.length - 1));
+  const rawXPct = activeX !== null ? (activeX / width) * 100 : 50;
+  const tooltipOnLeft = rawXPct > 56;
+
+  function togglePrimarySeries() {
+    if (showPrimary && (!secondaryLabel || !showSecondary)) return;
+    setShowPrimary((prev) => !prev);
+  }
+
+  function toggleSecondarySeries() {
+    if (showSecondary && !showPrimary) return;
+    setShowSecondary((prev) => !prev);
+  }
+
+  function focusBucket(nextIdx: number) {
+    const bounded = Math.min(points.length - 1, Math.max(0, nextIdx));
+    hitRefs.current[bounded]?.focus();
+    setHoveredIndex(bounded);
+  }
 
   return (
     <div className={cn('space-y-3', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
-        <div className="flex flex-wrap items-center gap-4 text-text-muted">
-          <span className="inline-flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-text-muted">
+          <button
+            aria-pressed={showPrimary}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 font-medium transition-[color,background-color,border-color,opacity] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+              showPrimary
+                ? 'border-border-subtle bg-surface-raised/75 text-text-secondary hover:border-border-default hover:text-text-primary'
+                : 'border-transparent bg-transparent text-text-tertiary opacity-55 hover:opacity-85',
+            )}
+            onClick={togglePrimarySeries}
+            title={showPrimary ? '点击隐藏或单独聚焦次曲线' : '点击重新显示此曲线'}
+            type="button"
+          >
             <span aria-hidden="true" className="inline-block h-[3px] w-3.5 rounded-full bg-[var(--chart-1)]" />
             <span>{primaryLabel}</span>
-          </span>
+          </button>
           {secondaryLabel && (
-            <span className="inline-flex items-center gap-1.5">
+            <button
+              aria-pressed={showSecondary}
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-[6px] border px-2 py-0.5 font-medium transition-[color,background-color,border-color,opacity] duration-150 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                showSecondary
+                  ? 'border-border-subtle bg-surface-raised/75 text-text-secondary hover:border-border-default hover:text-text-primary'
+                  : 'border-transparent bg-transparent text-text-tertiary opacity-55 hover:opacity-85',
+              )}
+              onClick={toggleSecondarySeries}
+              title={showSecondary ? '点击隐藏或单独聚焦主曲线' : '点击重新显示此曲线'}
+              type="button"
+            >
               <span
                 aria-hidden="true"
                 className="inline-block h-0 w-3.5 border-t-2 border-dashed border-[var(--chart-2)]"
               />
               <span>{secondaryLabel}</span>
-            </span>
+            </button>
           )}
         </div>
 
-        <div
-          aria-live="polite"
-          className="min-h-5 text-xs tabular-nums text-text-secondary"
-        >
-          {activePoint ? (
-            <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[5px] border border-border-subtle bg-surface-raised px-2.5 py-0.5">
-              <strong className="font-semibold text-text-primary">{activePoint.label}</strong>
-              <span>
-                <span className="text-text-tertiary">{primaryLabel} </span>
-                <strong className="font-semibold text-primary">
-                  {formatPercent(activePoint.primaryRate)}
-                </strong>
-                {activePoint.primaryDetail && (
-                  <span className="ml-1 text-text-tertiary">({activePoint.primaryDetail})</span>
-                )}
-              </span>
-              {secondaryLabel && (
-                <span>
-                  <span className="text-text-tertiary">{secondaryLabel} </span>
-                  <strong className="font-semibold text-success">
-                    {formatPercent(activePoint.secondaryRate)}
-                  </strong>
-                  {activePoint.secondaryDetail && (
-                    <span className="ml-1 text-text-tertiary">({activePoint.secondaryDetail})</span>
-                  )}
-                </span>
-              )}
-            </span>
-          ) : (
-            <span className="text-[11px] text-text-tertiary">悬停或聚焦时间点查看样本明细</span>
-          )}
-        </div>
+        <span aria-live="polite" className="text-[11px] tabular-nums text-text-tertiary">
+          {activePoint
+            ? `${activePoint.label} · ${primaryLabel} ${formatPercent(activePoint.primaryRate)}${secondaryLabel ? ` · ${secondaryLabel} ${formatPercent(activePoint.secondaryRate)}` : ''}`
+            : '悬停查看明细 · 点击节点可锁定对比'}
+        </span>
       </div>
+
+      <div className="relative">
+        {activePoint && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute top-2 z-10 w-max max-w-[20rem] rounded-[var(--radius-control)] border border-border-subtle bg-surface-overlay/96 px-3 py-2 text-xs shadow-[var(--shadow-raised)] backdrop-blur-sm transition-[left,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]',
+              tooltipOnLeft ? '-translate-x-[calc(100%+12px)]' : 'translate-x-3',
+            )}
+            style={{ left: `${rawXPct}%` }}
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-4 border-b border-border-subtle/80 pb-1">
+              <span className="font-mono font-semibold text-text-primary">{activePoint.label}</span>
+              <span className="text-[10.5px] text-text-tertiary">
+                {isPinnedActive || safePinnedIndex === activeIndex ? '已锁定 · Esc 取消' : '样本读数'}
+              </span>
+            </div>
+            <div className="space-y-1 tabular-nums">
+              {showPrimary && (
+                <div className="flex items-center justify-between gap-4 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 text-text-secondary">
+                    <span className="size-1.5 shrink-0 rounded-full bg-[var(--chart-1)]" />
+                    {primaryLabel}
+                  </span>
+                  <span className="font-semibold text-text-primary">
+                    {formatPercent(activePoint.primaryRate)}
+                    {activePoint.primaryDetail && (
+                      <span className="ml-1 font-normal text-text-tertiary">({activePoint.primaryDetail})</span>
+                    )}
+                  </span>
+                </div>
+              )}
+              {secondaryLabel && showSecondary && (
+                <div className="flex items-center justify-between gap-4 whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1.5 text-text-secondary">
+                    <span className="size-1.5 shrink-0 rounded-full bg-[var(--chart-2)]" />
+                    {secondaryLabel}
+                  </span>
+                  <span className="font-semibold text-success">
+                    {formatPercent(activePoint.secondaryRate)}
+                    {activePoint.secondaryDetail && (
+                      <span className="ml-1 font-normal text-text-tertiary">({activePoint.secondaryDetail})</span>
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
       <svg
         aria-label={ariaLabel}
@@ -346,7 +472,7 @@ function TrendLineChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.16" />
+            <stop offset="0%" stopColor="var(--chart-1)" stopOpacity="0.18" />
             <stop offset="100%" stopColor="var(--chart-1)" stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -379,9 +505,10 @@ function TrendLineChart({
 
         {activeX !== null && (
           <line
-            stroke="var(--border-strong)"
-            strokeDasharray="3 3"
-            strokeWidth="1"
+            stroke="var(--chart-1)"
+            strokeDasharray={safePinnedIndex === activeIndex ? undefined : '3 3'}
+            strokeOpacity={safePinnedIndex === activeIndex ? '0.65' : '0.45'}
+            strokeWidth="1.25"
             x1={activeX}
             x2={activeX}
             y1={top}
@@ -389,11 +516,9 @@ function TrendLineChart({
           />
         )}
 
-        {primarySegments.map((seg, idx) => {
+        {showPrimary && primarySegments.map((seg, idx) => {
           if (seg.length < 2) return null;
-          const linePath = seg
-            .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-            .join(' ');
+          const linePath = buildClampedSmoothPath(seg, top, bottom);
           const areaPath = `${linePath} L${seg[seg.length - 1]!.x.toFixed(1)},${bottom} L${seg[0]!.x.toFixed(1)},${bottom} Z`;
           return (
             <g key={`p-${idx}`}>
@@ -404,17 +529,15 @@ function TrendLineChart({
                 stroke="var(--chart-1)"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                strokeWidth="2.2"
+                strokeWidth="2.25"
               />
             </g>
           );
         })}
 
-        {secondarySegments.map((seg, idx) => {
+        {showSecondary && secondarySegments.map((seg, idx) => {
           if (seg.length < 2) return null;
-          const linePath = seg
-            .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-            .join(' ');
+          const linePath = buildClampedSmoothPath(seg, top, bottom);
           return (
             <path
               d={linePath}
@@ -430,11 +553,11 @@ function TrendLineChart({
         })}
 
         {primaryCoords.map((c, idx) => {
-          const isActive = hoveredIndex === idx;
+          const isActive = activeIndex === idx;
           const secondaryY = secondaryCoords[idx]?.y;
           return (
             <g key={`pt-${c.point.key}`}>
-              {c.y !== null && (
+              {showPrimary && c.y !== null && (
                 <>
                   {isActive && (
                     <circle
@@ -460,19 +583,30 @@ function TrendLineChart({
                 </>
               )}
 
-              {secondaryY !== null && secondaryY !== undefined && (
-                <circle
-                  cx={c.x}
-                  cy={secondaryY}
-                  fill="var(--surface-panel)"
-                  r={isActive ? '4.2' : '3'}
-                  stroke="var(--chart-2)"
-                  strokeWidth="1.8"
-                >
-                  <title>
-                    {`${c.point.label} · ${secondaryLabel ?? '次指标'}：${formatPercent(c.point.secondaryRate)}${c.point.secondaryDetail ? `（${c.point.secondaryDetail}）` : ''}`}
-                  </title>
-                </circle>
+              {showSecondary && secondaryY !== null && secondaryY !== undefined && (
+                <>
+                  {isActive && !showPrimary && (
+                    <circle
+                      cx={c.x}
+                      cy={secondaryY}
+                      fill="var(--chart-2)"
+                      opacity="0.18"
+                      r="9"
+                    />
+                  )}
+                  <circle
+                    cx={c.x}
+                    cy={secondaryY}
+                    fill="var(--surface-panel)"
+                    r={isActive ? '4.4' : '3'}
+                    stroke="var(--chart-2)"
+                    strokeWidth="1.8"
+                  >
+                    <title>
+                      {`${c.point.label} · ${secondaryLabel ?? '次指标'}：${formatPercent(c.point.secondaryRate)}${c.point.secondaryDetail ? `（${c.point.secondaryDetail}）` : ''}`}
+                    </title>
+                  </circle>
+                </>
               )}
 
               {(idx % labelStep === 0 || idx === points.length - 1) && (
@@ -489,19 +623,44 @@ function TrendLineChart({
               )}
 
               <rect
-                className="cursor-crosshair outline-none"
+                className="cursor-pointer outline-none"
                 fill="transparent"
                 height={bottom - top + 12}
                 onBlur={() => setHoveredIndex((prev) => (prev === idx ? null : prev))}
+                onClick={() => setPinnedIndex((prev) => (prev === idx ? null : idx))}
                 onFocus={() => setHoveredIndex(idx)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowRight') {
+                    event.preventDefault();
+                    focusBucket(idx + 1);
+                  } else if (event.key === 'ArrowLeft') {
+                    event.preventDefault();
+                    focusBucket(idx - 1);
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    focusBucket(0);
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    focusBucket(points.length - 1);
+                  } else if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setPinnedIndex((prev) => (prev === idx ? null : idx));
+                  } else if (event.key === 'Escape') {
+                    setPinnedIndex(null);
+                    setHoveredIndex(null);
+                  }
+                }}
                 onMouseEnter={() => setHoveredIndex(idx)}
+                ref={(el) => {
+                  hitRefs.current[idx] = el;
+                }}
                 tabIndex={0}
                 width={hitWidth}
                 x={Math.max(left, c.x - hitWidth / 2)}
                 y={top - 6}
               >
                 <title>
-                  {`${c.point.label} · ${primaryLabel}：${formatPercent(c.point.primaryRate)}`}
+                  {`${c.point.label} · ${primaryLabel}：${formatPercent(c.point.primaryRate)}（点击可锁定读数）`}
                 </title>
               </rect>
             </g>
@@ -520,10 +679,18 @@ function TrendLineChart({
           </text>
         )}
       </svg>
+      </div>
     </div>
   );
 }
 
+export { RankedComparisonList, RingProgress, Sparkline } from './precision-charts';
+export type {
+  RankedComparisonItem,
+  RankedComparisonListProps,
+  RingProgressProps,
+  SparklineProps,
+} from './precision-charts';
 export { ComparisonBar, CoverageProgress, DeltaIndicator, ShareBar, TrendLineChart };
 export type {
   ComparisonBarProps,

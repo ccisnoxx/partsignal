@@ -282,6 +282,7 @@ test('SUBMIT_REVIEW 409 保留 Dialog 与本地输入，失败 reload 不采用�
   const comment = dialog.getByRole('textbox', { name: '备注（可选）' });
   await expect(comment).toBeFocused();
   await comment.fill('请保留这条审核备注');
+  await dialog.getByRole('checkbox', { name: '我已核对全部质量警告，确认提交审核' }).check();
   await dialog.getByRole('button', { name: '确认提交审核' }).click();
 
   const conflict = dialog.locator('#content-submit-conflict');
@@ -337,6 +338,7 @@ test('SUBMIT_REVIEW 冲突后取消只关闭 Dialog，不读不写并保留页�
   await page.getByRole('button', { name: '提交审核' }).click();
   const dialog = page.getByRole('dialog', { name: '提交内容审核' });
   await dialog.getByRole('textbox', { name: '备注（可选）' }).fill('取消时放弃这条备注');
+  await dialog.getByRole('checkbox', { name: '我已核对全部质量警告，确认提交审核' }).check();
   await dialog.getByRole('button', { name: '确认提交审核' }).click();
   await expect(dialog.locator('#content-submit-conflict')).toBeVisible();
   await dialog.getByRole('button', { name: '取消' }).click();
@@ -365,6 +367,7 @@ test('dirty 必须先保存再提交审核，提交后停留 Editor 且不暴露
   await page.getByRole('button', { name: '提交审核' }).click();
   const dialog = page.getByRole('dialog', { name: '提交内容审核' });
   await dialog.getByRole('textbox', { name: '备注（可选）' }).fill('请审核当前版本');
+  await dialog.getByRole('checkbox', { name: '我已核对全部质量警告，确认提交审核' }).check();
   await dialog.getByRole('button', { name: '确认提交审核' }).click();
 
   await expect(dialog).toBeHidden();
@@ -372,7 +375,7 @@ test('dirty 必须先保存再提交审核，提交后停留 Editor 且不暴露
   await expect(page.getByText('只读').first()).toBeVisible();
   await expect(page.getByRole('button', { name: /批准|要求修改/ })).toHaveCount(0);
   expect(contentApi.editorCommandRequests).toEqual([{
-    body: { expected_revision: 3, comment: '请审核当前版本' },
+    body: { expected_revision: 3, comment: '请审核当前版本', acknowledge_warnings: true },
     csrfToken: 'content-e2e-csrf',
     command: 'submit-review',
     contentVersionId: '30000000-0000-4000-8000-000000000002',

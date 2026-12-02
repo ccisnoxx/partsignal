@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import type { components } from '../../src/shared/api/generated/schema';
-import { emptyAggregate } from './fixtures/workbench.fixture';
+import { emptyAggregate, emptyInbox } from './fixtures/workbench.fixture';
 import { fixtureArtifactSecrets } from './fixture-secrets';
 
 type AuthUser = components['schemas']['User'];
@@ -58,6 +58,10 @@ const test = base.extend<AuthFixture>({
       }
       if (method === 'GET' && pathname === '/api/v1/workbench') {
         await route.fulfill({ status: 200, json: emptyAggregate });
+        return;
+      }
+      if (method === 'GET' && pathname === '/api/v1/workbench/inbox') {
+        await route.fulfill({ status: 200, json: emptyInbox });
         return;
       }
       if (method === 'POST' && pathname === '/api/v1/auth/login') {
@@ -177,7 +181,7 @@ test('登录关键控件在移动端满足触控目标且桌面保持紧凑高�
     await expect.poll(async () => {
       const boxes = await Promise.all(controls.map(([, control]) => control.boundingBox()));
       return boxes.every((box) => (
-        box !== null && (width < 768 ? box.height >= 44 : box.height === 32)
+        box !== null && (width < 768 ? box.height >= 44 : box.height === 40)
       ));
     }, { message: `${width}px 登录控件几何应稳定` }).toBe(true);
 
@@ -186,7 +190,7 @@ test('登录关键控件在移动端满足触控目标且桌面保持紧凑高�
       const [label] = controls[index];
       expect(box, `${width}px ${label} 控件必须有可测量边界`).not.toBeNull();
       if (width < 768) expect(box!.height, `${width}px ${label} 控件触控高度`).toBeGreaterThanOrEqual(44);
-      else expect(box!.height, `${width}px ${label} 控件应保持桌面紧凑高度`).toBe(32);
+      else expect(box!.height, `${width}px ${label} 控件应保持桌面紧凑高度`).toBe(40);
     });
   }
 });
@@ -220,7 +224,7 @@ test('Auth production artifact 完成强制改密、自助改密、ENGINEER 403 
   await page.getByLabel(/^新密码/).fill(firstNewPassword);
   await page.getByRole('button', { name: '确认修改' }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
 
   await page.getByRole('button', { name: /内容工程师/ }).click();
   await page.getByRole('menuitem', { name: '修改密码' }).click();

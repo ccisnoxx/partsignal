@@ -49,7 +49,7 @@ function FilterBar({
       {filters}
       {moreFilters}
       <div className="flex items-center gap-2">
-        <Button type="submit">搜索</Button>
+        <Button type="submit" variant="secondary">搜索</Button>
         <Button disabled={resetDisabled} onClick={onReset} type="button" variant="ghost">
           重置
         </Button>

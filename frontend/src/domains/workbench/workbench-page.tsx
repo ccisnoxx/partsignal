@@ -62,14 +62,14 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
         actions={<WorkbenchOperationsMetricsButton />}
         description="集中处理分配给我的事项、今日到期、已超时及跨产品事实、内容、发布与 GEO 的运营队列。"
         eyebrow="OPERATIONS WORKBENCH"
-        meta={<span>聚合生成于 {formatWorkbenchDateTime(data.generated_at)}</span>}
+        meta={<span className="font-mono text-xs tabular-nums">聚合生成于 {formatWorkbenchDateTime(data.generated_at)}</span>}
         title="运营工作台"
         titleId="workbench-title"
       />
 
       <WorkbenchInboxSection />
 
-      <section aria-labelledby="workbench-counts-title" className="space-y-2.5">
+      <section aria-labelledby="workbench-counts-title" className="space-y-3">
         <SectionHeading description="数量与入口均来自服务端聚合投影。" id="workbench-counts-title">
           需要处理
         </SectionHeading>
@@ -79,20 +79,29 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
             return (
               <article
                 className={cn(
-                  'flex min-w-0 flex-col justify-between gap-2.5 rounded-[var(--radius-panel)] border bg-surface-panel p-4 shadow-[var(--shadow-panel)] transition-colors',
+                  'relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-[var(--radius-panel)] border p-4 transition-colors',
                   active
-                    ? 'border-border-subtle border-t-[3px] border-t-primary pt-[14px]'
-                    : 'border-border-subtle',
+                    ? 'border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]'
+                    : 'border-border-subtle/75 bg-surface-panel/65',
                 )}
                 data-workbench-count={card.key}
                 key={card.key}
               >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-chart-1"
+                  />
+                )}
                 <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-text-secondary">{card.label}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-text-secondary">{card.label}</p>
+                    {active && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-chart-1" />}
+                  </div>
                   <p
                     className={cn(
                       'type-kpi text-[26px]',
-                      active ? 'text-text-primary' : 'text-text-muted',
+                      active ? 'text-text-primary' : 'text-text-muted/80',
                     )}
                   >
                     {card.value}
@@ -121,7 +130,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
       </section>
 
       <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <section aria-labelledby="workbench-attention-title" className="min-w-0 space-y-2.5">
+        <section aria-labelledby="workbench-attention-title" className="min-w-0 space-y-3">
           <SectionHeading
             description="按服务端返回顺序展示最近需要人工关注的事项。"
             id="workbench-attention-title"
@@ -129,30 +138,30 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
             关注队列
           </SectionHeading>
           {data.recent_attention_items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border-default bg-surface-panel/70 px-6 py-10 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-[var(--radius-panel)] border border-dashed border-border-default bg-surface-panel/70 px-6 py-10 text-center">
               <CheckCircle2Icon aria-hidden="true" className="size-6 text-success" />
               <p className="text-sm font-medium text-text-secondary">当前没有需要关注的事项。</p>
             </div>
           ) : (
-            <ul className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
+            <ul className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">
               {data.recent_attention_items.map((item) => {
                 const presentation = attentionPresentations[item.category];
                 return (
                   <li className="min-w-0" key={`${item.category}:${item.resource_id}`}>
                     <a
-                      className="workbench-attention-link group flex min-w-0 items-start justify-between gap-3 p-4 transition-colors hover:bg-surface-selected/45 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
+                      className="workbench-attention-link group flex min-w-0 items-start justify-between gap-3 p-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
                       href={item.href}
                     >
                       <div className="min-w-0 flex-1 space-y-1.5">
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <Badge variant={presentation.tone}>{presentation.label}</Badge>
-                          <span className="min-w-0 break-words text-sm font-semibold text-text-primary group-hover:text-primary">
+                          <Badge dot variant={presentation.tone}>{presentation.label}</Badge>
+                          <span className="min-w-0 break-words text-sm font-semibold text-text-primary transition-colors group-hover:text-primary">
                             {item.title}
                           </span>
                         </div>
-                        <p className="break-words text-sm text-text-secondary">{item.summary}</p>
+                        <p className="break-words text-[13px] text-text-secondary">{item.summary}</p>
                         <time
-                          className="block text-xs text-text-tertiary"
+                          className="block font-mono text-[11.5px] tabular-nums text-text-tertiary"
                           dateTime={item.occurred_at}
                         >
                           {formatWorkbenchDateTime(item.occurred_at)}
@@ -171,31 +180,31 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
         </section>
 
         <div className="min-w-0 space-y-6">
-          <section aria-labelledby="workbench-health-title" className="min-w-0 space-y-2.5">
+          <section aria-labelledby="workbench-health-title" className="min-w-0 space-y-3">
             <SectionHeading
               description="状态与说明直接来自服务端 workflow health。"
               id="workbench-health-title"
             >
               流程健康
             </SectionHeading>
-            <div className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
+            <div className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">
               {healthDomains.map((domain) => {
                 const health = data.workflow_health[domain];
                 const status = healthStatusPresentations[health.status];
                 return (
-                  <article className="min-w-0 space-y-1.5 p-3.5" key={domain}>
+                  <article className="min-w-0 space-y-1.5 px-4 py-3.5" key={domain}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold text-text-primary">{healthDomainLabels[domain]}</h3>
-                      <Badge variant={status.tone}>{status.label}</Badge>
+                      <h3 className="text-[13.5px] font-semibold text-text-primary">{healthDomainLabels[domain]}</h3>
+                      <Badge dot variant={status.tone}>{status.label}</Badge>
                     </div>
-                    <p className="break-words text-xs text-text-secondary">{health.summary}</p>
+                    <p className="break-words text-xs leading-relaxed text-text-secondary">{health.summary}</p>
                   </article>
                 );
               })}
             </div>
           </section>
 
-          <section aria-labelledby="workbench-geo-title" className="min-w-0 space-y-2.5">
+          <section aria-labelledby="workbench-geo-title" className="min-w-0 space-y-3">
             <div className="flex items-end justify-between gap-2">
               <SectionHeading
                 description={`${data.geo_summary.window.date_from} 至 ${data.geo_summary.window.date_to}`}
@@ -204,25 +213,25 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
                 30 日 GEO 摘要
               </SectionHeading>
               <a
-                className="mb-2 shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
+                className="mb-1 shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
                 href="/geo/overview"
               >
                 进入总览
               </a>
             </div>
-            <dl className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
+            <dl className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">
               {(Object.keys(geoRateLabels) as GeoRateKey[]).map((key) => {
                 const rate = data.geo_summary[key];
                 return (
                   <div className="min-w-0 space-y-2 p-4" key={key}>
                     <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-sm font-medium text-text-secondary">{geoRateLabels[key]}</dt>
+                      <dt className="text-[13px] font-medium text-text-secondary">{geoRateLabels[key]}</dt>
                       <dd className="font-mono text-lg font-semibold tabular-nums text-text-primary">
                         {formatWorkbenchRate(rate)}
                       </dd>
                     </div>
                     <ShareBar value={rate.value} />
-                    <p className="text-xs tabular-nums text-text-tertiary">
+                    <p className="font-mono text-[11.5px] tabular-nums text-text-tertiary">
                       {rate.numerator} / {rate.denominator}
                     </p>
                   </div>
@@ -261,13 +270,13 @@ function WorkbenchLoading() {
         <p className="text-sm text-text-secondary">正在读取工作台…</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        {Array.from({ length: 6 }, (_, index) => <Skeleton className="h-32 rounded-xl" key={index} />)}
+        {Array.from({ length: 6 }, (_, index) => <Skeleton className="h-32 rounded-[var(--radius-panel)]" key={index} />)}
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <Skeleton className="h-72 rounded-xl" />
+        <Skeleton className="h-72 rounded-[var(--radius-panel)]" />
         <div className="space-y-6">
-          <Skeleton className="h-48 rounded-xl" />
-          <Skeleton className="h-52 rounded-xl" />
+          <Skeleton className="h-48 rounded-[var(--radius-panel)]" />
+          <Skeleton className="h-52 rounded-[var(--radius-panel)]" />
         </div>
       </div>
     </section>

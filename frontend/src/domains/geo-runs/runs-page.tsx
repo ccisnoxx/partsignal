@@ -98,7 +98,7 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
   const hasSidePanel = Boolean(search.create || search.run_id);
 
   return (
-    <section aria-labelledby="runs-title" className="min-w-0 space-y-5">
+    <section aria-labelledby="runs-title" className="@container min-w-0 space-y-5">
       <PageHeader
         actions={
           <>
@@ -146,7 +146,7 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
         </div>
       </div>
 
-      <div className={cn('grid min-w-0 items-start gap-5', hasSidePanel && 'xl:grid-cols-[minmax(0,1fr)_34rem]')}>
+      <div className={cn('grid min-w-0 items-start gap-5', hasSidePanel && '@[60rem]:grid-cols-[minmax(0,1fr)_34rem]')}>
         <div className="min-w-0 space-y-4">
           <RunFilters key={`${search.view ?? 'batches'}:${search.q ?? ''}`} onChange={onSearchChange} search={search} />
           {search.batch_id && (
@@ -209,7 +209,7 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
         </div>
 
         {hasSidePanel && (
-          <aside className="min-w-0 space-y-4 rounded-xl border border-border-default bg-surface-panel p-4 shadow-[var(--shadow-raised)] xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
+          <aside className="min-w-0 space-y-4 rounded-xl border border-border-default bg-surface-panel p-4 shadow-[var(--shadow-raised)] @[60rem]:sticky @[60rem]:top-20 @[60rem]:max-h-[calc(100vh-6rem)] @[60rem]:overflow-y-auto">
             {search.create && (
               <BatchCreate
                 key={search.plan_id ?? 'unselected'}

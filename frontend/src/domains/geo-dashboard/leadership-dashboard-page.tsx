@@ -1,10 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { ClockIcon, HistoryIcon, MoreHorizontalIcon, PlusIcon, PrinterIcon } from 'lucide-react';
+import {
+  ClockIcon,
+  HistoryIcon,
+  MoreHorizontalIcon,
+  PlusIcon,
+  PrinterIcon,
+  RefreshCwIcon,
+  RotateCcwIcon,
+  XIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
   Dialog,
@@ -48,6 +58,7 @@ import {
   cleanDashboardSearch,
   collectionModeLabels,
   detectActivePreset,
+  formatShortDateTime,
   resolveDashboardDateRange,
   type DashboardSearch,
 } from './leadership-dashboard.model';
@@ -61,8 +72,11 @@ type Props = {
   onSearchChange?: (next: DashboardSearch) => void;
 };
 
-const selectClass =
-  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+const snapshotKindSelectItems: ReadonlyArray<{ value: ReportSnapshotKind; label: string }> = [
+  { value: 'WEEKLY', label: '周报快照' },
+  { value: 'MONTHLY', label: '月报快照' },
+  { value: 'CUSTOM', label: '阶段快照' },
+];
 
 export function LeadershipDashboardPage({
   canOperate,
@@ -113,7 +127,10 @@ export function LeadershipDashboardPage({
   };
 
   const optionsQuery = useQuery(leadershipFilterOptionsQueryOptions());
-  const dashboardQuery = useQuery(leadershipDashboardQueryOptions(queryParams));
+  const dashboardQuery = useQuery({
+    ...leadershipDashboardQueryOptions(queryParams),
+    placeholderData: keepPreviousData,
+  });
 
   const freezeMutation = useMutation({
     mutationFn: async () => {
@@ -177,6 +194,51 @@ export function LeadershipDashboardPage({
     { value: 'BROWSER', label: '浏览器采集' },
   ];
 
+  const activeFilterChips: Array<{ key: string; label: string; onRemove: () => void }> = [
+    ...(productId
+      ? [{ key: 'product', label: `产品：${selectedProductLabel}`, onRemove: () => updateSearch({ product_id: undefined }) }]
+      : []),
+    ...(surfaceId
+      ? [{ key: 'surface', label: `平台：${selectedPlatformLabel}`, onRemove: () => updateSearch({ surface_id: undefined }) }]
+      : []),
+    ...(collectionMode
+      ? [
+          {
+            key: 'mode',
+            label: `方式：${collectionModeLabels[collectionMode] ?? collectionMode}`,
+            onRemove: () => updateSearch({ collection_mode: undefined }),
+          },
+        ]
+      : []),
+    ...(granularity !== 'DAY'
+      ? [{ key: 'granularity', label: '粒度：按周', onRemove: () => updateSearch({ bucket_granularity: 'DAY' }) }]
+      : []),
+    ...(activePreset !== 7
+      ? [
+          {
+            key: 'period',
+            label: activePreset === 30 ? '周期：近 30 天' : `周期：${fromDate} 至 ${toDate}`,
+            onRemove: () =>
+              updateSearch({
+                period_from_date: undefined,
+                period_to_date: undefined,
+                bucket_granularity: 'DAY',
+              }),
+          },
+        ]
+      : []),
+  ];
+
+  const hasCustomFilters = activeFilterChips.length > 0;
+
+  function resetAllFilters() {
+    if (onSearchChange) {
+      onSearchChange({});
+    } else {
+      setLocalSearch({});
+    }
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -234,7 +296,40 @@ export function LeadershipDashboardPage({
             )}
           </div>
         }
+        badges={
+          productId ? (
+            <Badge dot variant="info">
+              单产品视角：{selectedProductLabel}
+            </Badge>
+          ) : undefined
+        }
         description="聚焦自然提及与文章引用，按实际采集时间聚合核心问题覆盖与首次被引文章，支持点击下钻原始证据与周报冻结。"
+        meta={
+          dashboardQuery.data ? (
+            <>
+              <span className="font-mono tabular-nums">
+                统计周期 {fromDate} — {toDate}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                实时聚合于 {formatShortDateTime(dashboardQuery.data.as_of)}（{BUSINESS_TIMEZONE_LABEL}）
+              </span>
+              <button
+                aria-label="刷新看板数据"
+                className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-text-tertiary transition-colors hover:bg-surface-raised hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                disabled={dashboardQuery.isFetching}
+                onClick={() => void dashboardQuery.refetch()}
+                type="button"
+              >
+                <RefreshCwIcon
+                  aria-hidden="true"
+                  className={cn('size-3', dashboardQuery.isFetching && 'animate-spin text-primary')}
+                />
+                <span>{dashboardQuery.isFetching ? '刷新中…' : '刷新'}</span>
+              </button>
+            </>
+          ) : undefined
+        }
         title="GEO 效果总览"
       />
 
@@ -243,7 +338,7 @@ export function LeadershipDashboardPage({
 
       <section
         aria-label="看板筛选"
-        className="flex flex-wrap items-end gap-x-3.5 gap-y-3 border-y border-border-subtle py-3.5"
+        className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel px-4 py-3.5 shadow-[var(--shadow-panel)] sm:px-5"
       >
         <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
           <div className="space-y-1">
@@ -322,7 +417,7 @@ export function LeadershipDashboardPage({
                 <button
                   aria-pressed={granularity === mode}
                   className={cn(
-                    'flex-1 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none',
+                    'flex-1 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
                     granularity === mode
                       ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                       : 'text-text-muted hover:text-text-primary',
@@ -338,7 +433,7 @@ export function LeadershipDashboardPage({
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-2.5 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-end">
+        <div className="flex w-full flex-col gap-2.5 border-t border-border-subtle/80 pt-3 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-end xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">快捷周期</span>
             <div className="inline-flex h-9 w-full items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5 sm:w-auto">
@@ -346,7 +441,7 @@ export function LeadershipDashboardPage({
                 <button
                   aria-pressed={activePreset === days}
                   className={cn(
-                    'flex-1 rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors sm:flex-none',
+                    'flex-1 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
                     activePreset === days
                       ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                       : 'text-text-muted hover:text-text-primary',
@@ -365,7 +460,7 @@ export function LeadershipDashboardPage({
             <label className="min-w-0 space-y-1 text-[11px]">
               <span className="block font-medium text-text-tertiary">开始日期</span>
               <Input
-                className="h-9 w-full text-[13px] sm:w-36"
+                className="h-9 w-full font-mono text-[12.5px] sm:w-36"
                 onChange={(e) => {
                   const nextFrom = e.target.value;
                   if (!nextFrom) {
@@ -385,7 +480,7 @@ export function LeadershipDashboardPage({
             <label className="min-w-0 space-y-1 text-[11px]">
               <span className="block font-medium text-text-tertiary">结束日期</span>
               <Input
-                className="h-9 w-full text-[13px] sm:w-36"
+                className="h-9 w-full font-mono text-[12.5px] sm:w-36"
                 onChange={(e) => {
                   const nextTo = e.target.value;
                   if (!nextTo) {
@@ -402,7 +497,38 @@ export function LeadershipDashboardPage({
               />
             </label>
           </div>
+
+          {hasCustomFilters && (
+            <Button
+              className="h-9 shrink-0 text-text-muted hover:text-text-primary"
+              onClick={resetAllFilters}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              <RotateCcwIcon aria-hidden="true" className="size-3.5" />
+              重置筛选
+            </Button>
+          )}
         </div>
+
+        {activeFilterChips.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-1.5 border-t border-border-subtle/75 pt-2.5 text-xs">
+            <span className="mr-1 text-[11px] font-medium text-text-tertiary">已应用筛选</span>
+            {activeFilterChips.map((chip) => (
+              <button
+                aria-label={`移除筛选 ${chip.label}`}
+                className="inline-flex items-center gap-1 rounded-[6px] border border-info-border/75 bg-info-surface px-2 py-0.5 text-[11.5px] font-medium text-info transition-colors hover:bg-info/15 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                key={chip.key}
+                onClick={chip.onRemove}
+                type="button"
+              >
+                <span>{chip.label}</span>
+                <XIcon aria-hidden="true" className="size-3 opacity-75" />
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       {dashboardQuery.isLoading && (
@@ -435,11 +561,19 @@ export function LeadershipDashboardPage({
       )}
 
       {dashboardQuery.data && (
-        <LeadershipDashboardView
-          data={dashboardQuery.data}
-          onGranularityChange={(mode) => updateSearch({ bucket_granularity: mode })}
-          onInspectEvidence={setEvidenceSelection}
-        />
+        <div
+          className={cn(
+            'transition-opacity duration-150',
+            dashboardQuery.isPlaceholderData && dashboardQuery.isFetching && 'opacity-65',
+          )}
+        >
+          <LeadershipDashboardView
+            activeSurfaceId={surfaceId || undefined}
+            data={dashboardQuery.data}
+            onInspectEvidence={setEvidenceSelection}
+            onSelectSurface={(nextSurfaceId) => updateSearch({ surface_id: nextSurfaceId })}
+          />
+        </div>
       )}
 
       {canOperate && (
@@ -465,19 +599,27 @@ export function LeadershipDashboardPage({
                       value={snapshotTitle}
                     />
                   </label>
-                  <label className="space-y-1.5 text-xs">
-                    <span className="font-medium text-text-secondary">周期类型</span>
-                    <select
-                      aria-label="报告周期类型"
-                      className={cn(selectClass, 'w-full')}
-                      onChange={(e) => setSnapshotKind(e.target.value as ReportSnapshotKind)}
+                  <div className="space-y-1.5 text-xs">
+                    <span className="block font-medium text-text-secondary">周期类型</span>
+                    <Select
+                      items={snapshotKindSelectItems}
+                      onValueChange={(next) => {
+                        if (next) setSnapshotKind(next as ReportSnapshotKind);
+                      }}
                       value={snapshotKind}
                     >
-                      <option value="WEEKLY">周报快照</option>
-                      <option value="MONTHLY">月报快照</option>
-                      <option value="CUSTOM">阶段快照</option>
-                    </select>
-                  </label>
+                      <SelectTrigger aria-label="报告周期类型" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {snapshotKindSelectItems.map((item) => (
+                          <SelectItem key={item.value} value={item.value}>
+                            {item.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <label className="block space-y-1.5 text-xs">
                   <span className="font-medium text-text-secondary">结论摘要（可选）</span>

@@ -227,13 +227,18 @@ async function createContentTask(
   page: Page,
   productId: string,
   platformName: string,
+  topicQuestion: string,
+  contentAngle: string,
 ): Promise<string> {
   await page.goto(`/products/${productId}`);
   await page.getByRole('link', { name: '创建内容', exact: true }).click();
   await page.getByRole('combobox', { name: '已批准事实版本' }).click();
   await page.getByRole('option', { name: /v\d+ · 公开/ }).click();
+  await page.getByRole('combobox', { name: '目标问题主题' }).click();
+  await page.getByRole('option', { name: topicQuestion, exact: true }).click();
   await page.getByRole('combobox', { name: '目标平台' }).click();
   await page.getByRole('option', { name: platformName, exact: true }).click();
+  await page.getByRole('textbox', { name: '内容角度' }).fill(contentAngle);
   await page.getByRole('button', { name: '创建', exact: true }).click();
   await expect(page).toHaveURL(/\/content\/tasks\/[0-9a-f-]+$/i);
   const taskId = new URL(page.url()).pathname.split('/').at(-1);
@@ -284,9 +289,25 @@ test('AI Production：成功、自然化、失败详情与 exact snapshot retry'
     modelId: timeoutModelId,
     timeoutSeconds: 10,
   });
+  const topic = await command<components['schemas']['QueryTopic']>(
+    page,
+    session.csrf_token,
+    '/api/v1/query-topics',
+    {
+      canonical_question: `AI Production ${suffix} 选型与应用指南？`,
+      intent_type: 'PRODUCT',
+      variants: [`AI Production ${suffix}`],
+    },
+  );
   const product = await createApprovedProduct(page, suffix);
 
-  const successTaskId = await createContentTask(page, product.productId, platform.name);
+  const successTaskId = await createContentTask(
+    page,
+    product.productId,
+    platform.name,
+    topic.canonical_question,
+    `成功生成指南 ${suffix}`,
+  );
   await page.getByRole('button', { name: 'AI 生成首稿' }).click();
   const generationDialog = page.getByRole('dialog', { name: '确认 Prompt 与模型' });
   await expect(generationDialog).toContainText(platformPrompt.name);
@@ -387,7 +408,13 @@ test('AI Production：成功、自然化、失败详情与 exact snapshot retry'
     status: humanizationDetail.status,
   }));
 
-  const failedTaskId = await createContentTask(page, product.productId, platform.name);
+  const failedTaskId = await createContentTask(
+    page,
+    product.productId,
+    platform.name,
+    topic.canonical_question,
+    `超时重试排障 ${suffix}`,
+  );
   await page.getByRole('button', { name: 'AI 生成首稿' }).click();
   await selectModelAndSubmit(
     page,
@@ -410,7 +437,7 @@ test('AI Production：成功、自然化、失败详情与 exact snapshot retry'
 
   await page.getByRole('button', { name: '查看完整作业快照' }).click();
   const detailDialog = page.getByRole('dialog', { name: '完整生成作业快照' });
-  await expect(detailDialog).toContainText('content-markdown-v3');
+  await expect(detailDialog).toContainText('content-markdown-v4');
   await detailDialog.getByRole('button', { name: '关闭' }).first().click();
 
   const replacedKey = await command<AIChannel>(

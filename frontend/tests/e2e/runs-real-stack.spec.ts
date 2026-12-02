@@ -17,7 +17,7 @@ const runs = '/api/v1/geo/observation-runs';
 const batches = '/api/v1/geo/observation-batches';
 const plans = '/api/v1/geo/monitoring-plans';
 const png = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=',
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==',
   'base64',
 );
 test.skip(process.env.PARTSIGNAL_E2E_REAL_STACK !== '1', '只由隔离真实栈入口运行');
@@ -340,16 +340,16 @@ test('人工批次三次采样、URL、dirty、草稿刷新、截图、引用与
     await page.getByRole('button', { name: '关闭运行详情', exact: true }).click();
     await page.waitForLoadState('networkidle');
   }
-  // R4 的后台分析以实际完成投影验收，不能要求瞬时 COLLECTED 持续不变。
+  // 未传递同屏确认（confirm_all）的人工提交在分析完成后按合同进入 NEEDS_REVIEW，等待显式人工复核。
   await expect.poll(async () => (await body<components['schemas']['GeoBatchDetail']>(
     await page.request.get(`${api}${batches}/${batchId}`),
-  )).summary.status_counts.completed, { timeout: 90_000 }).toBe(3);
+  )).summary.status_counts.needs_review, { timeout: 90_000 }).toBe(3);
   const final = await body<components['schemas']['GeoBatchDetail']>(
     await page.request.get(`${api}${batches}/${batchId}`),
   );
   expect(final.summary.pending_manual_count).toBe(0);
   expect(final.summary.status_counts.collected).toBe(0);
-  expect(final.summary.status_counts.completed).toBe(3);
+  expect(final.summary.status_counts.needs_review).toBe(3);
   expect(final.summary.cost.unknown_attempt_count).toBe(3);
   await page.getByRole('button', { name: '批次视图', exact: true }).click();
   await expect(page.getByRole('heading', { name: '运行中心', exact: true })).toBeVisible();

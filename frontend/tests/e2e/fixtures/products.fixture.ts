@@ -434,6 +434,14 @@ const test = base.extend<ProductsFixtures>({
         });
         return;
       }
+      const materialsMatch = url.pathname.match(/^\/api\/v1\/products\/([^/]+)\/materials$/);
+      if (materialsMatch && request.method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          json: { items: [] } satisfies components['schemas']['ProductMaterialAttachmentList'],
+        });
+        return;
+      }
       const factVersionMatch = url.pathname.match(/^\/api\/v1\/fact-versions\/([^/]+)$/);
       if (factVersionMatch && request.method() === 'GET') {
         factVersionRequests.push(url);

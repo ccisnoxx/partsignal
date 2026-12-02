@@ -42,8 +42,8 @@ test('移动端筛选空态在 TableShell 初始可见区内且页面根无溢�
   for (const width of [320, 375]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(emptySearch);
-    const status = page.getByRole('status');
     const region = page.getByRole('region', { name: '系统审计日志' });
+    const status = region.getByRole('status');
     const reset = page.getByRole('button', { name: '重置筛选' });
     await expect(region).toBeVisible();
     await expect(status).toBeVisible();

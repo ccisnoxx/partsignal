@@ -81,6 +81,23 @@ const emptyAggregate = {
   recent_attention_items: [],
 } satisfies components['schemas']['WorkbenchAggregate'];
 
+const emptyInbox = {
+  generated_at: '2026-08-23T08:00:00Z',
+  timezone: 'Asia/Shanghai',
+  active_bucket: 'assigned_to_me',
+  bucket_counts: {
+    assigned_to_me: 0,
+    due_today: 0,
+    overdue: 0,
+    pending_review: 0,
+    awaiting_publication: 0,
+    awaiting_verification: 0,
+    needs_fix: 0,
+    high_priority_geo_opportunities: 0,
+  },
+  items: [],
+} satisfies components['schemas']['WorkbenchInbox'];
+
 function errorEnvelope(code: string, message: string, requestId: string) {
   return { error: { code, message, details: {}, request_id: requestId } } satisfies components['schemas']['ErrorEnvelope'];
 }
@@ -115,6 +132,11 @@ const test = base.extend<{ workbenchApi: WorkbenchController }>({
         if (mode === 'error') return route.fulfill({ status: 503, json: errorEnvelope('WORKBENCH_UNAVAILABLE', '工作台暂不可用', 'req-workbench') });
         return route.fulfill({ status: 200, json: mode === 'empty' ? emptyAggregate : aggregate });
       }
+      if (method === 'GET' && url.pathname === '/api/v1/workbench/inbox') {
+        const bucket = (url.searchParams.get('bucket') ?? 'assigned_to_me') as components['schemas']['WorkbenchInbox']['active_bucket'];
+        const timezone = url.searchParams.get('timezone') ?? 'Asia/Shanghai';
+        return route.fulfill({ status: 200, json: { ...emptyInbox, active_bucket: bucket, timezone } });
+      }
       unexpected.push(`${method} ${url.pathname}`);
       return route.fulfill({ status: 501, json: errorEnvelope('UNEXPECTED_API', 'Workbench 发起了未声明请求', 'req-unexpected') });
     });
@@ -129,4 +151,4 @@ const test = base.extend<{ workbenchApi: WorkbenchController }>({
   }, { auto: true }],
 });
 
-export { aggregate, emptyAggregate, expect, test };
+export { aggregate, emptyAggregate, emptyInbox, expect, test };

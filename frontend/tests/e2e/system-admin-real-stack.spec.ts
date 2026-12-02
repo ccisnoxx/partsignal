@@ -297,14 +297,33 @@ test('当前管理员自降权与自停用通过同一 BrowserContext principal 
   const backupPassword = `boundary-active-${randomUUID()}`;
   const phase: RuntimePhase = { current: 'seed-login' };
   const apiOrigin = new URL(apiBaseUrl).origin;
+  const appOrigin = new URL(frontendBaseUrl).origin;
   const runtimeAudit = createRealStackRuntimeAudit({
     apiOrigin,
     getPhase: () => phase.current,
     allowedCancellations: [{
+      phase: 'seed-login',
+      origin: appOrigin,
+      method: 'GET',
+      pathnamePrefix: '/assets/',
+      reason: 'net::ERR_ABORTED',
+    }, {
+      phase: 'seed-relogin',
+      origin: appOrigin,
+      method: 'GET',
+      pathnamePrefix: '/assets/',
+      reason: 'net::ERR_ABORTED',
+    }, {
       phase: 'seed-relogin',
       origin: apiOrigin,
       method: 'GET',
       pathname: '/api/v1/workbench',
+      reason: 'net::ERR_ABORTED',
+    }, {
+      phase: 'seed-relogin',
+      origin: apiOrigin,
+      method: 'GET',
+      pathname: '/api/v1/workbench/inbox',
       reason: 'net::ERR_ABORTED',
     }, {
       phase: 'bulk-self-disable-response-lost',
@@ -384,7 +403,7 @@ test('当前管理员自降权与自停用通过同一 BrowserContext principal 
   try {
     await login(owner, context, 'admin', adminPassword);
     await expect(owner).toHaveURL('/');
-    await expect(owner.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+    await expect(owner.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
 
     const seedAdmin = await readJson<User>(
       await context.request.get(apiUrl('/api/v1/auth/me')),
@@ -752,6 +771,20 @@ test('当前管理员自降权与自停用通过同一 BrowserContext principal 
     expect(restoredAfterBulk.is_active).toBe(true);
 
     phase.current = 'self-disable';
+    const ownerDisableRecoveryResponse = owner.waitForResponse((response) => (
+      phase.current === 'self-disable'
+      && response.request().method() === 'GET'
+      && new URL(response.url()).origin === apiOrigin
+      && new URL(response.url()).pathname === '/api/v1/auth/session'
+      && response.status() === 401
+    ));
+    const observerDisableRecoveryResponse = observer.waitForResponse((response) => (
+      phase.current === 'self-disable'
+      && response.request().method() === 'GET'
+      && new URL(response.url()).origin === apiOrigin
+      && new URL(response.url()).pathname === '/api/v1/auth/session'
+      && response.status() === 401
+    ));
     await userRow(owner, 'admin').getByRole('button', { name: '更多操作：admin' }).click();
     await owner.getByRole('menuitem', { name: '停用用户' }).click();
     const disableDialog = owner.getByRole('dialog', { name: '停用用户“admin”？' });
@@ -761,6 +794,7 @@ test('当前管理员自降权与自停用通过同一 BrowserContext principal 
     await disableDialog.getByRole('button', { name: '停用用户' }).click();
     const disabled = await readJson<User>(await disableResponsePromise, 200, '当前管理员自停用');
     expect(disabled.is_active).toBe(false);
+    await Promise.all([ownerDisableRecoveryResponse, observerDisableRecoveryResponse]);
 
     for (const target of [owner, observer]) {
       await expect(target).toHaveURL(/\/login(?:\?|$)/, { timeout: 20_000 });
@@ -884,12 +918,34 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
     current: 'engineer-login',
   };
   const apiOrigin = new URL(apiBaseUrl).origin;
+  const appOrigin = new URL(process.env.PARTSIGNAL_E2E_BASE_URL ?? 'http://127.0.0.1:4174').origin;
   const adminAllowedCancellations: RuntimeCancellation[] = [
     {
       phase: 'admin-login',
       origin: apiOrigin,
       method: 'GET',
       pathname: '/api/v1/workbench',
+      reason: 'net::ERR_ABORTED',
+    },
+    {
+      phase: 'admin-login',
+      origin: apiOrigin,
+      method: 'GET',
+      pathname: '/api/v1/workbench/inbox',
+      reason: 'net::ERR_ABORTED',
+    },
+    {
+      phase: 'admin-users-initial',
+      origin: apiOrigin,
+      method: 'GET',
+      pathname: '/api/v1/workbench/inbox',
+      reason: 'net::ERR_ABORTED',
+    },
+    {
+      phase: 'admin-users-initial',
+      origin: appOrigin,
+      method: 'GET',
+      pathnamePrefix: '/assets/',
       reason: 'net::ERR_ABORTED',
     },
     {
@@ -916,10 +972,24 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
       reason: 'net::ERR_ABORTED',
     },
     {
+      phase: 'engineer-system-users',
+      origin: apiOrigin,
+      method: 'GET',
+      pathname: '/api/v1/workbench/inbox',
+      reason: 'net::ERR_ABORTED',
+    },
+    {
       phase: 'reset-invalid-session',
       origin: apiOrigin,
       method: 'GET',
       pathname: '/api/v1/workbench',
+      reason: 'net::ERR_ABORTED',
+    },
+    {
+      phase: 'reset-invalid-session',
+      origin: apiOrigin,
+      method: 'GET',
+      pathname: '/api/v1/workbench/inbox',
       reason: 'net::ERR_ABORTED',
     },
     {
@@ -1024,7 +1094,7 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
     await engineerPage.getByRole('button', { name: '确认修改' }).click();
     expect((await changeResponsePromise).status(), '首次改密应成功').toBe(204);
     await expect(engineerPage).toHaveURL('/');
-    await expect(engineerPage.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+    await expect(engineerPage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
 
     const engineerUser = await readJson<User>(
       await engineerContext.request.get(apiUrl('/api/v1/auth/me')),
@@ -1141,7 +1211,7 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
     await engineerPage.getByRole('button', { name: '确认修改' }).click();
     expect((await recoveredChangePromise).status(), '重置后强制改密应成功').toBe(204);
     await expect(engineerPage).toHaveURL('/');
-    await expect(engineerPage.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+    await expect(engineerPage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
 
     const recoveredEngineer = await readJson<User>(
       await engineerContext.request.get(apiUrl('/api/v1/auth/me')),

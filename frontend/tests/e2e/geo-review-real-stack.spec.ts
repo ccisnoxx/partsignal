@@ -7,7 +7,7 @@ import { registerCurrentRealStackCookies } from './real-stack-session';
 import { createRealStackRuntimeAudit, type RuntimeCancellation } from './real-stack-runtime';
 
 type Schema = components['schemas'];
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=', 'base64');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
 test.skip(process.env.PARTSIGNAL_E2E_REAL_STACK !== '1', '只由隔离真实栈入口运行');
 test.setTimeout(180_000);
 test.use({ trace: 'off', video: 'off' });
@@ -99,7 +99,8 @@ test('严重声明禁止默认确认；人工确认与修正追加且原文、�
   const confirmed = await detail(page, runId);
   expect(confirmed.analysis.effective_results?.claims[0]).toEqual(machine.claims[0]);
   expect(confirmed.analysis.reviews).toHaveLength(1);
-  expect(confirmed.data_quality.metric_eligible).toBeNull();
+  expect(confirmed.data_quality.assessment).toBe('ELIGIBLE');
+  expect(confirmed.data_quality.metric_eligible).toBe(true);
   expect(writes[0]).toMatchObject({ analysis_revision_id: machine.analysis.id, expected_run_revision: before.run.revision, decision: 'CONFIRMED', correction_payload: null });
 
   await page.getByRole('button', { name: '开始人工复核', exact: true }).click();

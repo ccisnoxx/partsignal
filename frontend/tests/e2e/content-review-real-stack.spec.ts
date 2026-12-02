@@ -118,16 +118,31 @@ async function createApprovedProduct(page: Page, suffix: string) {
 
 async function createReviewReadyTask(
   page: Page,
+  csrfToken: string,
   product: { partNumber: string; productId: string },
   platformName: string,
   suffix: string,
 ) {
+  const topic = await responseBody<components['schemas']['QueryTopic']>(await page.request.post(
+    `${apiBaseUrl}/api/v1/query-topics`,
+    {
+      data: {
+        canonical_question: `${product.partNumber} 内容审核选型问题？`,
+        intent_type: 'PRODUCT',
+        variants: [`${product.partNumber} 选型`],
+      },
+      headers: { 'X-CSRF-Token': csrfToken },
+    },
+  ));
   await page.goto(`/products/${product.productId}`);
   await page.getByRole('link', { name: '创建内容', exact: true }).click();
   await page.getByRole('combobox', { name: '已批准事实版本' }).click();
   await page.getByRole('option', { name: /v\d+ · 公开/ }).click();
+  await page.getByRole('combobox', { name: '目标问题主题' }).click();
+  await page.getByRole('option', { name: topic.canonical_question, exact: true }).click();
   await page.getByRole('combobox', { name: '目标平台' }).click();
   await page.getByRole('option', { name: platformName, exact: true }).click();
+  await page.getByRole('textbox', { name: '内容角度' }).fill(`人工审核选型指南 ${suffix}`);
   await page.getByRole('button', { name: '创建', exact: true }).click();
   await expect(page).toHaveURL(/\/content\/tasks\/[0-9a-f-]+$/i);
   const taskId = new URL(page.url()).pathname.split('/').at(-1);
@@ -151,6 +166,8 @@ async function createReviewReadyTask(
   await page.getByRole('button', { name: '提交审核' }).click();
   const submit = page.getByRole('dialog', { name: '提交内容审核' });
   await submit.getByRole('textbox', { name: '备注（可选）' }).fill(`真实栈提交 ${suffix}`);
+  const submitAck = submit.locator('#content-submit-ack-warnings');
+  if (await submitAck.isVisible()) await submitAck.check();
   await submit.getByRole('button', { name: '确认提交审核' }).click();
   await expect(submit).toBeHidden();
 
@@ -202,9 +219,9 @@ test('Flow A：人工内容批准后进入只读版本并出现发布交接', as
   const session = await login(page);
   const platform = await createActivePlatform(page, session.csrf_token, suffix);
   const product = await createApprovedProduct(page, suffix);
-  const taskId = await createReviewReadyTask(page, product, platform.name, suffix);
+  const taskId = await createReviewReadyTask(page, session.csrf_token, product, platform.name, suffix);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
   const contentReviewCard = page.locator('[data-workbench-count="content_reviews"]');
   await expect(contentReviewCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(contentReviewCard.getByRole('link', { name: '查看内容审核' })).toHaveAttribute(
@@ -295,7 +312,7 @@ test('Flow B：退回后创建 HUMAN revision，重新送审批准且历史不�
   const session = await login(page);
   const platform = await createActivePlatform(page, session.csrf_token, suffix);
   const product = await createApprovedProduct(page, suffix);
-  const taskId = await createReviewReadyTask(page, product, platform.name, suffix);
+  const taskId = await createReviewReadyTask(page, session.csrf_token, product, platform.name, suffix);
   const before = await reviewContext(page, taskId);
   const comment = `请补充平台约束 ${suffix}`;
 
@@ -338,6 +355,8 @@ test('Flow B：退回后创建 HUMAN revision，重新送审批准且历史不�
   await page.getByRole('button', { name: '提交审核' }).click();
   const resubmit = page.getByRole('dialog', { name: '提交内容审核' });
   await resubmit.getByRole('textbox', { name: '备注（可选）' }).fill(`修订后重新送审 ${suffix}`);
+  const resubmitAck = resubmit.locator('#content-submit-ack-warnings');
+  if (await resubmitAck.isVisible()) await resubmitAck.check();
   await resubmit.getByRole('button', { name: '确认提交审核' }).click();
   await expect(resubmit).toBeHidden();
 

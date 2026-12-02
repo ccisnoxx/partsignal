@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -58,7 +59,7 @@ function LoginPage({ onSubmit }: LoginPageProps) {
   return (
     <AuthPageFrame description="使用系统分配的账户进入运营工作台。" title="登录">
       <FormProvider {...form}>
-        <form className="flex flex-col gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
+        <form className="flex flex-col gap-6" noValidate onSubmit={form.handleSubmit(submit)}>
           <ErrorSummary errors={summaryErrors} />
           <FormField<LoginFormValues, 'username'>
             id={fieldIds.username}
@@ -73,9 +74,10 @@ function LoginPage({ onSubmit }: LoginPageProps) {
                 aria-required={context['aria-required']}
                 autoComplete="username"
                 autoFocus
-                className="h-10"
+                className="h-11 md:h-10"
                 disabled={isSubmitting}
                 id={context.inputId}
+                placeholder="请输入用户名"
               />
             )}
           />
@@ -85,32 +87,37 @@ function LoginPage({ onSubmit }: LoginPageProps) {
             name="password"
             required
             render={(context) => (
-              <div className="flex items-start gap-2">
+              <div className="relative">
                 <Input
                   {...context.field}
                   aria-describedby={context['aria-describedby']}
                   aria-invalid={context['aria-invalid']}
                   aria-required={context['aria-required']}
                   autoComplete="current-password"
-                  className="h-10"
+                  className="h-11 pr-11 md:h-10 md:pr-10"
                   disabled={isSubmitting}
                   id={context.inputId}
+                  placeholder="请输入密码"
                   type={passwordVisible ? 'text' : 'password'}
                 />
-                <Button
+                <button
                   aria-label={passwordVisible ? '隐藏密码' : '显示密码'}
-                  className="h-10 shrink-0"
+                  aria-pressed={passwordVisible}
+                  className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-[var(--radius-control)] text-text-tertiary transition-colors duration-150 hover:text-text-primary focus-visible:outline-none focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-48 md:w-10"
                   disabled={isSubmitting}
                   onClick={() => setPasswordVisible((visible) => !visible)}
                   type="button"
-                  variant="outline"
                 >
-                  {passwordVisible ? '隐藏' : '显示'}
-                </Button>
+                  {passwordVisible ? (
+                    <EyeOffIcon aria-hidden="true" className="size-4" />
+                  ) : (
+                    <EyeIcon aria-hidden="true" className="size-4" />
+                  )}
+                </button>
               </div>
             )}
           />
-          <Button className="h-10 w-full" disabled={isSubmitting} type="submit">
+          <Button className="mt-2 h-11 w-full text-[14px] shadow-none md:h-10" disabled={isSubmitting} type="submit">
             {isSubmitting ? '登录中…' : '登录'}
           </Button>
         </form>

@@ -4,16 +4,16 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/shared/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-clip-padding text-[13px] font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 outline-none select-none focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:ring-offset-[length:var(--focus-ring-offset)] focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-48 aria-invalid:border-destructive aria-invalid:ring-[length:var(--focus-ring-width)] aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-transparent bg-clip-padding text-[13px] font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none select-none focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50 focus-visible:ring-offset-[length:var(--focus-ring-offset)] focus-visible:ring-offset-background active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-48 aria-invalid:border-destructive aria-invalid:ring-[length:var(--focus-ring-width)] aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-cta-primary text-cta-primary-foreground shadow-[0_1px_2px_rgba(17,22,29,0.14)] hover:bg-cta-primary-hover active:bg-cta-primary-active",
+          "bg-cta-primary text-cta-primary-foreground shadow-[0_1px_2px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-cta-primary-hover active:bg-cta-primary-active",
         outline:
-          "border-border-default bg-surface-panel text-text-secondary hover:border-border-strong hover:bg-surface-hover hover:text-text-primary aria-expanded:bg-surface-raised aria-expanded:text-text-primary",
+          "border-border-default bg-surface-panel text-text-secondary shadow-[0_1px_1.5px_rgba(15,23,42,0.03)] hover:border-border-strong hover:bg-surface-hover hover:text-text-primary aria-expanded:bg-surface-raised aria-expanded:text-text-primary",
         secondary:
-          "border-border-subtle bg-surface-raised text-text-primary hover:bg-neutral-surface aria-expanded:bg-surface-raised aria-expanded:text-text-primary",
+          "border-border-subtle bg-surface-raised text-text-primary hover:border-border-default hover:bg-neutral-surface aria-expanded:bg-surface-raised aria-expanded:text-text-primary",
         ghost:
           "text-text-secondary hover:bg-surface-raised hover:text-text-primary aria-expanded:bg-surface-raised aria-expanded:text-text-primary",
         destructive:

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ClockIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { ClockIcon, PlusIcon, RotateCcwIcon, SearchIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 
+import { RingProgress } from '@/design-system/data-viz/precision-charts';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
@@ -48,7 +49,7 @@ type Props = {
 };
 
 const selectClass =
-  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
+  'h-9 rounded-[var(--radius-control)] border border-border-default bg-surface-panel px-3 text-[13px] text-text-primary shadow-[var(--shadow-control)] outline-none transition-[color,border-color,box-shadow] duration-150 hover:border-border-strong focus-visible:border-ring focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50';
 
 const categorySelectItems = [
   { value: 'ALL', label: '全部问题类型' },
@@ -155,7 +156,49 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
 
   const plannedTotal = data?.summary.planned_total ?? 0;
   const completedCount = data?.summary.completed_count ?? 0;
+  const needsReviewCount = data?.summary.needs_review_count ?? 0;
+  const failedCount = data?.summary.failed_count ?? 0;
   const progressPct = plannedTotal > 0 ? Math.round((completedCount / plannedTotal) * 100) : 0;
+  const reviewPct = plannedTotal > 0 ? Math.round((needsReviewCount / plannedTotal) * 100) : 0;
+  const failedPct = plannedTotal > 0 ? Math.round((failedCount / plannedTotal) * 100) : 0;
+  const hasActiveFilters = Boolean(statusFilter || categoryFilter || normalizedSearch);
+
+  const summaryQuickFilters: Array<{
+    key: RunStatus;
+    label: string;
+    count: number;
+    dotClass: string;
+    valueClass: string;
+  }> = [
+    {
+      key: 'PENDING',
+      label: '待采集',
+      count: data?.summary.pending_count ?? 0,
+      dotClass: 'bg-warning',
+      valueClass: 'text-warning',
+    },
+    {
+      key: 'NEEDS_REVIEW',
+      label: '待判断',
+      count: needsReviewCount,
+      dotClass: 'bg-info',
+      valueClass: 'text-info',
+    },
+    {
+      key: 'COMPLETED',
+      label: '已完成',
+      count: completedCount,
+      dotClass: 'bg-success',
+      valueClass: 'text-success',
+    },
+    {
+      key: 'FAILED',
+      label: '异常',
+      count: failedCount,
+      dotClass: 'bg-danger',
+      valueClass: 'text-danger',
+    },
+  ];
 
   const statusTabs: Array<{ value: RunStatus | ''; label: string; count?: number }> = [
     { value: '', label: '全部任务', count: data?.summary.planned_total },
@@ -208,66 +251,107 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
       {data && (
         <section
           aria-label="当日监测进度"
-          className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] lg:flex-row lg:items-center lg:justify-between lg:px-6"
+          className="flex flex-col gap-5 rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)] lg:flex-row lg:items-center lg:justify-between lg:px-6"
         >
-          <div className="space-y-1">
-            <h2 className="type-section-title text-text-primary">
-              {plannedTotal === 0
-                ? '当日尚未生成监测任务'
-                : completedCount >= plannedTotal
-                  ? '今日核心监测已全部完成'
-                  : '今天的监测正在推进'}
-            </h2>
-            <p className="text-xs tabular-nums text-text-muted">
-              {data.target_date} · 计划总数 {plannedTotal} 条 · 时区 {data.timezone}
-            </p>
+          <div className="flex items-center gap-4">
+            <RingProgress
+              centerLabel={
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-text-primary">
+                  {progressPct}%
+                </span>
+              }
+              size={54}
+              strokeWidth={5}
+              tone={completedCount >= plannedTotal && plannedTotal > 0 ? 'success' : 'primary'}
+              value={plannedTotal > 0 ? completedCount / plannedTotal : null}
+            />
+            <div className="min-w-0 space-y-1">
+              <h2 className="type-section-title text-text-primary">
+                {plannedTotal === 0
+                  ? '当日尚未生成监测任务'
+                  : completedCount >= plannedTotal
+                    ? '今日核心监测已全部完成'
+                    : '今天的监测正在推进'}
+              </h2>
+              <p className="font-mono text-[11.5px] tabular-nums text-text-muted">
+                {data.target_date} · 计划总数 {plannedTotal} 条 · {data.timezone}
+              </p>
+            </div>
           </div>
 
           <div className="min-w-0 flex-1 lg:max-w-sm">
             <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="tabular-nums text-text-muted">已完成 {completedCount} / {plannedTotal} 条</span>
-              <strong className="font-semibold tabular-nums text-primary">{progressPct}%</strong>
+              <span className="tabular-nums text-text-muted">
+                已完成 <strong className="font-mono font-semibold text-text-primary">{completedCount}</strong> /{' '}
+                <span className="font-mono">{plannedTotal}</span> 条
+              </span>
+              <strong className="font-mono font-semibold tabular-nums text-primary">{progressPct}%</strong>
             </div>
             <div
               aria-label="今日监测完成进度"
               aria-valuemax={100}
               aria-valuemin={0}
               aria-valuenow={progressPct}
-              className="h-1.5 w-full overflow-hidden rounded-full bg-chart-track"
+              className="flex h-2 w-full overflow-hidden rounded-full bg-chart-track"
               role="progressbar"
             >
               <div
-                className="h-full rounded-full bg-primary transition-[width] duration-200 ease-out"
-                style={{ width: `${progressPct}%` }}
+                className="h-full bg-chart-2 transition-[width] duration-200 ease-out"
+                style={{ width: `${Math.min(100, progressPct)}%` }}
               />
+              {reviewPct > 0 && (
+                <div
+                  className="h-full bg-info/80 transition-[width] duration-200 ease-out"
+                  style={{ width: `${Math.min(100 - progressPct, reviewPct)}%` }}
+                />
+              )}
+              {failedPct > 0 && (
+                <div
+                  className="h-full bg-danger/80 transition-[width] duration-200 ease-out"
+                  style={{ width: `${Math.min(Math.max(0, 100 - progressPct - reviewPct), failedPct)}%` }}
+                />
+              )}
             </div>
           </div>
 
-          <dl className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs tabular-nums">
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-text-muted">待采集</dt>
-              <dd className="font-semibold text-warning">{data.summary.pending_count}</dd>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-text-muted">待判断</dt>
-              <dd className="font-semibold text-info">{data.summary.needs_review_count}</dd>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-text-muted">已完成</dt>
-              <dd className="font-semibold text-success">{data.summary.completed_count}</dd>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <dt className="text-text-muted">异常</dt>
-              <dd className="font-semibold text-danger">{data.summary.failed_count}</dd>
-            </div>
-          </dl>
+          <div
+            aria-label="状态快捷统计筛选"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:shrink-0"
+            role="group"
+          >
+            {summaryQuickFilters.map((stat) => {
+              const active = statusFilter === stat.key;
+              return (
+                <button
+                  aria-pressed={active}
+                  className={cn(
+                    'flex items-center justify-between gap-2.5 rounded-[var(--radius-control)] border px-3 py-2 text-left text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                    active
+                      ? 'border-info-border bg-surface-selected shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]'
+                      : 'border-border-subtle/85 bg-surface-raised/55 hover:border-border-strong hover:bg-surface-panel',
+                  )}
+                  key={stat.key}
+                  onClick={() => setStatusFilter((curr) => (curr === stat.key ? '' : stat.key))}
+                  type="button"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-text-muted">
+                    <span aria-hidden="true" className={cn('size-1.5 rounded-full', stat.dotClass)} />
+                    <span>{stat.label}</span>
+                  </span>
+                  <span className={cn('font-mono text-[13px] font-semibold', stat.valueClass)}>
+                    {stat.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </section>
       )}
 
-      <div className="space-y-4">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">
         <div
           aria-label="按监测状态筛选"
-          className="flex items-center gap-6 overflow-x-auto border-b border-border-subtle"
+          className="flex items-center gap-6 overflow-x-auto border-b border-border-subtle bg-surface-raised/45 px-4 pt-1"
           role="tablist"
         >
           {statusTabs.map((tab) => {
@@ -276,7 +360,7 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
               <button
                 aria-selected={active}
                 className={cn(
-                  'relative inline-flex shrink-0 items-center gap-1.5 border-b-2 pb-3 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  'relative inline-flex shrink-0 items-center gap-1.5 border-b-2 py-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                   active
                     ? 'border-primary font-semibold text-primary'
                     : 'border-transparent text-text-muted hover:text-text-primary',
@@ -288,14 +372,23 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
               >
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
-                  <span className="text-xs tabular-nums opacity-80">{tab.count}</span>
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
+                      active
+                        ? 'bg-surface-selected text-info'
+                        : 'bg-surface-raised text-text-muted',
+                    )}
+                  >
+                    {tab.count}
+                  </span>
                 )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <label className="relative block w-full max-w-sm min-w-0">
             <span className="sr-only">搜索监测问题或平台</span>
             <SearchIcon
@@ -303,12 +396,22 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
               className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-tertiary"
             />
             <Input
-              className="pl-9"
+              className="pr-8 pl-9"
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="搜索问题、平台或计划…"
               type="search"
               value={searchText}
             />
+            {searchText && (
+              <button
+                aria-label="清空搜索词"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-text-tertiary hover:bg-surface-raised hover:text-text-primary"
+                onClick={() => setSearchText('')}
+                type="button"
+              >
+                <XIcon aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <Select
@@ -329,6 +432,21 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
                 ))}
               </SelectContent>
             </Select>
+            {hasActiveFilters && (
+              <Button
+                onClick={() => {
+                  setStatusFilter('');
+                  setCategoryFilter('');
+                  setSearchText('');
+                }}
+                size="sm"
+                type="button"
+                variant="ghost"
+              >
+                <RotateCcwIcon aria-hidden="true" className="size-3.5" />
+                重置筛选
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -386,19 +504,25 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
               </thead>
               <tbody className="divide-y divide-border-subtle">
                 {items.map((row) => (
-                  <tr className="hover:bg-surface-hover" key={row.run_id}>
+                  <tr className="transition-colors hover:bg-surface-hover" key={row.run_id}>
                     <td className="max-w-md px-4 py-3.5">
                       <div className="font-medium leading-snug text-text-primary">{row.prompt_text}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
                         {row.plan_name && <span>{row.plan_name}</span>}
                         {row.is_backfill && (
-                          <Badge variant="info">补录：{row.backfill_source || '历史记录'}</Badge>
+                          <Badge dot variant="info">
+                            补录：{row.backfill_source || '历史记录'}
+                          </Badge>
                         )}
-                        {row.query_modified && <Badge variant="warning">实际已改问</Badge>}
+                        {row.query_modified && (
+                          <Badge dot variant="warning">
+                            实际已改问
+                          </Badge>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-3.5 whitespace-nowrap">
-                      <Badge variant="secondary">{promptCategoryLabels[row.prompt_category]}</Badge>
+                      <Badge variant="outline">{promptCategoryLabels[row.prompt_category]}</Badge>
                     </td>
                     <td className="px-3 py-3.5 whitespace-nowrap">
                       <div className="font-medium text-text-primary">{row.platform_name}</div>
@@ -407,10 +531,17 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
                     <td className="px-3 py-3.5 whitespace-nowrap text-text-secondary">
                       {row.assignee_name ?? '未分派'}
                     </td>
-                    <td className="px-3 py-3.5 space-y-1 whitespace-nowrap">
-                      <Badge variant={statusBadgeTone(row.status)}>{runStatusLabels[row.status]}</Badge>
+                    <td className="space-y-1 px-3 py-3.5 whitespace-nowrap">
+                      <Badge dot variant={statusBadgeTone(row.status)}>
+                        {runStatusLabels[row.status]}
+                      </Badge>
                       {row.has_brand_or_product_mention !== null && (
-                        <div className="text-[11px] text-text-muted">
+                        <div
+                          className={cn(
+                            'text-[11px] tabular-nums',
+                            row.has_brand_or_product_mention ? 'font-medium text-success' : 'text-text-muted',
+                          )}
+                        >
                           {row.has_brand_or_product_mention ? '命中品牌/产品' : '未提及'}
                           {row.linked_article_count > 0 ? ` · 引用 ${row.linked_article_count} 篇` : ''}
                         </div>
@@ -445,8 +576,11 @@ export function DailyChecklistPage({ csrfToken, onOpenRunEntry }: Props) {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-border-subtle px-4 py-3 text-[11px] text-text-muted">
-            <span>显示 {items.length} / {allItems.length} 条 · 每条代表一次问题 × 平台回答级采样</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-raised/40 px-4 py-2.5 text-[11px] text-text-muted">
+            <span className="tabular-nums">
+              显示 <strong className="font-mono font-medium text-text-secondary">{items.length}</strong> /{' '}
+              <span className="font-mono">{allItems.length}</span> 条 · 每条代表一次问题 × 平台回答级采样
+            </span>
           </div>
         </Panel>
       )}

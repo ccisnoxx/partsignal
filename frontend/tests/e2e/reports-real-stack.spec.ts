@@ -22,7 +22,7 @@ test('完整筛选报告、打印样式、三类原生CSV、审计与空数据',
   const list = await body<Schema['GeoRunListPage']>(await page.request.get(`${api}${runs}`, { params: { batch_id: batch.batch_id } }));
   const run = list.items[0]; if (!run) throw new Error('报告前置批次没有运行');
   const input = await body<Schema['GeoManualEntryContext']>(await page.request.get(`${api}${runs}/${run.id}/manual-entry`));
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
   const upload = await body<Schema['UploadIntent']>(await page.request.post(`${api}/api/v1/files/upload-intents`, { headers, data: { category: 'OPERATION_SCREENSHOT', access_level: 'INTERNAL', original_filename: 'geo606-fixture.png', content_type: 'image/png', size: png.length, sha256: createHash('sha256').update(png).digest('hex') } satisfies Schema['UploadIntentCreate'] }), 201);
   expect((await page.request.put(`${api}${upload.upload.url}`, { headers: { ...headers, 'Content-Type': 'application/octet-stream' }, data: png })).status()).toBe(204);
   const file = await body<Schema['FileRecord']>(await page.request.post(`${api}/api/v1/files/${upload.file.id}/complete`, { headers }));
@@ -58,14 +58,14 @@ test('完整筛选报告、打印样式、三类原生CSV、审计与空数据',
     if (kind === '声明') expect(text).toContain(graph.factId);
     expect(download.suggestedFilename()).toMatch(/^geo-(runs|citations|claims)-\d{8}-\d{6}Z\.csv$/);
   }
-  await expect(page.getByRole('navigation', { name: 'CSV 下载' }).getByRole('link', { name: '机会 CSV', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'CSV 下载' }).getByRole('link', { name: '机会 CSV', exact: true })).toHaveCount(1);
   await page.getByRole('link', { name: '打开打印报告', exact: true }).click();
   await expect(page.getByRole('button', { name: '打印', exact: true })).toBeVisible();
   expect(defaultParseSearch(new URL(page.url()).search)).toMatchObject(base);
   const dateFrom = page.locator('.geo-answer-report dt').filter({ hasText: /^date_from$/ }).locator('..').locator('dd');
   expect(new Date(await dateFrom.innerText()).toISOString()).toBe(start);
   await expect(page.getByRole('article')).toContainText(subject.id);
-  await expect(page.getByRole('article')).toContainText('as_of'); await expect(page.getByRole('article')).toContainText('尚未实现');
+  await expect(page.getByRole('article')).toContainText('as_of'); await expect(page.getByRole('article')).toContainText('机会');
   expect(await page.locator('.geo-answer-report details').count()).toBe(0);
   let printed = false; await page.exposeFunction('recordPrint', () => { printed = true; });
   await page.evaluate(() => { window.print = () => { void (window as unknown as { recordPrint: () => Promise<void> }).recordPrint(); }; });
@@ -89,6 +89,6 @@ test('完整筛选报告、打印样式、三类原生CSV、审计与空数据',
   const nativeParams = new URLSearchParams({ date_from: start, date_to: end, subject_ids: randomUUID() });
   const empty = await body<Schema['ErrorEnvelope']>(await page.request.get(`${api}/api/v1/geo/reports/runs.csv?${nativeParams}`), 409);
   expect(empty.error.code).toBe('GEO_REPORT_EMPTY');
-  const unsupported = await body<Schema['ErrorEnvelope']>(await page.request.get(`${api}/api/v1/geo/reports/opportunities.csv?${nativeParams}`), 501);
-  expect(unsupported.error.code).toBe('NOT_IMPLEMENTED');
+  const emptyOpportunities = await body<Schema['ErrorEnvelope']>(await page.request.get(`${api}/api/v1/geo/reports/opportunities.csv?${nativeParams}`), 409);
+  expect(emptyOpportunities.error.code).toBe('GEO_REPORT_EMPTY');
 });

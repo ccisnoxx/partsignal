@@ -18,7 +18,7 @@ import {
 import { Input } from '@/design-system/primitives/input';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
-import { EmptyState, KeyValueList, Panel } from '@/design-system/workspace/panel';
+import { EmptyState, Panel } from '@/design-system/workspace/panel';
 import { cn } from '@/shared/lib/utils';
 import {
   createReportSnapshot,
@@ -133,12 +133,20 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
       {feedback && <InlineBanner tone="success">{feedback}</InlineBanner>}
       {errorMsg && !correctionOpen && <InlineBanner tone="danger">{errorMsg}</InlineBanner>}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[24rem_minmax(0,1fr)]">
-        <Panel flush title="已冻结报告">
+      <div className="grid items-start gap-5 lg:grid-cols-[22.5rem_minmax(0,1fr)]">
+        <Panel
+          action={
+            listQuery.data ? (
+              <Badge variant="secondary">共 {listQuery.data.items.length} 份</Badge>
+            ) : undefined
+          }
+          flush
+          title="已冻结报告"
+        >
           {listQuery.isLoading ? (
             <div className="space-y-2 p-4">
-              <Skeleton className="h-16" />
-              <Skeleton className="h-16" />
+              <Skeleton className="h-16 rounded-[var(--radius-control)]" />
+              <Skeleton className="h-16 rounded-[var(--radius-control)]" />
             </div>
           ) : listQuery.isError ? (
             <div className="p-4">
@@ -165,8 +173,8 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
                     <button
                       aria-current={selected ? 'true' : undefined}
                       className={cn(
-                        'w-full px-5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                        selected ? 'bg-surface-selected' : 'hover:bg-surface-hover',
+                        'relative w-full px-5 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50',
+                        selected ? 'bg-surface-selected/75' : 'hover:bg-surface-hover',
                       )}
                       onClick={() => {
                         setSelectedId(snap.id);
@@ -174,20 +182,29 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
                       }}
                       type="button"
                     >
+                      {selected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-primary"
+                        />
+                      )}
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13px] font-semibold text-text-primary">
                           {snap.title}
                         </span>
-                        <Badge variant={snap.revision_no > 1 ? 'success' : selected ? 'info' : 'secondary'}>
+                        <Badge
+                          dot
+                          variant={snap.revision_no > 1 ? 'success' : selected ? 'info' : 'secondary'}
+                        >
                           v{snap.revision_no}
                           {snap.revision_no > 1 ? ' · 更正版' : ' · 已冻结'}
                         </Badge>
                       </div>
                       <p className="mt-1 text-xs text-text-secondary">
                         {snapshotKindLabels[snap.report_kind] ?? snap.report_kind} · 证据{' '}
-                        {snap.evidence_run_count} 条
+                        <span className="tabular-nums">{snap.evidence_run_count}</span> 条
                       </p>
-                      <p className="mt-0.5 text-[11px] tabular-nums text-text-muted">
+                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-text-muted">
                         截止 {formatShortDateTime(snap.data_cutoff_at)} · {snap.created_by_name ?? '系统'}
                       </p>
                     </button>
@@ -232,48 +249,62 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
                   )}
                 </div>
               }
-              title={detailQuery.data.title}
+              title={
+                <span className="flex flex-wrap items-center gap-2">
+                  <span>{detailQuery.data.title}</span>
+                  <Badge dot variant="info">
+                    v{detailQuery.data.revision_no} · 冻结只读
+                  </Badge>
+                </span>
+              }
             >
-              <KeyValueList
-                items={[
-                  {
-                    label: '版本状态',
-                    value: (
-                      <Badge variant="info">
-                        v{detailQuery.data.revision_no} · 冻结只读
-                      </Badge>
-                    ),
-                  },
-                  {
-                    label: '统计周期',
-                    value: formatBusinessPeriodRange({
-                      periodFromDate: detailScope?.period_from_date,
-                      periodToDate: detailScope?.period_to_date,
-                      periodFromIso: detailQuery.data.period_from,
-                      periodToIso: detailQuery.data.period_to,
-                      timezone: detailScope?.timezone ?? frozenPayload?.timezone,
-                    }),
-                  },
-                  {
-                    label: '数据截止',
-                    value: formatShortDateTime(detailQuery.data.data_cutoff_at),
-                  },
-                  {
-                    label: '证据样本',
-                    value: `${detailQuery.data.evidence_run_count} 条`,
-                  },
-                  {
-                    label: '创建人',
-                    value: detailQuery.data.created_by_name ?? '系统',
-                  },
-                  ...(detailQuery.data.correction_reason
-                    ? [{ label: '更正原因', value: <span className="text-warning">{detailQuery.data.correction_reason}</span> }]
-                    : []),
-                  ...(detailQuery.data.summary_notes
-                    ? [{ label: '本期摘要', value: detailQuery.data.summary_notes }]
-                    : []),
-                ]}
-              />
+              <div className="space-y-4">
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <div className="rounded-[var(--radius-control)] border border-border-subtle/80 bg-surface-raised/50 px-3 py-2">
+                    <dt className="text-[11px] text-text-tertiary">统计周期</dt>
+                    <dd className="mt-1 font-mono text-xs font-medium text-text-primary">
+                      {formatBusinessPeriodRange({
+                        periodFromDate: detailScope?.period_from_date,
+                        periodToDate: detailScope?.period_to_date,
+                        periodFromIso: detailQuery.data.period_from,
+                        periodToIso: detailQuery.data.period_to,
+                        timezone: detailScope?.timezone ?? frozenPayload?.timezone,
+                      })}
+                    </dd>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border-subtle/80 bg-surface-raised/50 px-3 py-2">
+                    <dt className="text-[11px] text-text-tertiary">数据截止</dt>
+                    <dd className="mt-1 font-mono text-xs font-medium tabular-nums text-text-primary">
+                      {formatShortDateTime(detailQuery.data.data_cutoff_at)}
+                    </dd>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border-subtle/80 bg-surface-raised/50 px-3 py-2">
+                    <dt className="text-[11px] text-text-tertiary">证据样本</dt>
+                    <dd className="mt-1 text-xs font-semibold tabular-nums text-text-primary">
+                      {detailQuery.data.evidence_run_count} 条
+                    </dd>
+                  </div>
+                  <div className="rounded-[var(--radius-control)] border border-border-subtle/80 bg-surface-raised/50 px-3 py-2">
+                    <dt className="text-[11px] text-text-tertiary">创建人</dt>
+                    <dd className="mt-1 text-xs font-medium text-text-primary">
+                      {detailQuery.data.created_by_name ?? '系统'}
+                    </dd>
+                  </div>
+                </dl>
+
+                {detailQuery.data.correction_reason && (
+                  <InlineBanner title="更正原因" tone="warning">
+                    {detailQuery.data.correction_reason}
+                  </InlineBanner>
+                )}
+
+                {detailQuery.data.summary_notes && (
+                  <div className="rounded-r-[var(--radius-control)] border-l-2 border-info-border bg-surface-raised/65 px-4 py-2.5 text-xs leading-relaxed text-text-secondary">
+                    <span className="font-medium text-text-primary">本期摘要：</span>
+                    {detailQuery.data.summary_notes}
+                  </div>
+                )}
+              </div>
             </Panel>
           )}
 

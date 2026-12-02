@@ -28,7 +28,7 @@ test('历史回答、事实、复核与签名证据 → 确认 → 忽略 → �
   const runPage = await body<Schema['GeoRunListPage']>(await page.request.get(`${api}${runs}`, { params: { batch_id: batch.batch_id } }));
   const run = runPage.items[0]; if (!run) throw new Error('703 前置批次没有运行');
   const input = await body<Schema['GeoManualEntryContext']>(await page.request.get(`${api}${runs}/${run.id}/manual-entry`));
-  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=', 'base64');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
   const upload = await body<Schema['UploadIntent']>(await page.request.post(`${api}/api/v1/files/upload-intents`, { headers, data: { category: 'OPERATION_SCREENSHOT', access_level: 'INTERNAL', original_filename: 'geo703-fictional.png', content_type: 'image/png', size: png.length, sha256: createHash('sha256').update(png).digest('hex') } satisfies Schema['UploadIntentCreate'] }), 201);
   expect((await page.request.put(`${api}${upload.upload.url}`, { headers: { ...headers, 'Content-Type': 'application/octet-stream' }, data: png })).status()).toBe(204);
   const file = await body<Schema['FileRecord']>(await page.request.post(`${api}/api/v1/files/${upload.file.id}/complete`, { headers }));
@@ -53,12 +53,16 @@ test('历史回答、事实、复核与签名证据 → 确认 → 忽略 → �
   const query = new URLSearchParams({ q: graph.partNumber, collection_mode: 'MANUAL', rule_code: 'CRITICAL_FACT_ERROR', priority: initial.opportunity.priority, sort: 'CREATED_DESC', page_size: '10', created_from: new Date(new Date(initial.opportunity.created_at).getTime() - 60_000).toISOString(), created_to: new Date(new Date(initial.opportunity.created_at).getTime() + 60_000).toISOString() });
   for (const [key, value] of Object.entries({ subject_id: scope.subject_id, product_id: initial.opportunity.product_id, query_topic_id: scope.query_topic_id, prompt_variant_id: scope.prompt_variant_id, collection_profile_id: scope.collection_profile_id, engine_surface_id: scope.engine_surface_id })) if (value !== null) query.set(key, value);
   const apiOrigin = new URL(api).origin;
+  const storageOrigin = `http://127.0.0.1:${process.env.PARTSIGNAL_E2E_STORAGE_PORT ?? '19009'}`;
   const audit = createRealStackRuntimeAudit({
     apiOrigin, getPhase: () => 'opportunities',
-    // 页面刷新、Drawer 切换和命令前取消旧读取；706增加比较读请求，仍只允许三个精确GET路径。
-    allowedCancellations: [opportunities, `${opportunities}/${seed.opportunity_id}`, `${opportunities}/${seed.opportunity_id}/comparison`].map((pathname) => ({
-      phase: 'opportunities', method: 'GET', origin: apiOrigin, pathname, reason: 'net::ERR_ABORTED',
-    })),
+    // 页面刷新、Drawer 切换和命令前取消旧读取；706增加比较读请求，仍只允许精确GET路径及存储缩略图导航取消。
+    allowedCancellations: [
+      ...[opportunities, `${opportunities}/${seed.opportunity_id}`, `${opportunities}/${seed.opportunity_id}/comparison`].map((pathname) => ({
+        phase: 'opportunities', method: 'GET', origin: apiOrigin, pathname, reason: 'net::ERR_ABORTED',
+      })),
+      { phase: 'opportunities', method: 'GET', origin: storageOrigin, pathnamePrefix: '/objects/', reason: 'net::ERR_ABORTED' },
+    ],
   }); audit.watch(page);
   await page.goto(`/geo/opportunities?${query}`);
   const table = page.getByRole('region', { name: 'GEO 机会列表', exact: true });

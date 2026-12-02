@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Settings2Icon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
@@ -9,6 +10,7 @@ import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { TableShell } from '@/design-system/data-table/table-shell';
 import { TableSkeleton } from '@/design-system/data-table/table-skeleton';
 import { TableToolbar } from '@/design-system/data-table/table-toolbar';
+import { RingProgress } from '@/design-system/data-viz/precision-charts';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import type { ColumnRole } from '@/design-system/data-table/types';
@@ -284,11 +286,19 @@ function PlatformListPage({
       <PageHeader
         actions={canManagePlatformTypes ? (
           <a className={buttonVariants({ variant: 'outline' })} href="/settings/platforms/types">
+            <Settings2Icon aria-hidden="true" className="size-4" />
             管理平台类型
           </a>
         ) : undefined}
         description="查看平台配置与可用发布账号，并从服务端指定的动作继续管理。"
         eyebrow="PLATFORM SETTINGS"
+        meta={
+          platforms.data ? (
+            <span className="font-mono text-xs tabular-nums text-text-muted">
+              共 {platforms.data.summary.platform_total} 个平台
+            </span>
+          ) : undefined
+        }
         title="平台与账号"
         titleId="platform-list-title"
       />
@@ -393,7 +403,9 @@ function PlatformListPage({
                   <td data-column-role="primary"><PlatformIdentity platform={platform} /></td>
                   <td data-column-role="metadata">{platform.platform_type?.name ?? '未归类'}</td>
                   <td data-column-role="status"><ReadinessBadge platform={platform} /></td>
-                  <td data-column-role="numeric">{platform.enabled_platform_account_count} 个可用</td>
+                  <td className="font-mono text-[13px] tabular-nums" data-column-role="numeric">
+                    {platform.enabled_platform_account_count} 个可用
+                  </td>
                   <td data-column-role="status"><PlatformStatusBadge platform={platform} /></td>
                   <td data-column-role="date"><UpdatedTime value={platform.updated_at} /></td>
                   <td data-column-role="actions">
@@ -495,27 +507,47 @@ function EnablePlatformDialog({
 }
 
 function PlatformSummary({ summary }: { summary: PlatformProfileList['summary'] }) {
-  const items = [
-    { label: '平台总数', value: summary.platform_total },
-    { label: '已启用', value: summary.enabled_total },
-    { label: '配置完整', value: summary.readiness_complete_total },
-  ];
+  const readinessRatio =
+    summary.platform_total > 0 ? summary.readiness_complete_total / summary.platform_total : null;
+  const missingTotal = summary.missing_prompt_total + summary.missing_account_total;
+
   return (
     <div aria-label="全部平台摘要" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="region">
-      {items.map((item, index) => (
-        <dl
-          className={`rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] ${
-            index === 0 ? 'border-t-[3px] border-t-primary pt-[18px]' : ''
-          }`}
-          key={item.label}
-        >
-          <dt className="text-xs font-medium text-text-secondary">{item.label}</dt>
-          <dd className="type-kpi mt-2.5 text-text-primary">{item.value}</dd>
-        </dl>
-      ))}
-      <dl className="rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
-        <dt className="text-xs font-medium text-text-secondary">待补配置</dt>
-        <dd className="mt-2.5 text-sm font-semibold text-text-primary tabular-nums">
+      <dl className="relative overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-chart-1" />
+        <dt className="text-xs font-medium text-text-secondary">平台总数</dt>
+        <dd className="type-kpi mt-2.5 text-text-primary">{summary.platform_total}</dd>
+      </dl>
+      <dl className="rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+        <dt className="text-xs font-medium text-text-secondary">已启用</dt>
+        <dd className="type-kpi mt-2.5 text-text-primary">{summary.enabled_total}</dd>
+      </dl>
+      <dl className="relative flex items-center justify-between gap-3 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] bg-chart-2" />
+        <div>
+          <dt className="text-xs font-medium text-text-secondary">配置完整</dt>
+          <dd className="type-kpi mt-2.5 text-text-primary">{summary.readiness_complete_total}</dd>
+        </div>
+        <RingProgress
+          centerLabel={
+            <span className="font-mono text-[10px] font-semibold tabular-nums text-text-secondary">
+              {readinessRatio !== null ? `${Math.round(readinessRatio * 100)}%` : '—'}
+            </span>
+          }
+          size={44}
+          strokeWidth={4}
+          tone="success"
+          value={readinessRatio}
+        />
+      </dl>
+      <dl className="rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-xs font-medium text-text-secondary">待补配置</dt>
+          <Badge dot variant={missingTotal > 0 ? 'warning' : 'success'}>
+            {missingTotal > 0 ? `${missingTotal} 项待补` : '均已就绪'}
+          </Badge>
+        </div>
+        <dd className="mt-3 font-mono text-[13px] font-semibold text-text-primary tabular-nums">
           缺 Prompt {summary.missing_prompt_total} · 缺账号 {summary.missing_account_total}
         </dd>
       </dl>
@@ -621,11 +653,18 @@ function PlatformFilterSelect({
 
 function PlatformIdentity({ platform }: { platform: PlatformProfile }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2.5">
       {platform.logo ? (
-        <img alt="" className="size-8 shrink-0 rounded-md object-cover" src={platform.logo.url} />
+        <img
+          alt=""
+          className="size-8 shrink-0 rounded-[var(--radius-control)] border border-border-subtle/80 object-cover"
+          src={platform.logo.url}
+        />
       ) : (
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-md bg-surface-muted text-sm font-semibold text-text-secondary">
+        <span
+          aria-hidden="true"
+          className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised font-mono text-xs font-semibold text-text-secondary"
+        >
           {platform.name.slice(0, 1)}
         </span>
       )}
@@ -641,21 +680,21 @@ function PlatformIdentity({ platform }: { platform: PlatformProfile }) {
 
 function ReadinessBadge({ platform }: { platform: PlatformProfile }) {
   const presentation = readinessRegistry[platform.readiness_status];
-  return <Badge variant={presentation.tone}>{presentation.label}</Badge>;
+  return <Badge dot variant={presentation.tone}>{presentation.label}</Badge>;
 }
 
 function PlatformStatusBadge({ platform }: { platform: PlatformProfile }) {
   const status = platform.is_active ? 'ENABLED' : 'DISABLED';
   const presentation = platformStatusRegistry[status];
-  return <Badge variant={presentation.tone}>{presentation.label}</Badge>;
+  return <Badge dot variant={presentation.tone}>{presentation.label}</Badge>;
 }
 
 function UpdatedTime({ value }: { value: string | null }) {
-  if (!value) return <>—</>;
+  if (!value) return <span className="font-mono text-xs text-text-muted">—</span>;
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) throw new Error(`平台列表收到非法更新时间：${value}`);
   return (
-    <time dateTime={value}>
+    <time className="font-mono text-xs tabular-nums text-text-muted" dateTime={value}>
       {new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' }).format(date)}
     </time>
   );

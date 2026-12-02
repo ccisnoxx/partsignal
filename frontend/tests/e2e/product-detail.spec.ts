@@ -87,7 +87,7 @@ test('从 Products 名称进入单请求详情，并支持 direct URL、refresh�
   await expect(page).toHaveURL(`/products/${productId}`);
   await page.goForward();
   await expect(page).toHaveURL('/products?page=1');
-  await expect(page.getByRole('heading', { level: 1, name: '产品事实' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '产品资料' })).toBeVisible();
   await page.waitForLoadState('networkidle');
 });
 
@@ -96,9 +96,9 @@ test('按既定顺序展示 facts/content/publishing/GEO compact summary 与服�
   await page.goto(`/products/${productId}`);
 
   const sections = page.locator('main section').filter({ has: page.locator('h2') });
-  await expect(sections).toHaveCount(7);
+  await expect(sections).toHaveCount(8);
   await expect(sections.locator('h2')).toHaveText([
-    '摘要', '基本信息', '事实', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
+    '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
   ]);
   await expect(page.getByText('下一步')).toBeVisible();
   await expect(page.getByText('其他操作')).toBeVisible();
@@ -137,7 +137,7 @@ test('空摘要只显示“暂无”，primary/overflow 只随服务端 token �
   await page.goto(`/products/${productId}`);
   await expect(page.getByRole('link', { name: '修订' })).toBeVisible();
   await expect(page.getByText('暂无 Activity')).toBeVisible();
-  await expect(page.getByText('暂无')).toHaveCount(8);
+  await expect(page.getByText('暂无')).toHaveCount(9);
   await page.getByRole('button', { name: /更多操作/ }).click();
   await expect(page.getByRole('menuitem', { name: '编辑产品' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: '查看删除条件' })).toBeVisible();

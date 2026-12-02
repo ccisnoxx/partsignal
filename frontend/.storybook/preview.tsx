@@ -1,3 +1,5 @@
+import '@fontsource-variable/inter';
+import '@fontsource-variable/jetbrains-mono';
 import type { Preview } from '@storybook/react-vite';
 import { TooltipProvider } from '@/design-system/primitives/tooltip';
 import '@/styles/global.css';

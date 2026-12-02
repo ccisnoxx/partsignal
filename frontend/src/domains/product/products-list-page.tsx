@@ -11,6 +11,7 @@ import {
   type PaginationState,
   useTable,
 } from '@tanstack/react-table';
+import { PlusIcon } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import {
@@ -168,8 +169,20 @@ function ProductsListPage({
   return (
     <section className="space-y-5" aria-labelledby="products-list-title">
       <PageHeader
-        actions={canOperate ? <Link className={buttonVariants()} to="/products/new">新建产品</Link> : undefined}
+        actions={
+          canOperate ? (
+            <Link className={buttonVariants()} to="/products/new">
+              <PlusIcon aria-hidden="true" className="size-4" />
+              新建产品
+            </Link>
+          ) : undefined
+        }
         description="集中管理产品事实版本、规格书附件与复核周期，进入服务端指定的下一项工作。"
+        meta={
+          products.data ? (
+            <span className="font-mono text-xs tabular-nums text-text-muted">共 {total} 个产品</span>
+          ) : undefined
+        }
         title="产品资料"
         titleId="products-list-title"
       />
@@ -320,7 +333,11 @@ function useProductColumns({
       header: '当前事实',
       meta: { role: 'metadata' },
       enableSorting: false,
-      cell: ({ getValue }) => <span className="whitespace-nowrap font-mono text-xs">{formatCurrentFact(getValue())}</span>,
+      cell: ({ getValue }) => (
+        <span className="inline-flex items-center rounded border border-border-subtle bg-surface-raised/75 px-1.5 py-0.5 whitespace-nowrap font-mono text-[11.5px] text-text-secondary">
+          {formatCurrentFact(getValue())}
+        </span>
+      ),
     }),
     columnHelper.accessor('updated_at', {
       header: '最近更新',
@@ -452,7 +469,7 @@ function ProductStatusBadge({ status }: { status: ProductFactStatus }) {
   const presentation = productFactStatusRegistry[status];
   return (
     <Tooltip>
-      <TooltipTrigger render={<Badge tabIndex={0} variant={presentation.tone} />}>
+      <TooltipTrigger render={<Badge dot tabIndex={0} variant={presentation.tone} />}>
         {presentation.label}
       </TooltipTrigger>
       <TooltipContent>{presentation.description}</TooltipContent>
@@ -464,7 +481,7 @@ function ProductFreshnessBadge({ freshness }: { freshness: ProductFactsFreshness
   const presentation = productFactsFreshnessRegistry[freshness];
   return (
     <Tooltip>
-      <TooltipTrigger render={<Badge tabIndex={0} variant={presentation.tone} />}>
+      <TooltipTrigger render={<Badge dot tabIndex={0} variant={presentation.tone} />}>
         {presentation.label}
       </TooltipTrigger>
       <TooltipContent>{presentation.description}</TooltipContent>
@@ -475,7 +492,7 @@ function ProductFreshnessBadge({ freshness }: { freshness: ProductFactsFreshness
 function ProductRelativeTime({ value }: { value: string }) {
   return (
     <Tooltip>
-      <TooltipTrigger render={<time className="rounded-sm focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" dateTime={value} tabIndex={0} />}>
+      <TooltipTrigger render={<time className="rounded-sm font-mono text-xs text-text-muted tabular-nums focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50" dateTime={value} tabIndex={0} />}>
         {formatRelativeProductTime(value)}
       </TooltipTrigger>
       <TooltipContent>{formatExactProductTime(value)}</TooltipContent>

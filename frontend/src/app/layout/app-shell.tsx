@@ -176,8 +176,8 @@ function AppShell({ auth, children }: AppShellProps) {
       </aside>
 
       <div className="flex min-h-screen min-w-0 flex-col lg:py-2 lg:pr-2">
-        <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-surface-canvas lg:min-h-[calc(100vh-1rem)] lg:rounded-[var(--radius-overlay)] lg:border lg:border-border-subtle lg:shadow-[var(--shadow-canvas)]">
-          <header className="sticky top-0 z-40 flex h-12 shrink-0 items-center gap-2.5 border-b border-border-subtle bg-surface-canvas/90 px-4 backdrop-blur-md md:px-6 lg:rounded-t-[var(--radius-overlay)] lg:px-7">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-surface-canvas lg:min-h-[calc(100vh-1rem)] lg:rounded-[var(--radius-overlay)] lg:border lg:border-border-subtle/90 lg:shadow-[var(--shadow-canvas)]">
+          <header className="sticky top-0 z-40 flex h-[3.25rem] shrink-0 items-center gap-2.5 border-b border-border-subtle/85 bg-surface-canvas/85 px-4 backdrop-blur-md md:px-6 lg:rounded-t-[var(--radius-overlay)] lg:px-7">
             <MobileNavigation
               accountType={accountType}
               activeNavId={activeNavId}
@@ -192,16 +192,16 @@ function AppShell({ auth, children }: AppShellProps) {
               <Breadcrumbs items={breadcrumbs} />
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 aria-label="打开快捷导航"
-                className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/70 px-2.5 text-xs text-text-muted transition-[color,background-color,border-color] duration-150 hover:border-border-default hover:bg-surface-raised hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel px-2.5 text-xs text-text-muted shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-border-default hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={() => setCommandOpen(true)}
                 type="button"
               >
                 <SearchIcon aria-hidden="true" className="size-3.5 text-text-tertiary" />
                 <span className="hidden sm:inline">快捷跳转</span>
-                <kbd className="hidden rounded bg-surface-panel px-1.5 py-0.5 font-mono text-[10px] text-text-tertiary ring-1 ring-border-subtle md:inline-block">
+                <kbd className="hidden rounded-[5px] bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-tertiary ring-1 ring-border-subtle md:inline-block">
                   ⌘K
                 </kbd>
               </button>
@@ -209,7 +209,7 @@ function AppShell({ auth, children }: AppShellProps) {
               <ThemeModeMenu />
 
               {auth.user?.account_type === 'VIEWER' && (
-                <Badge className="hidden sm:inline-flex" variant="secondary">
+                <Badge className="hidden sm:inline-flex" dot variant="info">
                   领导只读视角
                 </Badge>
               )}
@@ -354,11 +354,11 @@ function NavListItem({
 }) {
   const Icon = item.icon;
   const linkClass = cn(
-    'relative flex min-h-[2.25rem] items-center rounded-[var(--radius-control)] text-[13px] outline-none transition-[color,background-color,box-shadow] duration-150 focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
+    'relative flex min-h-[2.25rem] items-center rounded-[var(--radius-control)] text-[13px] outline-none transition-[color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
     collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5',
     active
       ? 'bg-surface-panel font-semibold text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/90'
-      : 'font-medium text-text-secondary hover:bg-surface-raised/80 hover:text-text-primary',
+      : 'font-medium text-text-secondary hover:bg-surface-panel/65 hover:text-text-primary',
   );
 
   const link = (
@@ -372,13 +372,13 @@ function NavListItem({
       {active && !collapsed && (
         <span
           aria-hidden="true"
-          className="absolute top-1.5 bottom-1.5 left-0 w-[2.5px] rounded-r-full bg-primary"
+          className="absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-primary"
         />
       )}
       <Icon
         aria-hidden="true"
         className={cn(
-          'size-4 shrink-0',
+          'size-4 shrink-0 transition-colors duration-150',
           active ? 'text-primary' : 'text-text-tertiary',
         )}
       />
@@ -505,7 +505,7 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 max-w-44 gap-2 rounded-[var(--radius-control)] px-2 text-text-primary hover:bg-surface-raised"
+              className="h-8 max-w-44 gap-2 rounded-[var(--radius-control)] px-2 text-text-primary hover:bg-surface-panel hover:shadow-[var(--shadow-panel)]"
             />
           }
         >

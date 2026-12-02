@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { CheckIcon, CopyIcon, ExternalLinkIcon, FileTextIcon } from 'lucide-react';
+import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { Badge } from '@/design-system/primitives/badge';
@@ -13,7 +15,8 @@ import {
   SheetTitle,
 } from '@/design-system/primitives/sheet';
 import { Skeleton } from '@/design-system/primitives/skeleton';
-import { KeyValueList } from '@/design-system/workspace/panel';
+import { EmptyState, KeyValueList } from '@/design-system/workspace/panel';
+import { cn } from '@/shared/lib/utils';
 import {
   leadershipEvidenceQueryOptions,
   type LeadershipEvidenceQueryParams,
@@ -36,10 +39,54 @@ type Props = {
   onClose: () => void;
 };
 
+type EvidenceFilterMode = 'ALL' | 'MENTIONED' | 'CITED' | 'ATTENTION';
+
 export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
   const query = useQuery(
     leadershipEvidenceQueryOptions(selection?.params ?? {}, Boolean(selection)),
   );
+  const [filterState, setFilterState] = useState<{
+    selection: EvidenceSelection | null;
+    mode: EvidenceFilterMode;
+  }>({ selection: null, mode: 'ALL' });
+  const [copiedState, setCopiedState] = useState<{
+    selection: EvidenceSelection | null;
+    runId: string | null;
+  }>({ selection: null, runId: null });
+
+  const filterMode: EvidenceFilterMode =
+    filterState.selection === selection ? filterState.mode : 'ALL';
+  const copiedRunId = copiedState.selection === selection ? copiedState.runId : null;
+
+  function setFilterMode(mode: EvidenceFilterMode) {
+    setFilterState({ selection, mode });
+  }
+
+  const allItems = query.data?.items ?? [];
+  const visibleItems =
+    filterMode === 'ALL'
+      ? allItems
+      : allItems.filter((item) => {
+          if (filterMode === 'MENTIONED') return Boolean(item.mentioned_brand || item.mentioned_product);
+          if (filterMode === 'CITED') return item.citation_links.length > 0;
+          return item.status === 'NEEDS_REVIEW' || item.status === 'FAILED';
+        });
+
+  async function handleCopyAnswer(runId: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedState({ selection, runId });
+      window.setTimeout(() => {
+        setCopiedState((curr) =>
+          curr.selection === selection && curr.runId === runId
+            ? { selection, runId: null }
+            : curr,
+        );
+      }, 2000);
+    } catch {
+      // 无剪贴板权限时静默忽略，用户仍可直接选中正文复制。
+    }
+  }
 
   return (
     <Sheet
@@ -49,18 +96,25 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
       open={Boolean(selection)}
     >
       <SheetContent size="xl">
-        <SheetHeader>
-          <SheetTitle>原始回答与引用证据{selection ? `：${selection.title}` : ''}</SheetTitle>
+        <SheetHeader className="bg-surface-canvas/70">
+          <div className="flex flex-wrap items-center gap-2">
+            <SheetTitle>原始回答与引用证据{selection ? `：${selection.title}` : ''}</SheetTitle>
+            {query.data && (
+              <Badge dot variant="info">
+                共 {query.data.items.length} 条只读证据
+              </Badge>
+            )}
+          </div>
           <SheetDescription>
             展示底层观测回答原文、实际采集与登记时间、联网/引用检查状态及文章台账归因关系（只读）。
           </SheetDescription>
         </SheetHeader>
 
-        <SheetBody className="space-y-4">
+        <SheetBody className="space-y-4 bg-surface-canvas/45">
           {query.isLoading && (
             <div className="space-y-3" aria-busy="true">
-              <Skeleton className="h-32 rounded-[var(--radius-panel)]" />
-              <Skeleton className="h-32 rounded-[var(--radius-panel)]" />
+              <Skeleton className="h-36 rounded-[var(--radius-panel)]" />
+              <Skeleton className="h-36 rounded-[var(--radius-panel)]" />
             </div>
           )}
 
@@ -77,22 +131,92 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
             </InlineBanner>
           )}
 
-          {query.data && query.data.items.length === 0 && (
-            <InlineBanner tone="neutral">当前条件下暂无可展示的观测证据。</InlineBanner>
+          {query.data && allItems.length === 0 && (
+            <EmptyState
+              className="py-12"
+              description="当前筛选与统计条件下尚未找到对应的观测回答记录。"
+              title="暂无可展示的观测证据"
+            />
           )}
 
-          {query.data?.items.map((item) => (
+          {query.data && allItems.length > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel px-3 py-2 text-xs">
+              <div
+                aria-label="按证据状态筛选"
+                className="inline-flex flex-wrap items-center gap-1"
+                role="group"
+              >
+                {(
+                  [
+                    { key: 'ALL', label: `全部 (${allItems.length})` },
+                    {
+                      key: 'MENTIONED',
+                      label: `已提及 (${allItems.filter((i) => i.mentioned_brand || i.mentioned_product).length})`,
+                    },
+                    {
+                      key: 'CITED',
+                      label: `含引用 (${allItems.filter((i) => i.citation_links.length > 0).length})`,
+                    },
+                    {
+                      key: 'ATTENTION',
+                      label: `待判/异常 (${allItems.filter((i) => i.status === 'NEEDS_REVIEW' || i.status === 'FAILED').length})`,
+                    },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    aria-pressed={filterMode === opt.key}
+                    className={cn(
+                      'rounded-[5px] px-2 py-1 text-[11.5px] font-medium tabular-nums transition-colors',
+                      filterMode === opt.key
+                        ? 'bg-surface-selected text-info'
+                        : 'text-text-muted hover:bg-surface-raised hover:text-text-primary',
+                    )}
+                    key={opt.key}
+                    onClick={() => setFilterMode(opt.key)}
+                    type="button"
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {filterMode !== 'ALL' && (
+                <button
+                  className="text-[11px] font-medium text-primary hover:underline"
+                  onClick={() => setFilterMode('ALL')}
+                  type="button"
+                >
+                  显示全部
+                </button>
+              )}
+            </div>
+          )}
+
+          {query.data && allItems.length > 0 && visibleItems.length === 0 && (
+            <EmptyState
+              action={
+                <Button onClick={() => setFilterMode('ALL')} size="sm" type="button" variant="outline">
+                  查看全部证据
+                </Button>
+              }
+              className="py-10"
+              description="当前子筛选条件下无匹配记录。"
+              title="无匹配证据"
+            />
+          )}
+
+          {visibleItems.map((item) => (
             <article
-              className="space-y-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]"
+              className="space-y-4 rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel p-5 shadow-[var(--shadow-panel)]"
               key={item.run_id}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle/75 pb-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="info">{item.platform_name}</Badge>
                   <Badge variant="outline">
                     {collectionModeLabels[item.collection_mode] ?? item.collection_mode}
                   </Badge>
                   <Badge
+                    dot
                     variant={
                       item.status === 'COMPLETED'
                         ? 'success'
@@ -106,20 +230,24 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                     {runStatusLabels[item.status] ?? item.status}
                   </Badge>
                   {item.is_backfill && (
-                    <Badge variant="info">
+                    <Badge dot variant="info">
                       历史补录{item.backfill_source ? ` · ${item.backfill_source}` : ''}
                     </Badge>
                   )}
-                  {item.query_modified && <Badge variant="warning">实际已改问（不计入固定基线）</Badge>}
+                  {item.query_modified && (
+                    <Badge dot variant="warning">
+                      实际已改问（不计入固定基线）
+                    </Badge>
+                  )}
                 </div>
-                <span className="text-[11px] tabular-nums text-text-muted">
+                <span className="font-mono text-[11px] tabular-nums text-text-muted">
                   采集 {formatShortDateTime(item.collected_at ?? item.effective_at)} · 登记{' '}
                   {formatShortDateTime(item.registered_at)}
                 </span>
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-base font-semibold leading-snug text-text-primary">
+                <p className="text-[15px] leading-snug font-semibold text-text-primary">
                   {item.prompt_text}
                 </p>
                 {item.query_modified && item.actual_prompt_text && (
@@ -134,9 +262,35 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
               )}
 
               {item.answer_text ? (
-                <blockquote className="max-h-72 overflow-y-auto border-l-2 border-info-border bg-surface-raised/60 py-3 pr-3 pl-4 text-[13px] leading-7 whitespace-pre-wrap text-text-secondary">
-                  {item.answer_text}
-                </blockquote>
+                <div className="overflow-hidden rounded-[var(--radius-control)] border border-border-subtle/90 bg-surface-raised/55">
+                  <div className="flex items-center justify-between gap-2 border-b border-border-subtle/70 bg-surface-raised/85 px-3.5 py-2 text-[11px] font-medium text-text-tertiary">
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileTextIcon aria-hidden="true" className="size-3.5" />
+                      <span>AI 回答原文快照（只读）</span>
+                    </span>
+                    <button
+                      aria-label="复制回答原文"
+                      className="inline-flex items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium text-text-secondary transition-colors hover:bg-surface-panel hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      onClick={() => void handleCopyAnswer(item.run_id, item.answer_text ?? '')}
+                      type="button"
+                    >
+                      {copiedRunId === item.run_id ? (
+                        <>
+                          <CheckIcon aria-hidden="true" className="size-3 text-success" />
+                          <span className="text-success">已复制</span>
+                        </>
+                      ) : (
+                        <>
+                          <CopyIcon aria-hidden="true" className="size-3" />
+                          <span>复制原文</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <blockquote className="max-h-72 overflow-y-auto px-4 py-3 text-[13px] leading-[1.75] whitespace-pre-wrap text-text-secondary">
+                    {item.answer_text}
+                  </blockquote>
+                </div>
               ) : (
                 <p className="text-xs text-text-tertiary">暂无文本回答快照。</p>
               )}
@@ -148,10 +302,10 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                       label: '品牌 / 产品',
                       value: (
                         <div className="flex flex-wrap gap-1.5">
-                          <Badge variant={item.mentioned_brand ? 'success' : 'secondary'}>
+                          <Badge dot variant={item.mentioned_brand ? 'success' : 'secondary'}>
                             品牌：{item.mentioned_brand ? '是' : '否'}
                           </Badge>
-                          <Badge variant={item.mentioned_product ? 'success' : 'secondary'}>
+                          <Badge dot variant={item.mentioned_product ? 'success' : 'secondary'}>
                             产品：{item.mentioned_product ? '是' : '否'}
                           </Badge>
                         </div>
@@ -161,6 +315,7 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                       label: '明确推荐',
                       value: (
                         <Badge
+                          dot
                           variant={
                             item.recommended === true
                               ? 'success'
@@ -200,11 +355,16 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
 
               {item.citation_links.length > 0 && (
                 <div className="space-y-2 border-t border-border-subtle pt-4">
-                  <p className="text-xs font-semibold text-text-primary">回答中的引用与文章归因</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-text-primary">回答中的引用与文章归因</p>
+                    <span className="text-[11px] tabular-nums text-text-tertiary">
+                      {item.citation_links.length} 条链接
+                    </span>
+                  </div>
                   <ul className="space-y-2 text-xs">
                     {item.citation_links.map((link) => (
                       <li
-                        className="space-y-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/60 p-3"
+                        className="space-y-1.5 rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised/55 p-3 transition-colors hover:bg-surface-hover/70"
                         key={link.id}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -217,6 +377,7 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                             )}
                           </span>
                           <Badge
+                            dot
                             variant={
                               link.link_status === 'AUTO_EXACT' || link.link_status === 'CONFIRMED'
                                 ? 'success'
@@ -228,9 +389,15 @@ export function LeadershipEvidenceDrawer({ selection, onClose }: Props) {
                             {linkStatusLabels[link.link_status] ?? link.link_status}
                           </Badge>
                         </div>
-                        <p className="break-all font-mono text-[11px] text-text-muted">
-                          {link.citation_url}
-                        </p>
+                        <a
+                          className="inline-flex max-w-full items-center gap-1 break-all font-mono text-[11px] text-primary hover:underline"
+                          href={link.citation_url}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          <span>{link.citation_url}</span>
+                          <ExternalLinkIcon aria-hidden="true" className="size-3 shrink-0 opacity-70" />
+                        </a>
                       </li>
                     ))}
                   </ul>

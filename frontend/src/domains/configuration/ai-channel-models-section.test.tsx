@@ -596,4 +596,100 @@ describe('AIChannelModelsSection', () => {
     expect(within(dialog).queryByRole('button', { name: '添加' })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: '查看已配置' })).not.toBeInTheDocument();
   });
+
+  it('测试连接成功与失败均展示清晰语义横幅和表格徽标', async () => {
+    const initial = model(1);
+    const failed = model(1, {
+      test_status: 'FAILED',
+      last_tested_at: '2026-12-02T15:00:00Z',
+      last_test_error_summary: 'Provider 返回 HTTP 401：API Key 无效',
+      workflow_stage: 'TEST_FAILED',
+      primary_task: 'VIEW_FAILURE_AND_RETRY',
+      available_actions: ['UPDATE', 'TEST', 'DELETE'],
+      revision: 3,
+    });
+    const passed = model(1, {
+      test_status: 'PASSED',
+      last_tested_at: '2026-12-02T15:05:00Z',
+      last_test_error_summary: null,
+      workflow_stage: 'READY_TO_ENABLE',
+      primary_task: 'ENABLE_MODEL',
+      available_actions: ['UPDATE', 'TEST', 'ENABLE', 'DELETE'],
+      revision: 4,
+    });
+    vi.spyOn(api, 'GET')
+      .mockResolvedValueOnce(success({ items: [failed] }))
+      .mockResolvedValueOnce(success({ items: [passed] }));
+    vi.spyOn(api, 'POST')
+      .mockResolvedValueOnce(success(failed))
+      .mockResolvedValueOnce(success(passed));
+    renderModels([initial]);
+
+    await userEvent.click(screen.getByRole('button', { name: '测试连接' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: /测试模型/ })).getByRole('button', { name: '开始测试' }));
+    const dangerBanner = await screen.findByRole('alert');
+    expect(dangerBanner).toHaveAttribute('data-banner-tone', 'danger');
+    expect(dangerBanner).toHaveTextContent('模型“模型 1”连接测试失败');
+    expect(dangerBanner).toHaveTextContent('Provider 返回 HTTP 401：API Key 无效');
+    expect(screen.getByText('测试失败')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /查看失败并重试|测试连接/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: /测试模型/ })).getByRole('button', { name: '开始测试' }));
+    const successBanner = await screen.findByRole('status');
+    expect(successBanner).toHaveAttribute('data-banner-tone', 'success');
+    expect(successBanner).toHaveTextContent('模型“模型 1”连接测试通过');
+    expect(successBanner).toHaveTextContent('连接测试通过；模型仍保持停用，请按需手动启用。');
+    expect(screen.getByText('测试通过')).toBeInTheDocument();
+  });
+
+  it('新增与编辑模型时选择思考强度自动同步 request_parameters.reasoning_effort', async () => {
+    const created = model(3, {
+      display_name: '推理模型',
+      model_id: 'gpt-5',
+      request_parameters: { reasoning_effort: 'high' },
+      revision: 0,
+    });
+    const updated = model(3, {
+      display_name: '推理模型',
+      model_id: 'gpt-5',
+      request_parameters: {},
+      revision: 1,
+    });
+    vi.spyOn(api, 'GET').mockResolvedValue(success({ items: [created] }));
+    const post = vi.spyOn(api, 'POST').mockResolvedValue(success(created, 201));
+    const patch = vi.spyOn(api, 'PATCH').mockResolvedValue(success(updated));
+    renderModels([]);
+
+    await userEvent.click(screen.getByRole('button', { name: '手工新增' }));
+    const createDialog = screen.getByRole('dialog', { name: '新增模型' });
+    await userEvent.type(within(createDialog).getByRole('textbox', { name: '显示名称' }), '推理模型');
+    await userEvent.type(within(createDialog).getByRole('textbox', { name: 'Model ID' }), 'gpt-5');
+    await userEvent.click(within(createDialog).getByRole('combobox', { name: '思考强度' }));
+    await userEvent.click(await screen.findByRole('option', { name: '高（high）' }));
+    expect(within(createDialog).getByRole('textbox', { name: '请求参数 JSON' })).toHaveValue('{\n  "reasoning_effort": "high"\n}');
+    await userEvent.click(within(createDialog).getByRole('button', { name: '保存模型' }));
+
+    expect(post).toHaveBeenCalledWith('/api/v1/ai-channels/{channel_id}/models', expect.objectContaining({
+      body: expect.objectContaining({
+        display_name: '推理模型',
+        model_id: 'gpt-5',
+        request_parameters: { reasoning_effort: 'high' },
+      }),
+    }));
+    expect(await screen.findByText('思考强度：高（high）')).toBeInTheDocument();
+
+    await openOverflow('推理模型');
+    await userEvent.click(await screen.findByRole('menuitem', { name: '编辑模型' }));
+    const editDialog = screen.getByRole('dialog', { name: '编辑模型' });
+    await userEvent.click(within(editDialog).getByRole('combobox', { name: '思考强度' }));
+    await userEvent.click(await screen.findByRole('option', { name: '模型默认（不指定）' }));
+    await userEvent.click(within(editDialog).getByRole('button', { name: '保存模型' }));
+
+    expect(patch).toHaveBeenCalledWith('/api/v1/ai-models/{model_id}', expect.objectContaining({
+      body: expect.objectContaining({
+        expected_revision: 0,
+        request_parameters: {},
+      }),
+    }));
+  });
 });

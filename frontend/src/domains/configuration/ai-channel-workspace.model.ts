@@ -147,6 +147,23 @@ type AIChannelHeaderFormValues = z.infer<typeof aiChannelHeaderFormSchema>;
 
 const reservedModelParameters = new Set(['model', 'messages', 'stream']);
 
+const AI_REASONING_EFFORT_DEFAULT = '__default__' as const;
+const AI_REASONING_EFFORT_CUSTOM = '__custom__' as const;
+const aiReasoningEffortOptions = [
+  { value: AI_REASONING_EFFORT_DEFAULT, label: '模型默认（不指定）' },
+  { value: 'none', label: '关闭思考（none）' },
+  { value: 'minimal', label: '极低（minimal）' },
+  { value: 'low', label: '低（low）' },
+  { value: 'medium', label: '中（medium）' },
+  { value: 'high', label: '高（high）' },
+  { value: 'xhigh', label: '极高（xhigh）' },
+] as const;
+const aiReasoningEffortPresetSet = new Set<string>(
+  aiReasoningEffortOptions
+    .map((option) => option.value)
+    .filter((value) => value !== AI_REASONING_EFFORT_DEFAULT),
+);
+
 function parseAIModelRequestParameters(value: string): Record<string, unknown> {
   let parsed: unknown;
   try {
@@ -160,6 +177,65 @@ function parseAIModelRequestParameters(value: string): Record<string, unknown> {
   const reserved = Object.keys(parsed).filter((key) => reservedModelParameters.has(key));
   if (reserved.length > 0) throw new Error(`请求参数包含系统保留字段：${reserved.sort().join(', ')}`);
   return parsed as Record<string, unknown>;
+}
+
+function readAIModelReasoningEffort(source: Record<string, unknown> | string): string {
+  let parsed: Record<string, unknown>;
+  if (typeof source === 'string') {
+    try {
+      const value: unknown = JSON.parse(source);
+      if (value === null || Array.isArray(value) || typeof value !== 'object') {
+        return AI_REASONING_EFFORT_DEFAULT;
+      }
+      parsed = value as Record<string, unknown>;
+    } catch {
+      return AI_REASONING_EFFORT_DEFAULT;
+    }
+  } else {
+    parsed = source;
+  }
+  if (!('reasoning_effort' in parsed) || parsed.reasoning_effort === undefined || parsed.reasoning_effort === null) {
+    return AI_REASONING_EFFORT_DEFAULT;
+  }
+  if (typeof parsed.reasoning_effort === 'string' && aiReasoningEffortPresetSet.has(parsed.reasoning_effort)) {
+    return parsed.reasoning_effort;
+  }
+  return AI_REASONING_EFFORT_CUSTOM;
+}
+
+function applyAIModelReasoningEffort(requestParametersJson: string, effort: string): string {
+  if (effort === AI_REASONING_EFFORT_CUSTOM) return requestParametersJson;
+  let parsed: Record<string, unknown>;
+  const trimmed = requestParametersJson.trim();
+  if (!trimmed) {
+    parsed = {};
+  } else {
+    try {
+      const value: unknown = JSON.parse(trimmed);
+      if (value === null || Array.isArray(value) || typeof value !== 'object') {
+        return requestParametersJson;
+      }
+      parsed = { ...(value as Record<string, unknown>) };
+    } catch {
+      return requestParametersJson;
+    }
+  }
+  if (effort === AI_REASONING_EFFORT_DEFAULT) {
+    delete parsed.reasoning_effort;
+  } else {
+    parsed.reasoning_effort = effort;
+  }
+  return JSON.stringify(parsed, null, 2);
+}
+
+function aiModelReasoningEffortLabel(parameters: Record<string, unknown>): string | null {
+  const raw = parameters.reasoning_effort;
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'string') {
+    const matched = aiReasoningEffortOptions.find((option) => option.value === raw);
+    return matched ? matched.label : raw;
+  }
+  return String(raw);
 }
 
 const aiModelFormSchema = z.object({
@@ -520,6 +596,8 @@ function aiChannelDetailErrorKind(error: unknown): 'not-found' | 'forbidden' | '
 }
 
 export {
+  AI_REASONING_EFFORT_CUSTOM,
+  AI_REASONING_EFFORT_DEFAULT,
   aiChannelApiKeyFormSchema,
   aiChannelConfigurationFormSchema,
   aiChannelConfigurationFormValues,
@@ -533,11 +611,15 @@ export {
   aiChannelWorkspaceTabs,
   aiModelFormSchema,
   aiModelFormValues,
+  aiModelReasoningEffortLabel,
+  aiReasoningEffortOptions,
+  applyAIModelReasoningEffort,
   mapAIChannelHeaderFormError,
   mapAIModelFormError,
   isAIChannelRevisionConflict,
   isCanonicalAIChannelWorkspaceSearch,
   providerValues,
+  readAIModelReasoningEffort,
   resolveAIChannelHeaderActions,
   resolveAIModelActions,
   resolveAIChannelWorkspaceActions,

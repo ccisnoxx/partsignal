@@ -30,7 +30,7 @@ from app.schemas.geo_runs import GeoRunDataClassification
 from app.schemas.geo_runs import GeoRunErrorCode as Code
 from app.services.ai_provider import AIProvider, RawChatCompletionResult, validate_header
 
-# 只支持非指令数值配置，不能把模型生成 settings/tools/额外 messages 带进监测问题。
+# 只支持非指令数值与推理强度枚举配置，不能把模型生成 settings/tools/额外 messages 带进监测问题。
 _NUMERIC_PARAMETERS = {
     "temperature": (0, 2),
     "top_p": (0, 1),
@@ -38,6 +38,7 @@ _NUMERIC_PARAMETERS = {
     "frequency_penalty": (-2, 2),
 }
 _INTEGER_PARAMETERS = {"max_tokens", "max_completion_tokens", "seed", "n"}
+_REASONING_EFFORT_VALUES = frozenset({"none", "minimal", "low", "medium", "high", "xhigh"})
 _ANSWER: TypeAdapter[CollectedAnswer] = TypeAdapter(CollectedAnswer)
 
 
@@ -74,6 +75,9 @@ def _parameters(value: Mapping[str, object]) -> dict[str, object]:
             if key == "n" and setting != 1:
                 raise _configuration_error()
             if key == "seed" and not -(2**63) <= setting < 2**63:
+                raise _configuration_error()
+        elif key == "reasoning_effort":
+            if type(setting) is not str or setting not in _REASONING_EFFORT_VALUES:
                 raise _configuration_error()
         else:
             raise _configuration_error()

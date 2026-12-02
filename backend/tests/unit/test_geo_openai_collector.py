@@ -136,6 +136,8 @@ def test_nonpublic_input_has_no_external_authorization(classification):
         {"temperature": 10**1000},
         {"max_tokens": 0},
         {"max_tokens": 1, "max_completion_tokens": 2},
+        {"reasoning_effort": "invalid"},
+        {"reasoning_effort": 1},
     ],
 )
 def test_instruction_parameters_and_invalid_numeric_settings_fail_closed(params):
@@ -143,6 +145,18 @@ def test_instruction_parameters_and_invalid_numeric_settings_fail_closed(params)
         OpenAICompatibleGeoCollector(**configuration(make_request(), request_parameters=params))
     assert caught.value.failure.code == Code.COLLECTOR_CONFIGURATION_INVALID
     assert caught.value.failure.external_call_state == State.NOT_STARTED
+
+
+@pytest.mark.parametrize("effort", ["none", "minimal", "low", "medium", "high", "xhigh"])
+def test_valid_reasoning_effort_is_accepted_and_forwarded(effort):
+    request = make_request()
+    with running_geo_fake() as provider:
+        collector, _ = make_collector(
+            provider, request, request_parameters={"reasoning_effort": effort}
+        )
+        collected = collector.collect(request, before_send=lambda: None)
+        assert collected.answer_text
+        assert provider.state.snapshot(request.run_id)["count"] == 1
 
 
 @pytest.mark.parametrize(

@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import {
   capturePrincipalContinuation,
@@ -9,6 +9,7 @@ import {
 } from '@/app/auth/principal-epoch';
 import { RowActions } from '@/design-system/data-table/row-actions';
 import { TableShell } from '@/design-system/data-table/table-shell';
+import { InlineBanner, type BannerTone } from '@/design-system/feedback/inline-banner';
 import { FormField } from '@/design-system/forms/form-field';
 import { ErrorSummary } from '@/design-system/forms/form-layout';
 import { Badge } from '@/design-system/primitives/badge';
@@ -23,6 +24,13 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { DetailSection } from '@/design-system/workspace/detail-section';
@@ -40,10 +48,15 @@ import {
 } from './ai-channel.api';
 import { AIModelPricingButton } from './ai-model-pricing-dialog';
 import {
+  AI_REASONING_EFFORT_CUSTOM,
   aiModelFormSchema,
   aiModelFormValues,
+  aiModelReasoningEffortLabel,
+  aiReasoningEffortOptions,
+  applyAIModelReasoningEffort,
   isAIChannelRevisionConflict,
   mapAIModelFormError,
+  readAIModelReasoningEffort,
   resolveAIChannelWorkspaceActions,
   resolveAIModelActions,
   toAIModelCreate,
@@ -97,6 +110,13 @@ type TestModelIntent = {
   modelId: string;
 };
 
+type ModelStatusFeedback = {
+  detail?: string;
+  message: string;
+  title?: string;
+  tone: BannerTone;
+};
+
 function modelCommandKey(modelId: string, command: ModelCommand) {
   return `${modelId}:${command}`;
 }
@@ -121,7 +141,8 @@ function AIChannelModelsSection({
   const [testIntentError, setTestIntentError] = useState<unknown>();
   const [commandHolds, setCommandHolds] = useState<Map<string, ModelCommandHold>>(() => new Map());
   const [consumerRefreshFailure, setConsumerRefreshFailure] = useState<ConsumerRefreshFailure>();
-  const [status, setStatus] = useState('');
+  const [statusFeedback, setStatusFeedback] = useState<ModelStatusFeedback>();
+  const statusBannerRef = useRef<HTMLDivElement>(null);
   const createTrigger = useRef<HTMLButtonElement>(null);
   const discoveryTrigger = useRef<HTMLButtonElement>(null);
   const consumerRefreshEpoch = useRef(0);
@@ -238,14 +259,17 @@ function AIChannelModelsSection({
 
   function publishCanonicalModel(
     canonical: AIModel,
-    message: string,
+    feedback: ModelStatusFeedback,
     includeConsumers: boolean,
     includeLogs: boolean,
     continuation: PrincipalContinuation,
   ) {
     if (!continuation.isCurrent()) return;
     upsertCanonicalModel(canonical);
-    setStatus(message);
+    setStatusFeedback(feedback);
+    queueMicrotask(() => {
+      statusBannerRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    });
     void refreshModelConsumers(includeConsumers, includeLogs, continuation);
   }
 
@@ -332,9 +356,28 @@ function AIChannelModelsSection({
     },
     onSuccess: ({ continuation, tested }, variables) => {
       if (!continuation.isCurrent()) return;
-      publishCanonicalModel(tested, tested.test_status === 'PASSED'
-        ? '连接测试通过；模型仍保持停用，请按需手动启用。'
-        : `连接测试失败：${tested.last_test_error_summary ?? '未返回失败摘要'}`, false, false, continuation);
+      const testedAtDetail = tested.last_tested_at
+        ? `测试时间：${new Date(tested.last_tested_at).toLocaleString('zh-CN')}`
+        : undefined;
+      publishCanonicalModel(
+        tested,
+        tested.test_status === 'PASSED'
+          ? {
+            detail: testedAtDetail,
+            message: '连接测试通过；模型仍保持停用，请按需手动启用。',
+            title: `模型“${tested.display_name}”连接测试通过`,
+            tone: 'success',
+          }
+          : {
+            detail: testedAtDetail,
+            message: `连接测试失败：${tested.last_test_error_summary ?? '未返回失败摘要'}`,
+            title: `模型“${tested.display_name}”连接测试失败`,
+            tone: 'danger',
+          },
+        false,
+        false,
+        continuation,
+      );
       if (closeTestDialog(variables.intentId)) {
         setTestIntentError(undefined);
         queueMicrotask(() => {
@@ -354,7 +397,16 @@ function AIChannelModelsSection({
     },
     onSuccess: ({ continuation, updated }) => {
       if (!continuation.isCurrent()) return;
-      publishCanonicalModel(updated, updated.is_enabled ? '模型已启用' : '模型已停用', true, true, continuation);
+      publishCanonicalModel(
+        updated,
+        {
+          message: updated.is_enabled ? '模型已启用' : '模型已停用',
+          tone: 'success',
+        },
+        true,
+        true,
+        continuation,
+      );
     },
     onError: (error, variables) => {
       if (isAIChannelRevisionConflict(error)) {
@@ -371,7 +423,7 @@ function AIChannelModelsSection({
     onSuccess: ({ continuation }, model) => {
       if (!continuation.isCurrent()) return;
       removeCanonicalModel(model.id);
-      setStatus('模型已删除');
+      setStatusFeedback({ message: '模型已删除', tone: 'info' });
       void refreshModelConsumers(true, true, continuation);
     },
     onError: (error, model) => {
@@ -455,7 +507,22 @@ function AIChannelModelsSection({
         description="模型命令只使用服务端当前 revision 与 action projection；测试会触发一次真实 Provider 请求。"
         title="模型管理"
       >
-        {status && <p aria-live="polite" className="mb-3 text-sm text-text-secondary">{status}</p>}
+        {statusFeedback && (
+          <div className="mb-4" ref={statusBannerRef}>
+            <InlineBanner
+              actions={(
+                <Button onClick={() => setStatusFeedback(undefined)} size="sm" type="button" variant="outline">
+                  知道了
+                </Button>
+              )}
+              meta={statusFeedback.detail}
+              title={statusFeedback.title}
+              tone={statusFeedback.tone}
+            >
+              {statusFeedback.message}
+            </InlineBanner>
+          </div>
+        )}
         {models.isPending ? (
           <div aria-label="正在加载模型列表" className="space-y-2"><Skeleton className="h-12" /><Skeleton className="h-12" /></div>
         ) : !models.data ? (
@@ -481,11 +548,34 @@ function AIChannelModelsSection({
                       : action.disabledReason,
                   };
                 };
+                const reasoningLabel = aiModelReasoningEffortLabel(model.request_parameters);
+                const testBadge = model.test_status === 'PASSED'
+                  ? { label: '测试通过', variant: 'success' as const, dot: true }
+                  : model.test_status === 'FAILED'
+                    ? { label: '测试失败', variant: 'destructive' as const, dot: true }
+                    : { label: '未测试', variant: 'secondary' as const, dot: false };
                 return (
                   <tr id={`ai-model-${model.id}`} key={model.id} tabIndex={-1}>
-                    <td className="min-w-44" data-column-role="primary"><strong className="block break-words">{model.display_name}</strong><span className="block break-all font-mono text-xs text-text-muted">{model.model_id}</span><span className="mt-1 block text-xs text-text-secondary md:hidden">{model.workflow_stage} · {model.test_status}</span></td>
+                    <td className="min-w-44" data-column-role="primary">
+                      <strong className="block break-words">{model.display_name}</strong>
+                      <span className="block break-all font-mono text-xs text-text-muted">{model.model_id}</span>
+                      {reasoningLabel && (
+                        <span className="mt-1 inline-flex items-center rounded border border-border-subtle bg-surface-raised px-1.5 py-0.5 text-[11px] font-medium text-text-secondary">
+                          思考强度：{reasoningLabel}
+                        </span>
+                      )}
+                      <span className="mt-1 block text-xs text-text-secondary md:hidden">{model.workflow_stage} · {testBadge.label}</span>
+                    </td>
                     <td className="hidden md:table-cell" data-column-role="status">{model.workflow_stage}</td>
-                    <td className="hidden max-w-72 lg:table-cell" data-column-role="metadata"><span className="block">{model.last_tested_at ? new Date(model.last_tested_at).toLocaleString('zh-CN') : '尚未测试'}</span>{model.last_test_error_summary && <span className="block break-words text-xs text-destructive">{model.last_test_error_summary}</span>}</td>
+                    <td className="hidden max-w-72 lg:table-cell" data-column-role="metadata">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge dot={testBadge.dot} variant={testBadge.variant}>{testBadge.label}</Badge>
+                        {model.last_tested_at && (
+                          <span className="text-xs text-text-muted">{new Date(model.last_tested_at).toLocaleString('zh-CN')}</span>
+                        )}
+                      </div>
+                      {model.last_test_error_summary && <span className="mt-1 block break-words text-xs text-destructive">{model.last_test_error_summary}</span>}
+                    </td>
                     <td data-column-role="status"><Badge variant={model.is_enabled ? 'success' : 'secondary'}>{model.is_enabled ? '已启用' : '已停用'}</Badge></td>
                     <td data-column-role="actions">
                       <div className="flex items-center justify-end gap-1">
@@ -560,7 +650,10 @@ function AIChannelModelsSection({
           onSaved={(canonical, kind, continuation) => {
             publishCanonicalModel(
               canonical,
-              kind === 'create' ? '模型已创建' : '模型配置已保存',
+              {
+                message: kind === 'create' ? '模型已创建' : '模型配置已保存',
+                tone: 'success',
+              },
               kind === 'update',
               true,
               continuation,
@@ -647,6 +740,8 @@ function AIModelDialog({
 }) {
   const queryClient = useQueryClient();
   const form = useForm<AIModelFormValues>({ defaultValues: initialValues, resolver: zodResolver(aiModelFormSchema) });
+  const watchedParametersJson = useWatch({ control: form.control, name: 'requestParametersJson' });
+  const selectedReasoningEffort = readAIModelReasoningEffort(watchedParametersJson);
   const save = useMutation({
     mutationFn: (values: AIModelFormValues) => model
       ? updateAIModel(model.id, toAIModelUpdate(values, model.revision), csrfToken)
@@ -683,7 +778,40 @@ function AIModelDialog({
           {conflict && <Button onClick={() => void onReload()} type="button" variant="outline">重新加载模型列表</Button>}
           <FormField<AIModelFormValues, 'displayName'> id="ai-model-display-name" label="显示名称" name="displayName" required render={(context) => <Input {...context.field} aria-describedby={context['aria-describedby']} aria-invalid={context['aria-invalid']} autoFocus disabled={save.isPending || conflict} id={context.inputId} />} />
           <FormField<AIModelFormValues, 'modelId'> id="ai-model-id" label="Model ID" name="modelId" required render={(context) => <Input {...context.field} aria-describedby={context['aria-describedby']} aria-invalid={context['aria-invalid']} disabled={save.isPending || conflict} id={context.inputId} />} />
-          <FormField<AIModelFormValues, 'requestParametersJson'> description={'例如：{"temperature": 0.2}'} id="ai-model-parameters" label="请求参数 JSON" name="requestParametersJson" required render={(context) => <Textarea {...context.field} aria-describedby={context['aria-describedby']} aria-invalid={context['aria-invalid']} className="min-h-36 font-mono" disabled={save.isPending || conflict} id={context.inputId} spellCheck={false} />} />
+          <div className="space-y-1.5">
+            <label className="block text-[13px] font-medium text-text-primary" htmlFor="ai-model-reasoning-effort">
+              思考强度
+            </label>
+            <Select
+              disabled={save.isPending || conflict}
+              onValueChange={(next) => {
+                if (!next) return;
+                const updatedJson = applyAIModelReasoningEffort(form.getValues('requestParametersJson'), next);
+                form.setValue('requestParametersJson', updatedJson, { shouldDirty: true, shouldValidate: true });
+              }}
+              value={selectedReasoningEffort}
+            >
+              <SelectTrigger aria-label="思考强度" id="ai-model-reasoning-effort">
+                <SelectValue>
+                  {selectedReasoningEffort === AI_REASONING_EFFORT_CUSTOM
+                    ? '自定义（已在下方 JSON 指定）'
+                    : (aiReasoningEffortOptions.find((option) => option.value === selectedReasoningEffort)?.label ?? '模型默认（不指定）')}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {aiReasoningEffortOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+                {selectedReasoningEffort === AI_REASONING_EFFORT_CUSTOM && (
+                  <SelectItem value={AI_REASONING_EFFORT_CUSTOM}>自定义（已在下方 JSON 指定）</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-text-muted">
+              可选；自动同步写入请求参数中的 <code className="font-mono">reasoning_effort</code>，适用于支持推理强度的模型（非推理模型保持默认即可）。
+            </p>
+          </div>
+          <FormField<AIModelFormValues, 'requestParametersJson'> description={'例如：{"temperature": 0.2, "reasoning_effort": "medium"}'} id="ai-model-parameters" label="请求参数 JSON" name="requestParametersJson" required render={(context) => <Textarea {...context.field} aria-describedby={context['aria-describedby']} aria-invalid={context['aria-invalid']} className="min-h-36 font-mono" disabled={save.isPending || conflict} id={context.inputId} spellCheck={false} />} />
         </form></FormProvider>
         <DialogFooter><DialogClose disabled={save.isPending} render={<Button variant="outline" />}>取消</DialogClose><Button disabled={save.isPending || conflict} form="ai-model-form" type="submit">{save.isPending ? '保存中…' : '保存模型'}</Button></DialogFooter>
       </DialogContent>

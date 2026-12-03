@@ -1,84 +1,17 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { z } from 'zod';
 
-import { RouteError } from '@/design-system/workspace/route-error';
-import {
-  GeoRequestError,
-  geoObservationCorrectionContextQueryOptions,
-} from '@/domains/geo/geo.api';
-import {
-  GeoObservationCorrectionPage,
-  GeoObservationCorrectionSkeleton,
-} from '@/domains/geo/geo-observation-correction-page';
-
+/**
+ * 旧版人工观测追加更正路由已由后端永久冻结（不再提供更正上下文与写入入口）。
+ * 保留兼容路由并将旧书签/旧链接直接重定向至对应历史观测详情页。
+ */
 export const Route = createFileRoute('/_app/geo/observations/$observationId_/correct')({
-  staticData: { breadcrumb: '更正观测' },
-  head: ({ params }) => ({
-    meta: [{ title: `更正 GEO 观测 ${params.observationId} | PartSignal` }],
-  }),
   beforeLoad: ({ params }) => {
-    if (!z.uuid().safeParse(params.observationId).success) {
-      throw new Error(`GEO 观测 ID 不是有效 UUID：${params.observationId}`);
-    }
+    throw redirect({
+      to: '/geo/observations/$observationId',
+      params: { observationId: params.observationId },
+      replace: true,
+    });
   },
-  loader: async ({ context, params }) => {
-    const correction = await context.queryClient.ensureQueryData(
-      geoObservationCorrectionContextQueryOptions(params.observationId),
-    );
-    if (correction.detail.chain_tail_id !== params.observationId) {
-      throw redirect({
-        to: '/geo/observations/$observationId/correct',
-        params: { observationId: correction.detail.chain_tail_id },
-        replace: true,
-      });
-    }
-  },
-  pendingComponent: GeoObservationCorrectionPending,
-  errorComponent: ({ error, reset }) => (
-    <RouteError
-      error={error}
-      onRetry={reset}
-      title={correctionErrorTitle(error)}
-    />
-  ),
-  component: GeoObservationCorrectionRoute,
+  staticData: { breadcrumb: '历史观测详情' },
+  component: () => null,
 });
-
-function GeoObservationCorrectionPending() {
-  const { observationId } = Route.useParams();
-  return <GeoObservationCorrectionSkeleton observationId={observationId} />;
-}
-
-function GeoObservationCorrectionRoute() {
-  const { observationId } = Route.useParams();
-  const { auth } = Route.useRouteContext();
-  const navigate = Route.useNavigate();
-  return (
-    <GeoObservationCorrectionPage
-      csrfToken={auth.csrfToken}
-      observationId={observationId}
-      onCancel={(targetId) => void navigate({
-        to: '/geo/observations/$observationId',
-        params: { observationId: targetId },
-      })}
-      onCanonicalChange={(targetId) => navigate({
-        ignoreBlocker: true,
-        to: '/geo/observations/$observationId/correct',
-        params: { observationId: targetId },
-        replace: true,
-      })}
-      onCreated={(createdId) => navigate({
-        to: '/geo/observations/$observationId',
-        params: { observationId: createdId },
-      })}
-    />
-  );
-}
-
-function correctionErrorTitle(error: Error) {
-  if (!(error instanceof GeoRequestError)) return 'GEO 更正工作台发生意外错误';
-  if (error.status === 404) return '未找到可更正的 GEO 观测';
-  if (error.status === 403) return '当前账号不能更正该 GEO 观测';
-  if (error.status === 409) return 'GEO 观测当前不能进入更正工作台';
-  return 'GEO 更正工作台加载失败';
-}

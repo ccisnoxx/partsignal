@@ -31,6 +31,60 @@ export const aiConfigurationStatusLabels = {
   NEEDS_SETUP: '待配置',
 } as const satisfies Record<components['schemas']['AIChannelSummary']['configuration_status'], string>;
 
+export const aiModelWorkflowStageLabels = {
+  UNTESTED: '待测试',
+  TEST_FAILED: '待重测',
+  READY_TO_ENABLE: '待启用',
+  CHANNEL_DISABLED: '渠道已停用',
+  RUNNING: '运行中',
+} as const satisfies Record<components['schemas']['AIModelOut']['workflow_stage'], string>;
+
+export const generationJobTypeLabels = {
+  GENERATE_DRAFT: '生成初稿',
+  HUMANIZE_DRAFT: '自然化改写',
+  REGENERATE_DRAFT: '重新生成',
+} as const;
+
+export const qualityIssueSeverityLabels = {
+  BLOCKING: '阻断',
+  WARNING: '提醒',
+  INFORMATION: '提示',
+} as const;
+
+export const contentTaskPrimaryTaskLabels = {
+  CREATE_FIRST_DRAFT: '创建初稿',
+  EDIT_DRAFT: '编辑草稿',
+  WAIT_FOR_GENERATION: '等待生成完成',
+  HANDLE_GENERATION_FAILURE: '处理生成失败',
+  REVIEW_CONTENT: '审核内容',
+  REVISE_CONTENT: '修订内容',
+  START_PUBLICATION: '开始发布',
+  CONTINUE_PUBLICATION: '继续发布',
+  VIEW_PUBLISHED_RESULT: '查看发布结果',
+  VIEW_CANCELLED_TASK: '查看已取消任务',
+} as const;
+
+export const geoOptimizationRuleLabels = {
+  CONTENT_DECLINE: '内容表现下降',
+  LONG_UNMENTIONED: '长期未被提及',
+  QUESTION_COVERAGE_GAP: '问题覆盖缺口',
+} as const;
+
+export const publishedIssueKindLabels = {
+  PAGE_UNAVAILABLE: '页面不可用',
+  CONTENT_CHANGED: '内容发生变化',
+  OTHER: '其他问题',
+} as const;
+
+export const reviewActionLabels = {
+  APPROVE: '已批准',
+  REQUEST_CHANGES: '要求修订',
+  SUBMIT_REVIEW: '已提交审核',
+  approve: '已批准',
+  'request-changes': '要求修订',
+  'submit-review': '已提交审核',
+} as const;
+
 export const generationStatusLabels = {
   DRAFT: '草稿',
   PENDING: '待处理',
@@ -138,6 +192,15 @@ export const contentTaskStatusLabels = {
   OPEN: '进行中',
   COMPLETED: '已完成',
   CANCELLED: '已取消',
+  NO_DRAFT: '待创建初稿',
+  GENERATING: 'AI 生成中',
+  GENERATION_FAILED: '生成失败',
+  DRAFT: '草稿编辑中',
+  REVIEW_PENDING: '待内容审核',
+  CHANGES_REQUESTED: '待修订',
+  APPROVED: '待发布',
+  PUBLISHING: '发布中',
+  VERIFIED: '已完成',
 } as const;
 
 export const publicationStatusLabels = {

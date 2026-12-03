@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { StickyActionBar } from '@/design-system/workspace/sticky-action-bar';
 import { Timeline } from '@/design-system/workspace/timeline';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
@@ -239,12 +240,12 @@ function FactReviewWorkspaceView({
     <article className="min-w-0 space-y-4" aria-labelledby="fact-review-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">FACT REVIEW</p>
+          <p className="type-eyebrow">{pageEyebrows.factReview}</p>
           <h1 className="break-words font-mono type-page-title" id="fact-review-title">
             {workspace.product.part_number}
           </h1>
           <p className="break-words text-[13px] text-text-secondary">
-            {workspace.product.brand} · {workspace.product.category} · FactVersion v{target.fact_version.version}
+            {workspace.product.brand} · {workspace.product.category} · 事实版本 v{target.fact_version.version}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -272,7 +273,7 @@ function FactReviewWorkspaceView({
           content: (
             <div className="min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-raised px-4 py-3">
-                <h2 className="type-section-title">Fact Markdown snapshot</h2>
+                <h2 className="type-section-title">事实正文快照</h2>
                 <Badge variant="outline">只读快照</Badge>
               </div>
               <MarkdownPreview
@@ -324,7 +325,7 @@ function FactReviewContextPanel({
         <Metadata label="版本" mono value={`v${target.fact_version.version}`} />
         <Metadata label="状态" value={productFactStatusRegistry[target.fact_version.status].label} />
         <Metadata label="提交摘要" value={target.fact_version.change_summary} />
-        <Metadata label="Revision" mono value={String(target.fact_version.revision)} />
+        <Metadata label="修订号" mono value={String(target.fact_version.revision)} />
       </dl>
     </div>
   );

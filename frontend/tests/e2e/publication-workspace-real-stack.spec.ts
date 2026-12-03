@@ -199,7 +199,7 @@ test('Flow A：V2 UI 从开始发布连续完成成果、修复任务与问题�
     hasText: `已创建发布工作：${workId}`,
   })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   const publicationActionCard = page.locator('[data-workbench-count="publication_actions"]');
   await expect(publicationActionCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(publicationActionCard.getByRole('link', { name: '继续准备' })).toHaveAttribute(
@@ -251,7 +251,7 @@ test('Flow A：V2 UI 从开始发布连续完成成果、修复任务与问题�
   await expect(page.getByText('发布结果已登记，可以开始人工核验。')).toBeVisible();
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   const verificationCard = page.locator('[data-workbench-count="publication_verifications"]');
   await expect(verificationCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(verificationCard.getByRole('link', { name: '查看待核验发布' })).toHaveAttribute(
@@ -302,7 +302,7 @@ test('Flow A：V2 UI 从开始发布连续完成成果、修复任务与问题�
   if (!issueId) throw new Error('UI 登记问题后未进入合法的 Issue Workspace');
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   const contentIssueCard = page.locator('[data-workbench-count="content_issues"]');
   await expect(contentIssueCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(contentIssueCard.getByRole('link', { name: '查看内容问题' })).toHaveAttribute(

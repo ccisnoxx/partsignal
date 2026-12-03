@@ -6824,41 +6824,6 @@ paths:
           $ref: '#/components/responses/ErrorResponse'
         '400':
           $ref: '#/components/responses/ErrorResponse'
-    post:
-      tags:
-      - observation
-      operationId: createGeoObservation
-      parameters:
-      - $ref: '#/components/parameters/CsrfHeader'
-      - $ref: '#/components/parameters/RequestIdHeader'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/GeoObservationCreate'
-      responses:
-        '201':
-          description: 已追加观测
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/RequestIdResponseHeader'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeoObservation'
-        '401':
-          $ref: '#/components/responses/ErrorResponse'
-        '403':
-          $ref: '#/components/responses/ErrorResponse'
-        '404':
-          $ref: '#/components/responses/ErrorResponse'
-        '409':
-          $ref: '#/components/responses/ErrorResponse'
-        '422':
-          $ref: '#/components/responses/ErrorResponse'
-        '400':
-          $ref: '#/components/responses/ErrorResponse'
   /api/v1/geo-observations/list-items:
     get:
       tags:
@@ -7031,41 +6996,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GeoObservationDetail'
-        '401':
-          $ref: '#/components/responses/ErrorResponse'
-        '403':
-          $ref: '#/components/responses/ErrorResponse'
-        '404':
-          $ref: '#/components/responses/ErrorResponse'
-        '409':
-          $ref: '#/components/responses/ErrorResponse'
-        '422':
-          $ref: '#/components/responses/ErrorResponse'
-        '400':
-          $ref: '#/components/responses/ErrorResponse'
-  /api/v1/geo-observations/{observation_id}/correction-context:
-    get:
-      tags:
-      - observation
-      operationId: getGeoObservationCorrectionContext
-      parameters:
-      - name: observation_id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/RequestIdHeader'
-      responses:
-        '200':
-          description: Frontend V2 GEO 更正工作台上下文；一次返回只读历史与当前文章候选
-          headers:
-            X-Request-ID:
-              $ref: '#/components/headers/RequestIdResponseHeader'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/GeoObservationCorrectionContext'
         '401':
           $ref: '#/components/responses/ErrorResponse'
         '403':
@@ -26690,26 +26620,6 @@ components:
           - string
           - 'null'
           format: uuid
-    GeoArticleResultCreate:
-      type: object
-      additionalProperties: false
-      required:
-      - published_article_id
-      - discovered
-      - mentioned
-      - accuracy
-      properties:
-        published_article_id:
-          type: string
-          format: uuid
-        discovered:
-          type: boolean
-        mentioned:
-          type: boolean
-        accuracy:
-          anyOf:
-          - $ref: '#/components/schemas/AccuracyStatus'
-          - type: 'null'
     GeoArticleResult:
       type: object
       additionalProperties: false
@@ -26782,52 +26692,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GeoPublicationCandidate'
-    GeoObservationCreate:
-      type: object
-      additionalProperties: false
-      required:
-      - product_id
-      - query_topic_id
-      - search_platform
-      - search_query
-      - tested_at
-      - article_results
-      - notes
-      properties:
-        product_id:
-          type: string
-          format: uuid
-        query_topic_id:
-          type: string
-          format: uuid
-        search_platform:
-          type: string
-          minLength: 1
-          maxLength: 160
-        search_query:
-          type: string
-          minLength: 1
-        tested_at:
-          type: string
-          format: date-time
-        article_results:
-          type: array
-          minItems: 1
-          items:
-            $ref: '#/components/schemas/GeoArticleResultCreate'
-        attachment_file_ids:
-          type: array
-          uniqueItems: true
-          items:
-            type: string
-            format: uuid
-        notes:
-          type: string
-        supersedes_id:
-          type:
-          - string
-          - 'null'
-          format: uuid
     GeoOptimizationContentTaskCreate:
       type: object
       additionalProperties: false
@@ -26980,9 +26844,10 @@ components:
           const: VIEW_HISTORICAL_RECORD
         available_actions:
           type: array
+          maxItems: 0
           items:
             type: string
-            const: CORRECT
+            const: DELETE
         created_at:
           type: string
           format: date-time
@@ -27067,15 +26932,12 @@ components:
           type: string
           enum:
           - VIEW_ANALYSIS
-          - CORRECT_OBSERVATION
           - VIEW_CORRECTION_HISTORY
         available_actions:
           type: array
           items:
             type: string
-            enum:
-            - CORRECT
-            - DELETE
+            const: DELETE
         created_at:
           type: string
           format: date-time
@@ -27220,24 +27082,6 @@ components:
           minItems: 1
           items:
             $ref: '#/components/schemas/GeoObservationCorrectionHistoryItem'
-    GeoObservationCorrectionContext:
-      type: object
-      additionalProperties: false
-      required:
-      - detail
-      - correction_article_results
-      - query_topic_options
-      properties:
-        detail:
-          $ref: '#/components/schemas/ManualGeoObservationDetail'
-        correction_article_results:
-          type: array
-          items:
-            $ref: '#/components/schemas/GeoArticleResult'
-        query_topic_options:
-          type: array
-          items:
-            $ref: '#/components/schemas/GeoObservationDetailQueryTopic'
     GeoObservationDetail:
       oneOf:
       - $ref: '#/components/schemas/LegacyGeoObservationDetail'
@@ -27368,9 +27212,7 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum:
-            - CORRECT
-            - DELETE
+            const: DELETE
     GeoObservationListPage:
       type: object
       additionalProperties: false

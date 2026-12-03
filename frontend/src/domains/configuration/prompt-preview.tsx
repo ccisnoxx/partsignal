@@ -269,7 +269,7 @@ function PromptPreview({
     <section aria-labelledby="prompt-preview-title" className="space-y-4 border-b border-border-subtle p-4">
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="type-section-title" id="prompt-preview-title">Prompt Preview</h2>
+          <h2 className="type-section-title" id="prompt-preview-title">提示词预览</h2>
           <Badge variant="warning">真实首稿</Badge>
         </div>
         <p className="text-sm text-text-secondary">

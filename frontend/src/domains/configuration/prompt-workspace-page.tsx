@@ -239,7 +239,7 @@ function PromptWorkspacePage({
       {list.data && list.error && (
         <Notice
           actionLabel="重试刷新"
-          message={`刷新 Prompt Library 失败，已保留当前列表：${errorMessage(list.error)}`}
+          message={`刷新提示词模板库失败，已保留当前列表：${errorMessage(list.error)}`}
           onAction={() => void list.refetch()}
         />
       )}
@@ -362,7 +362,7 @@ function PromptLibrary({
   return (
     <section className="space-y-4 p-4">
       <div className="space-y-1">
-        <h2 className="type-section-title">Prompt Library</h2>
+        <h2 className="type-section-title">提示词模板库</h2>
         <p className="text-sm text-text-muted">按名称过滤已加载的完整模板集合。</p>
       </div>
       <Input
@@ -884,7 +884,7 @@ function DeletePromptDialog({
 function EditorEmpty() {
   return (
     <div className="flex min-h-[32rem] items-center justify-center p-6 text-center text-text-muted">
-      从 Prompt Library 选择一项，或新建 Prompt。
+      从提示词模板库选择一项，或新建 Prompt。
     </div>
   );
 }

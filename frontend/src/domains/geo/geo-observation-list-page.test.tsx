@@ -75,7 +75,7 @@ const observation = {
     display_name: admin.display_name,
   },
   observed_at: '2026-08-12T08:00:00Z',
-  available_actions: ['CORRECT', 'DELETE'],
+  available_actions: ['DELETE'],
 } satisfies GeoObservationListItem;
 
 function page(items: GeoObservationListItem[], total = items.length): GeoObservationListPage {
@@ -128,11 +128,8 @@ describe('GeoObservationListPage', () => {
     expect(screen.getByText('准确 1/1（2 未评估）')).toBeInTheDocument();
     expect(screen.queryByText('查看详情')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: `更多操作：${observation.query_text}` }));
-    expect(await screen.findByRole('menuitem', { name: '更正' })).toHaveAttribute(
-      'href',
-      `/geo/observations/${observation.id}/correct`,
-    );
-    expect(screen.getByRole('menuitem', { name: '删除' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '更正' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: '删除' })).toBeInTheDocument();
     expect(get).toHaveBeenCalledOnce();
   });
 
@@ -192,9 +189,8 @@ describe('GeoObservationListPage', () => {
     );
     expect(screen.getByRole('link', { name: observation.query_text })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: `更多操作：${observation.query_text}` }));
-    expect(await screen.findByRole('menuitem', { name: /更正/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('menuitem', { name: /更正/ })).not.toHaveAttribute('href');
-    expect(screen.getByRole('menuitem', { name: /删除/ })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByRole('menuitem', { name: /更正/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: /删除/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('删除 Dialog 单次发送 CSRF、成功刷新并把焦点返回 overflow', async () => {
@@ -234,10 +230,6 @@ describe('GeoObservationListPage', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: geoKeys.lists() });
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: geoKeys.details(),
-      refetchType: 'none',
-    });
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: geoKeys.correctionContexts(),
       refetchType: 'none',
     });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: geoKeys.insights() });

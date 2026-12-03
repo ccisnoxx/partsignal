@@ -74,6 +74,7 @@ def main() -> None:
                     values.update(
                         APP_ENV="production",
                         CONTENT_GENERATOR="openai-compatible",
+                        CORS_ALLOWED_ORIGINS="https://geo.example.com",
                         SESSION_SECRET="synthetic-production-session-secret-32-bytes",
                         AI_CREDENTIAL_ENCRYPTION_KEY=base64.b64encode(bytes(range(32))).decode(),
                         AI_ALLOW_LOCAL_HTTP="false",
@@ -131,7 +132,9 @@ def main() -> None:
                     assert "生产环境禁止 GEO_BROWSER_COLLECTION_ENABLED=true" in started.stderr
                     continue
                 if started.returncode:
-                    raise AssertionError(f"入口启动或 no-egress 检查失败：{environment}/{scenario}")
+                    raise AssertionError(
+                        f"入口启动或 no-egress 检查失败：{environment}/{scenario}\n{started.stderr}"
+                    )
                 assert json.loads(started.stdout) == expected
                 # 默认 Compose 不加载实验 overlay，任何 profile 也不能恢复 Browser 服务。
                 for profiles in ([], ["--profile", "geo-browser"], ["--profile", "*"]):

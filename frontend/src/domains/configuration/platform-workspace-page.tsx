@@ -8,6 +8,7 @@ import {
   type PrincipalContinuation,
 } from '@/app/auth/principal-epoch';
 import { RowActions } from '@/design-system/data-table/row-actions';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { TableShell } from '@/design-system/data-table/table-shell';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
@@ -354,7 +355,7 @@ function PlatformWorkspaceHeader({
     <header className="grid min-w-0 gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start">
       <PlatformLogoImage logo={profile.logo} name={profile.name} />
       <div className="min-w-0 space-y-2">
-        <p className="type-eyebrow">PLATFORM WORKSPACE</p>
+        <p className="type-eyebrow">{pageEyebrows.platformWorkspace}</p>
         <h1 className="break-words type-page-title" id="platform-workspace-title">{profile.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.tone}>{status.label}</Badge>
@@ -557,7 +558,7 @@ function PlatformOverviewSection({
               />
               <FormField<PlatformOverviewFormValues, 'websiteUrl'>
                 id="platform-website-url"
-                label="Website URL"
+                label="官网地址"
                 name="websiteUrl"
                 render={(context) => (
                   <Input {...context.field} aria-describedby={context['aria-describedby']} aria-invalid={context['aria-invalid']} disabled={update.isPending || reloading} id={context.inputId} inputMode="url" placeholder="https://example.com" />
@@ -567,7 +568,7 @@ function PlatformOverviewSection({
                 className="sm:col-span-2"
                 description="每行一个主机名，不包含协议、路径、端口或通配符；最终规范化由服务端负责。"
                 id="platform-allowed-domains"
-                label="Allowed Domains"
+                label="允许域名"
                 name="allowedDomains"
                 required
                 render={(context) => (
@@ -617,11 +618,11 @@ function PlatformOverviewReadOnly({ detail }: { detail: PlatformProfileDetail })
       <DetailSection title="平台身份" description="当前账号可读取平台事实，但没有管理动作。">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Metadata label="名称" value={profile.name} />
-          <Metadata label="Slug" mono value={profile.slug} />
+          <Metadata label="标识（Slug）" mono value={profile.slug} />
           <Metadata label="类型" value={profile.platform_type?.name ?? '未归类'} />
-          <Metadata label="Website URL" value={profile.website_url ? <a className="text-primary underline" href={profile.website_url}>{profile.website_url}</a> : '未配置'} />
-          <Metadata label="Allowed Domains" value={profile.allowed_domains.join('、')} />
-          <Metadata label="Logo" value={profile.logo ? profile.logo.source : '未配置'} />
+          <Metadata label="官网地址" value={profile.website_url ? <a className="text-primary underline" href={profile.website_url}>{profile.website_url}</a> : '未配置'} />
+          <Metadata label="允许域名" value={profile.allowed_domains.join('、')} />
+          <Metadata label="图标" value={profile.logo ? profile.logo.source : '未配置'} />
         </dl>
       </DetailSection>
       <DetailSection title="业务摘要"><PlatformSummaryGrid detail={detail} /></DetailSection>
@@ -1479,9 +1480,9 @@ function PlatformGenerationSection({
         )}
       </div>
       <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Metadata label="当前 Prompt" value={detail.profile.platform_prompt?.name ?? '未绑定'} />
-        <Metadata label="Prompt revision" mono value={String(detail.profile.platform_prompt?.revision ?? '—')} />
-        <Metadata label="Prompt 更新时间" value={<PlatformTime value={detail.profile.platform_prompt?.updated_at ?? null} />} />
+        <Metadata label="当前提示词模板" value={detail.profile.platform_prompt?.name ?? '未绑定'} />
+        <Metadata label="提示词修订号" mono value={String(detail.profile.platform_prompt?.revision ?? '—')} />
+        <Metadata label="提示词更新时间" value={<PlatformTime value={detail.profile.platform_prompt?.updated_at ?? null} />} />
       </dl>
 
       {!canUpdate ? (
@@ -1526,13 +1527,13 @@ function PlatformGenerationSection({
 function PlatformSummaryGrid({ detail }: { detail: PlatformProfileDetail }) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Metadata label="Readiness" value={readinessRegistry[detail.profile.readiness_status].label} />
+      <Metadata label="就绪状态" value={readinessRegistry[detail.profile.readiness_status].label} />
       <Metadata label="发布账号" value={`${detail.account_summary.enabled}/${detail.account_summary.total} 个可用`} />
       <Metadata label="近 30 天业务引用" value={String(detail.reference_summary.recent_30_days)} />
       <Metadata label="全部业务引用" value={String(detail.reference_summary.all_time)} />
-      <Metadata label="Prompt" value={detail.profile.platform_prompt?.name ?? '未绑定'} />
-      <Metadata label="Revision" mono value={String(detail.profile.revision)} />
-      <Metadata label="Updated time" value={<PlatformTime value={detail.profile.updated_at} />} />
+      <Metadata label="提示词模板" value={detail.profile.platform_prompt?.name ?? '未绑定'} />
+      <Metadata label="修订号" mono value={String(detail.profile.revision)} />
+      <Metadata label="更新时间" value={<PlatformTime value={detail.profile.updated_at} />} />
       <Metadata label="摘要时点" value={<PlatformTime value={detail.reference_summary.as_of} />} />
     </dl>
   );

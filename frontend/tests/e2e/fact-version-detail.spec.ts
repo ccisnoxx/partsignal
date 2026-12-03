@@ -37,7 +37,7 @@ test('从 Product Detail 以键盘进入只读详情，refresh 保持单一 Fact
   await versionLink.press('Enter');
   await expect(page).toHaveURL(detailPath);
   await expect(page.locator('#main-content')).toBeFocused();
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
   await expect(page.getByLabel('事实版本 v2 Markdown 快照')).toContainText('工作电压：5V');
   await expect(page.getByLabel('事实版本 v2 Markdown 快照')).not.toContainText('不得执行');
   await expect(page.getByText('只读 · 不可变快照')).toBeVisible();
@@ -50,7 +50,7 @@ test('从 Product Detail 以键盘进入只读详情，refresh 保持单一 Fact
   expect(productsApi.factReviewRequests).toHaveLength(0);
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
   expect(productsApi.factVersionRequests).toHaveLength(2);
 
   const widths = testInfo.project.name === 'foundation-mobile' ? [375, 768] : [1024, 1440];
@@ -68,7 +68,7 @@ test('direct navigation 展示 approved、pending、changes requested，并保�
   productsApi.setFactVersion(approved);
   await page.goto(detailPath);
 
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
   await expect(page.getByText('事实版本已批准')).toBeVisible();
   await expect(page.getByText('审批人', { exact: true })).toBeVisible();
 
@@ -133,7 +133,7 @@ test('覆盖 loading、404、403、通用错误与 retry', async ({ page, produc
   await page.goto(detailPath);
   await expect(page.getByRole('heading', { name: '正在加载事实版本' })).toBeVisible();
   productsApi.releaseFactVersionLoading();
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
 
   productsApi.setFactVersionMode('not-found');
   await page.reload();
@@ -152,5 +152,5 @@ test('覆盖 loading、404、403、通用错误与 retry', async ({ page, produc
 
   productsApi.setFactVersionMode('success');
   await page.getByRole('button', { name: '重试' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
 });

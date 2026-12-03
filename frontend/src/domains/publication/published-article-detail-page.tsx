@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { lookupStatusLabel, pageEyebrows, reviewActionLabels } from '@/shared/ui-copy';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline, type TimelineItem } from '@/design-system/workspace/timeline';
 import type { components } from '@/shared/api/generated/schema';
@@ -131,7 +132,7 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
     <article aria-labelledby="published-article-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">PUBLISHED SNAPSHOT</p>
+          <p className="type-eyebrow">{pageEyebrows.publishedSnapshot}</p>
           <h1 className="break-words type-page-title" id="published-article-title" ref={titleRef} tabIndex={-1}>{article.actual_title}</h1>
           <p className="text-[13px] text-text-secondary">首次成功核验形成的只读发布成果；发布结果、来源正文与核验快照均不可原地修改。</p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -157,12 +158,12 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
       </header>
 
       <div className="min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
-        <DetailSection description="平台与账号文本来自发布工作完成时冻结的 snapshot。" title="发布成果">
+        <DetailSection description="平台与账号信息来自发布工作完成时的冻结快照。" title="发布成果">
           <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Metadata label="PublishedArticle ID" mono value={article.id} />
-            <Metadata label="PublicationWork ID" mono value={article.id} />
+            <Metadata label="发布成果 ID" mono value={article.id} />
+            <Metadata label="发布工作 ID" mono value={article.id} />
             <Metadata label="公开域名" value={publishedArticleUrlDomain(article.final_url)} />
-            <Metadata className="sm:col-span-2 lg:col-span-3" label="Final URL" value={(
+            <Metadata className="sm:col-span-2 lg:col-span-3" label="发布链接" value={(
               <a className="break-all text-link hover:underline" href={article.final_url} rel="noreferrer" target="_blank">
                 {article.final_url}
               </a>
@@ -176,7 +177,7 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
           </dl>
         </DetailSection>
 
-        <DetailSection description="来源 ContentVersion 的 canonical Markdown payload，只可阅读。" title="来源内容快照">
+        <DetailSection description="来源内容版本的只读 Markdown 正文快照。" title="来源内容快照">
           <div className="space-y-4">
             <div>
               <h3 className="font-heading text-lg font-semibold">{content.title}</h3>
@@ -186,14 +187,14 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
               </div>
             </div>
             <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-              <Metadata label="Content Version" value={(
+              <Metadata label="内容版本" value={(
                 <a className="text-link hover:underline" href={`/content/versions/${content.id}`}>v{content.version}</a>
               )} />
-              <Metadata label="所属 Content Task" value={(
+              <Metadata label="所属内容任务" value={(
                 <a className="break-all text-link hover:underline" href={`/content/tasks/${content.task_id}`}>{content.task_id}</a>
               )} />
-              <Metadata label="对应 Fact Version" value={(
-                <a className="text-link hover:underline" href={`/products/${fact.product_id}/facts/versions/${fact.id}`}>FactVersion v{fact.version}</a>
+              <Metadata label="对应事实版本" value={(
+                <a className="text-link hover:underline" href={`/products/${fact.product_id}/facts/versions/${fact.id}`}>事实版本 v{fact.version}</a>
               )} />
               <Metadata className="sm:col-span-2 lg:col-span-3" label="内容哈希" mono value={content.content_hash} />
               <Metadata label="来源" value={content.source_type === 'AI' ? 'AI 生成' : '人工创作'} />
@@ -207,33 +208,35 @@ function PublishedArticleDetailView({ article, csrfToken, onIssueOpened, onReloa
           </div>
         </DetailSection>
 
-        <DetailSection description="PublishedArticle 固定指向首次 PASSED verification。" title="首次成功核验快照">
+        <DetailSection description="发布成果固定指向首次核验通过的快照。" title="首次成功核验快照">
           <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
             <Metadata label="结果" value="通过" />
-            <Metadata label="Verification ID" mono value={article.verification.id} />
+            <Metadata label="核验记录 ID" mono value={article.verification.id} />
             <Metadata label="核验人 ID" mono value={article.verification.actor_id} />
-            <Metadata label="标题 snapshot" value={article.verification.actual_title_snapshot} />
-            <Metadata label="发布时间 snapshot" value={<Time value={article.verification.published_at_snapshot} />} />
+            <Metadata label="标题快照" value={article.verification.actual_title_snapshot} />
+            <Metadata label="发布时间快照" value={<Time value={article.verification.published_at_snapshot} />} />
             <Metadata label="核验时间" value={<Time value={article.verification.created_at} />} />
-            <Metadata className="sm:col-span-2 lg:col-span-3" label="URL snapshot" value={article.verification.final_url_snapshot} />
+            <Metadata className="sm:col-span-2 lg:col-span-3" label="链接快照" value={article.verification.final_url_snapshot} />
             <Metadata className="sm:col-span-2 lg:col-span-3" label="核验说明" value={article.verification.comment || '未填写'} />
           </dl>
         </DetailSection>
 
-        <DetailSection description="展示来源版本身份、生成步骤与该版本审核结论。" title="来源与 lineage">
+        <DetailSection description="展示来源版本身份、生成步骤与该版本审核结论。" title="来源与谱系">
           <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Metadata label="基于 Content Version" mono value={content.based_on_id ?? '未记录'} />
-            <Metadata label="来源 Job" mono value={content.source_job_id ?? '未记录'} />
-            <Metadata label="Fact Version ID" mono value={content.fact_version_id} />
+            <Metadata label="基于内容版本" mono value={content.based_on_id ?? '未记录'} />
+            <Metadata label="来源作业" mono value={content.source_job_id ?? '未记录'} />
+            <Metadata label="事实版本 ID" mono value={content.fact_version_id} />
           </dl>
           <GenerationLineage lineage={article.source_content.generation_lineage} />
           <p className="mt-4 text-sm text-text-secondary">
-            审核结论：{article.source_content.review_result?.action ?? '未记录'}
+            审核结论：{article.source_content.review_result?.action
+              ? lookupStatusLabel(reviewActionLabels, article.source_content.review_result.action)
+              : '未记录'}
             {article.source_content.review_result?.comment ? ` · ${article.source_content.review_result.comment}` : ''}
           </p>
         </DetailSection>
 
-        <DetailSection description="按服务端固定顺序展示 PublicationWork 追加式事件。" title="发布事件时间线">
+        <DetailSection description="按服务端固定顺序展示发布工作的追加式事件。" title="发布事件时间线">
           <Timeline emptyMessage="没有发布事件。" items={eventItems} />
         </DetailSection>
 

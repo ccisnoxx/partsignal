@@ -19,15 +19,10 @@ import {
   type QueryTopicSearch,
   type QueryTopicUpdate,
 } from './query-topic-list.model';
-import {
-  assertGeoObservationCorrectionContext,
-  assertGeoObservationDetail,
-} from './geo-observation-detail.model';
+import { assertGeoObservationDetail } from './geo-observation-detail.model';
 
 type ErrorDetail = components['schemas']['ErrorDetail'];
 type ErrorEnvelope = components['schemas']['ErrorEnvelope'];
-type GeoObservationCreate = components['schemas']['GeoObservationCreate'];
-type UploadIntentCreate = components['schemas']['UploadIntentCreate'];
 type GeoOptimizationContentTaskCreate = components['schemas']['GeoOptimizationContentTaskCreate'];
 
 class GeoRequestError extends Error {
@@ -52,18 +47,11 @@ const geoKeys = {
   detail: (observationId: string) => (
     ['geo', 'observations', 'detail', observationId.toLowerCase()] as const
   ),
-  correctionContexts: () => ['geo', 'observations', 'correction-context'] as const,
-  correctionContext: (observationId: string) => (
-    ['geo', 'observations', 'correction-context', observationId.toLowerCase()] as const
-  ),
   topics: () => ['geo', 'query-topics'] as const,
   topicOptions: () => ['geo', 'query-topics', 'options'] as const,
   topicLists: () => ['geo', 'query-topics', 'list'] as const,
   topicList: (params: ReturnType<typeof queryTopicSearchToApiParams>) => (
     ['geo', 'query-topics', 'list', params] as const
-  ),
-  publicationCandidates: (productId: string) => (
-    ['geo', 'observation-publications', productId] as const
   ),
 };
 
@@ -82,24 +70,6 @@ function geoInsightsQueryOptions(search: GeoInsightSearch) {
     retry: false,
     retryOnMount: false,
     staleTime: 30_000,
-  });
-}
-
-function geoObservationCorrectionContextQueryOptions(observationId: string) {
-  return queryOptions({
-    queryKey: geoKeys.correctionContext(observationId),
-    queryFn: async () => {
-      const result = await api.GET(
-        '/api/v1/geo-observations/{observation_id}/correction-context',
-        { params: { path: { observation_id: observationId } } },
-      );
-      if (!result.data) throw geoRequestError('读取 GEO 更正上下文', result);
-      return assertGeoObservationCorrectionContext(result.data, observationId);
-    },
-    refetchOnWindowFocus: 'always',
-    retry: false,
-    retryOnMount: false,
-    staleTime: 0,
   });
 }
 
@@ -212,33 +182,6 @@ async function deleteQueryTopic(
   throw geoRequestError('删除 Query Topic', result);
 }
 
-function geoPublicationCandidatesQueryOptions(productId: string) {
-  return queryOptions({
-    queryKey: geoKeys.publicationCandidates(productId),
-    queryFn: async () => {
-      const result = await api.GET('/api/v1/geo-observation-publications', {
-        params: { query: { product_id: productId } },
-      });
-      if (!result.data) throw geoRequestError('读取产品 Published Article 候选', result);
-      return result.data;
-    },
-    enabled: productId.length > 0,
-    refetchOnWindowFocus: 'always',
-    retry: false,
-    retryOnMount: false,
-    staleTime: 0,
-  });
-}
-
-async function createGeoObservation(body: GeoObservationCreate, csrfToken: string | null) {
-  const result = await api.POST('/api/v1/geo-observations', {
-    body,
-    params: { header: { 'X-CSRF-Token': requireCsrfToken(csrfToken, '创建 GEO 观测') } },
-  });
-  if (result.data) return result.data;
-  throw geoRequestError('创建 GEO 观测', result);
-}
-
 async function createGeoOptimizationContentTask(
   body: GeoOptimizationContentTaskCreate,
   csrfToken: string | null,
@@ -309,40 +252,6 @@ function mapGeoOptimizationError(error: unknown): GeoOptimizationErrorMapping {
   };
 }
 
-async function createGeoFileUploadIntent(
-  body: UploadIntentCreate,
-  csrfToken: string | null,
-) {
-  const result = await api.POST('/api/v1/files/upload-intents', {
-    body,
-    params: { header: { 'X-CSRF-Token': requireCsrfToken(csrfToken, '上传 GEO 证据') } },
-  });
-  if (result.data) return result.data;
-  throw geoRequestError('创建 GEO 证据上传意图', result);
-}
-
-async function completeGeoFileUpload(fileId: string, csrfToken: string | null) {
-  const result = await api.POST('/api/v1/files/{file_id}/complete', {
-    params: {
-      path: { file_id: fileId },
-      header: { 'X-CSRF-Token': requireCsrfToken(csrfToken, '确认 GEO 证据上传') },
-    },
-  });
-  if (result.data) return result.data;
-  throw geoRequestError('确认 GEO 证据上传', result);
-}
-
-async function abortGeoFileUpload(fileId: string, csrfToken: string | null) {
-  const result = await api.POST('/api/v1/files/{file_id}/abort', {
-    params: {
-      path: { file_id: fileId },
-      header: { 'X-CSRF-Token': requireCsrfToken(csrfToken, '中止 GEO 证据上传') },
-    },
-  });
-  if (result.data) return result.data;
-  throw geoRequestError('中止 GEO 证据上传', result);
-}
-
 async function deleteGeoObservation(observationId: string, csrfToken: string | null) {
   if (!csrfToken) throw new GeoRequestError('缺少会话安全令牌，无法删除 GEO 观测');
   const result = await api.DELETE('/api/v1/geo-observations/{observation_id}', {
@@ -393,10 +302,6 @@ function isErrorEnvelope(value: unknown): value is ErrorEnvelope {
 }
 
 export {
-  abortGeoFileUpload,
-  completeGeoFileUpload,
-  createGeoFileUploadIntent,
-  createGeoObservation,
   createGeoOptimizationContentTask,
   createQueryTopic,
   deleteQueryTopic,
@@ -404,10 +309,8 @@ export {
   GeoRequestError,
   geoKeys,
   geoInsightsQueryOptions,
-  geoObservationCorrectionContextQueryOptions,
   geoObservationDetailQueryOptions,
   geoObservationListQueryOptions,
-  geoPublicationCandidatesQueryOptions,
   queryTopicsQueryOptions,
   queryTopicListQueryOptions,
   mapGeoOptimizationError,

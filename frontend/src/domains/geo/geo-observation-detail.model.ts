@@ -1,10 +1,17 @@
 import type { components } from '@/shared/api/generated/schema';
 
 type GeoObservationDetail = components['schemas']['GeoObservationDetail'];
-type GeoObservationCorrectionContext = components['schemas']['GeoObservationCorrectionContext'];
 type LegacyGeoObservationDetail = components['schemas']['LegacyGeoObservationDetail'];
 type ManualGeoObservationDetail = components['schemas']['ManualGeoObservationDetail'];
 type ManualHistoryItem = components['schemas']['GeoObservationCorrectionHistoryItem'];
+type GeoObservationWorkflowStage =
+  | components['schemas']['LegacyGeoObservation']['workflow_stage']
+  | components['schemas']['ManualGeoObservation']['workflow_stage'];
+type GeoObservationPrimaryTask =
+  | components['schemas']['LegacyGeoObservation']['primary_task']
+  | components['schemas']['ManualGeoObservation']['primary_task'];
+type GeoObservationAction = components['schemas']['ManualGeoObservation']['available_actions'][number];
+type CitationSourceType = components['schemas']['CitationSourceType'];
 
 const accuracyLabels = {
   ACCURATE: '准确',
@@ -18,6 +25,29 @@ const recommendationLabels = {
   CANDIDATE: '候选',
   RECOMMENDED: '已推荐',
 } as const;
+
+const workflowStageLabels: Record<GeoObservationWorkflowStage, string> = {
+  LEGACY: '历史归档',
+  READY: '已完成',
+  INCOMPLETE: '历史不完整',
+  SUPERSEDED: '已被更正替代',
+};
+
+const primaryTaskLabels: Record<GeoObservationPrimaryTask, string> = {
+  VIEW_HISTORICAL_RECORD: '查看历史记录',
+  VIEW_ANALYSIS: '查看监测结果',
+  VIEW_CORRECTION_HISTORY: '查看更正历史',
+};
+
+const actionLabels: Record<GeoObservationAction, string> = {
+  DELETE: '删除',
+};
+
+const citationSourceTypeLabels: Record<CitationSourceType, string> = {
+  OFFICIAL: '官方来源',
+  EXTERNAL_COMPANY: '外部企业来源',
+  OTHER: '其他来源',
+};
 
 function sameUuid(left: string, right: string) {
   return left.toLowerCase() === right.toLowerCase();
@@ -67,35 +97,7 @@ function assertGeoObservationDetail(
     }
   });
 
-  const tail = history.at(-1)?.observation;
-  if (
-    tail?.primary_task === 'CORRECT_OBSERVATION'
-    && !tail.available_actions.includes('CORRECT')
-  ) {
-    throw contractMismatch('服务端 primary task 缺少对应动作资格');
-  }
   return detail;
-}
-
-function assertGeoObservationCorrectionContext(
-  context: GeoObservationCorrectionContext,
-  requestedId: string,
-): GeoObservationCorrectionContext {
-  assertGeoObservationDetail(context.detail, requestedId);
-  const tail = tailManualHistory(context.detail);
-  const articleIds = context.correction_article_results.map(
-    (item) => item.published_article_id,
-  );
-  const topicIds = context.query_topic_options.map((item) => item.id);
-  if (
-    !tail.observation.available_actions.includes('CORRECT')
-    || new Set(articleIds).size !== articleIds.length
-    || new Set(topicIds).size !== topicIds.length
-    || (tail.query_topic !== null && context.query_topic_options.length > 0)
-  ) {
-    throw contractMismatch('更正上下文的动作、候选或 Query Topic 选项不一致');
-  }
-  return context;
 }
 
 function selectedManualHistory(detail: ManualGeoObservationDetail): ManualHistoryItem {
@@ -126,24 +128,31 @@ function formatAccuracy(value: keyof typeof accuracyLabels | null) {
   return value === null ? '未判断' : accuracyLabels[value];
 }
 
+function formatAvailableActions(actions: readonly GeoObservationAction[]) {
+  return actions.length ? actions.map((action) => actionLabels[action]).join(' · ') : '无';
+}
+
 function contractMismatch(reason: string) {
-  return new Error(`GEO Observation Detail 响应合同不一致：${reason}`);
+  return new Error(`历史观测详情响应合同不一致：${reason}`);
 }
 
 export {
   accuracyLabels,
-  assertGeoObservationCorrectionContext,
+  actionLabels,
   assertGeoObservationDetail,
+  citationSourceTypeLabels,
   formatAccuracy,
+  formatAvailableActions,
   formatBoolean,
   formatObservationTime,
+  primaryTaskLabels,
   recommendationLabels,
   selectedManualHistory,
   tailManualHistory,
+  workflowStageLabels,
 };
 export type {
   GeoObservationDetail,
-  GeoObservationCorrectionContext,
   LegacyGeoObservationDetail,
   ManualGeoObservationDetail,
   ManualHistoryItem,

@@ -24,6 +24,7 @@ import {
 } from '@/design-system/primitives/dialog';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { StickyActionBar } from '@/design-system/workspace/sticky-action-bar';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Timeline } from '@/design-system/workspace/timeline';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
 import type { components } from '@/shared/api/generated/schema';
@@ -232,7 +233,7 @@ function ContentReviewWorkspace({
     <article className="min-w-0 space-y-4" aria-labelledby="content-review-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">CONTENT REVIEW</p>
+          <p className="type-eyebrow">{pageEyebrows.contentReview}</p>
           <h1 className="break-words type-page-title" id="content-review-title">
             {context.content.title}
           </h1>
@@ -306,7 +307,7 @@ function ContentReviewContextPanel({ context }: { context: ContentReviewContext 
         <Metadata label="内容版本" mono value={`v${context.content.version}`} />
         <Metadata label="来源" value={context.content.source_type === 'AI' ? 'AI' : '人工'} />
         <Metadata label="状态" value={contentVersionStatusRegistry[context.content.status].label} />
-        <Metadata label="Revision" mono value={String(context.content.revision)} />
+        <Metadata label="修订号" mono value={String(context.content.revision)} />
         <Metadata label="事实版本" mono value={`v${context.fact_version.version}`} />
         <Metadata label="平台配置" mono value={context.task.platform_profile_id ?? '未绑定'} />
       </dl>

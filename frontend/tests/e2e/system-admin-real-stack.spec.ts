@@ -403,7 +403,7 @@ test('当前管理员自降权与自停用通过同一 BrowserContext principal 
   try {
     await login(owner, context, 'admin', adminPassword);
     await expect(owner).toHaveURL('/');
-    await expect(owner.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(owner.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     const seedAdmin = await readJson<User>(
       await context.request.get(apiUrl('/api/v1/auth/me')),
@@ -1094,7 +1094,7 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
     await engineerPage.getByRole('button', { name: '确认修改' }).click();
     expect((await changeResponsePromise).status(), '首次改密应成功').toBe(204);
     await expect(engineerPage).toHaveURL('/');
-    await expect(engineerPage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(engineerPage.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     const engineerUser = await readJson<User>(
       await engineerContext.request.get(apiUrl('/api/v1/auth/me')),
@@ -1211,7 +1211,7 @@ test('System Admin 真实栈完成用户、权限、会话与审计闭环', asyn
     await engineerPage.getByRole('button', { name: '确认修改' }).click();
     expect((await recoveredChangePromise).status(), '重置后强制改密应成功').toBe(204);
     await expect(engineerPage).toHaveURL('/');
-    await expect(engineerPage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(engineerPage.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     const recoveredEngineer = await readJson<User>(
       await engineerContext.request.get(apiUrl('/api/v1/auth/me')),

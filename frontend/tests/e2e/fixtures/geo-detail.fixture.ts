@@ -69,7 +69,7 @@ function manualNode(
       is_current: tail,
       workflow_stage: tail ? 'READY' : 'SUPERSEDED',
       primary_task: tail ? 'VIEW_ANALYSIS' : 'VIEW_CORRECTION_HISTORY',
-      available_actions: tail ? ['CORRECT', 'DELETE'] : [],
+      available_actions: tail ? ['DELETE'] : [],
       created_at: `2026-08-${10 + index}T08:01:00Z`,
     },
     query_topic: {

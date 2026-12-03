@@ -13,9 +13,9 @@ test('五列只消费服务端动作，primary 携带 canonical handoff，引用
   await blockedRow.getByText(blockedTopic.variants[0]).scrollIntoViewIfNeeded();
   await expect(blockedRow.getByText(blockedTopic.variants[0])).toBeVisible();
   await expect(blockedRow.getByText('+1')).toBeVisible();
-  await expect(page.getByText('Content Task 2')).toBeVisible();
-  await expect(page.getByText('GEO Optimization 1')).toBeVisible();
-  await expect(page.getByText('Observation 3')).toBeVisible();
+  await expect(page.getByText('内容任务 2')).toBeVisible();
+  await expect(page.getByText('GEO 优化 1')).toBeVisible();
+  await expect(page.getByText('历史观测 3')).toBeVisible();
   await expect(blockedRow.getByRole('link', { name: '开始观测' })).toHaveAttribute(
     'href',
     '/geo/today',

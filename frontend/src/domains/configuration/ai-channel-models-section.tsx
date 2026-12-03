@@ -35,6 +35,7 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Textarea } from '@/design-system/primitives/textarea';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import type { components } from '@/shared/api/generated/schema';
+import { aiModelWorkflowStageLabels } from '@/shared/ui-copy';
 import {
   aiChannelDetailQueryOptions,
   aiChannelKeys,
@@ -564,9 +565,13 @@ function AIChannelModelsSection({
                           思考强度：{reasoningLabel}
                         </span>
                       )}
-                      <span className="mt-1 block text-xs text-text-secondary md:hidden">{model.workflow_stage} · {testBadge.label}</span>
+                      <span className="mt-1 block text-xs text-text-secondary md:hidden">
+                        {aiModelWorkflowStageLabels[model.workflow_stage]} · {testBadge.label}
+                      </span>
                     </td>
-                    <td className="hidden md:table-cell" data-column-role="status">{model.workflow_stage}</td>
+                    <td className="hidden md:table-cell" data-column-role="status">
+                      {aiModelWorkflowStageLabels[model.workflow_stage]}
+                    </td>
                     <td className="hidden max-w-72 lg:table-cell" data-column-role="metadata">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge dot={testBadge.dot} variant={testBadge.variant}>{testBadge.label}</Badge>

@@ -8,6 +8,7 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline, type TimelineItem } from '@/design-system/workspace/timeline';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
 import {
   factVersionQueryOptions,
   ProductRequestError,
@@ -72,9 +73,9 @@ function FactVersionDetailView({
     <article aria-labelledby="fact-version-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">FACT VERSION SNAPSHOT</p>
+          <p className="type-eyebrow">{pageEyebrows.factVersionSnapshot}</p>
           <h1 className="break-words font-mono type-page-title" id="fact-version-title">
-            FactVersion v{version.version}
+            事实版本 v{version.version}
           </h1>
           <p className="text-[13px] text-text-secondary">
             此版本已经冻结；任何修改都必须创建新的事实版本。
@@ -105,7 +106,7 @@ function FactVersionDetailView({
             <Metadata label="版本" mono value={`v${version.version}`} />
             <Metadata label="状态" value={status.label} />
             <Metadata label="数据级别" value={confidentialityRegistry[version.classification]} />
-            <Metadata label="Revision" mono value={String(version.revision)} />
+            <Metadata label="修订号" mono value={String(version.revision)} />
             <Metadata label="事实版本 ID" mono value={version.id} />
             <Metadata label="产品 ID" mono value={version.product_id} />
             <Metadata className="sm:col-span-2 lg:col-span-3" label="变更摘要" value={version.change_summary} />

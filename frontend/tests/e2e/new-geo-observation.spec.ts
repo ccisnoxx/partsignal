@@ -1,7 +1,8 @@
-import { expect, test, topic } from './fixtures/new-geo.fixture';
+import { expect, test } from './fixtures/geo.fixture';
 
 const canonicalList = '/geo/observations?page=1&pageSize=20';
 const frozenNewRoute = '/geo/observations/new';
+const legacyTopicId = '40000000-0000-4000-8000-000000000001';
 
 test('历史观测列表不再暴露“新建 Observation”死入口，只提供前往今日监测', async ({ page }) => {
   await page.goto(canonicalList);
@@ -38,6 +39,6 @@ test('直接访问旧版 /geo/observations/new 及携带历史参数链接均自
   await page.goto(frozenNewRoute);
   await expect(page).toHaveURL(/\/geo\/today$/);
 
-  await page.goto(`${frozenNewRoute}?queryTopicId=${topic.id}&geoPlatform=DeepSeek`);
+  await page.goto(`${frozenNewRoute}?queryTopicId=${legacyTopicId}&geoPlatform=DeepSeek`);
   await expect(page).toHaveURL(/\/geo\/today$/);
 });

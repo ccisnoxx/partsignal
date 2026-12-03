@@ -34,6 +34,20 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/design-system/primitives/tabs';
 import { StickyActionBar, type StickyAction } from '@/design-system/workspace/sticky-action-bar';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
+import {
+  contentTaskPrimaryTaskLabels,
+  contentTaskStatusLabels,
+  factStatusLabels,
+  formatDataClassificationLabel,
+  generationJobTypeLabels,
+  generationStatusLabels,
+  geoOptimizationRuleLabels,
+  lookupStatusLabel,
+  pageEyebrows,
+  productStatusLabels,
+  publishedIssueKindLabels,
+  qualityIssueSeverityLabels,
+} from '@/shared/ui-copy';
 import { ContentBriefPanel } from './content-brief-panel';
 import { ContentDuplicationDialogButton } from './content-duplication-dialog';
 import {
@@ -541,7 +555,7 @@ function ContentEditorWorkspace({
       <header className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="type-eyebrow">CONTENT EDITOR</p>
+            <p className="type-eyebrow">{pageEyebrows.contentEditor}</p>
             {readOnly && <Badge variant="secondary">只读</Badge>}
             {mode === 'revision' && <Badge variant="warning">新人工修订</Badge>}
             {mode === 'manual' && <Badge variant="info">人工首稿</Badge>}
@@ -748,32 +762,48 @@ function ContentDocumentForm({
 function EditorContextPanel({ context }: { context: ContentEditorContext }) {
   return (
     <div className="space-y-5 p-4 text-sm">
-      <PanelSection title="Product">
+      <PanelSection title="产品">
         <p className="font-medium">{context.product.brand} · {context.product.part_number}</p>
-        <p className="text-text-muted">{context.product.category} · {context.product.status}</p>
+        <p className="text-text-muted">
+          {context.product.category} · {lookupStatusLabel(productStatusLabels, context.product.status)}
+        </p>
       </PanelSection>
-      <PanelSection title="Platform">
+      <PanelSection title="平台">
         <p>{context.platform.name}</p>
         {context.platform.website_url && <p className="break-all text-text-muted">{context.platform.website_url}</p>}
       </PanelSection>
-      <PanelSection title="Locked FactVersion">
-        <p>v{context.locked_fact_version.version} · {context.locked_fact_version.status}</p>
-        <p className="text-text-muted">分级：{context.locked_fact_version.classification}</p>
+      <PanelSection title="锁定事实版本">
+        <p>
+          v{context.locked_fact_version.version} · {lookupStatusLabel(factStatusLabels, context.locked_fact_version.status)}
+        </p>
+        <p className="text-text-muted">
+          分级：{formatDataClassificationLabel(context.locked_fact_version.classification)}
+        </p>
       </PanelSection>
-      <PanelSection title="Task">
-        <p>{context.task.workflow_stage}</p>
-        <code className="break-all text-xs text-text-muted">{context.task.primary_task}</code>
+      <PanelSection title="任务状态">
+        <p>{lookupStatusLabel(contentTaskStatusLabels, context.task.workflow_stage)}</p>
+        <p className="text-xs text-text-muted">
+          {lookupStatusLabel(contentTaskPrimaryTaskLabels, context.task.primary_task)}
+        </p>
       </PanelSection>
       {(context.brief || context.campaign) && (
-        <PanelSection title="Campaign & Brief">
+        <PanelSection title="内容活动与简报">
           <ContentBriefPanel brief={context.brief} campaign={context.campaign} compact />
         </PanelSection>
       )}
       {context.source && (
-        <PanelSection title="Source">
-          <p>{context.source.query_topic?.canonical_question ?? '无 Query Topic'}</p>
-          {context.source.geo_optimization && <p className="text-text-muted">{context.source.geo_optimization.rule_code}</p>}
-          {context.source.published_content_issue && <p className="text-text-muted">{context.source.published_content_issue.kind}</p>}
+        <PanelSection title="任务来源">
+          <p>{context.source.query_topic?.canonical_question ?? '未关联问题主题'}</p>
+          {context.source.geo_optimization && (
+            <p className="text-text-muted">
+              {lookupStatusLabel(geoOptimizationRuleLabels, context.source.geo_optimization.rule_code)}
+            </p>
+          )}
+          {context.source.published_content_issue && (
+            <p className="text-text-muted">
+              {lookupStatusLabel(publishedIssueKindLabels, context.source.published_content_issue.kind)}
+            </p>
+          )}
         </PanelSection>
       )}
     </div>
@@ -790,10 +820,10 @@ function EditorReferencePanel({
   const content = context.current_content;
   return (
     <div className="space-y-5 p-4 text-sm">
-      <PanelSection title="Immutable Fact Markdown">
+      <PanelSection title="锁定事实正文">
         <MarkdownPreview className="max-h-72 min-h-32 p-0" value={context.locked_fact_version.body_markdown} />
       </PanelSection>
-      <PanelSection title="Quality Issues">
+      <PanelSection title="质量检查项">
         {content && (
           <div className="mb-2">
             <ContentDuplicationDialogButton
@@ -816,7 +846,7 @@ function EditorReferencePanel({
                         : 'secondary'
                   }
                 >
-                  {issue.severity}
+                  {lookupStatusLabel(qualityIssueSeverityLabels, issue.severity)}
                 </Badge>
                 <p className="mt-1">{issue.message}</p>
               </li>
@@ -824,19 +854,21 @@ function EditorReferencePanel({
           </ul>
         ) : <EmptyValue>暂无质量问题</EmptyValue>}
       </PanelSection>
-      <PanelSection title="Generation / Lineage">
+      <PanelSection title="生成与版本谱系">
         {context.latest_generation ? (
-          <p>{context.latest_generation.job_type} · {context.latest_generation.status}</p>
+          <p>
+            {lookupStatusLabel(generationJobTypeLabels, context.latest_generation.job_type)} · {lookupStatusLabel(generationStatusLabels, context.latest_generation.status)}
+          </p>
         ) : <EmptyValue>无生成作业</EmptyValue>}
         {context.current_lineage ? (
           <div className="mt-2 space-y-1 text-text-muted">
             <p>模型：{context.current_lineage.generation.model.display_name ?? context.current_lineage.generation.model.model_id ?? '历史快照未记录'}</p>
-            <p>Prompt：{context.current_lineage.generation.platform_prompt?.name ?? '历史快照未记录'}</p>
+            <p>提示词模板：{context.current_lineage.generation.platform_prompt?.name ?? '历史快照未记录'}</p>
             <p>自然化次数：{context.current_lineage.humanizations.length}</p>
           </div>
         ) : null}
       </PanelSection>
-      <PanelSection title="Server Diff"><ContentDiffView context={context} compact /></PanelSection>
+      <PanelSection title="服务端差异对比"><ContentDiffView context={context} compact /></PanelSection>
     </div>
   );
 }

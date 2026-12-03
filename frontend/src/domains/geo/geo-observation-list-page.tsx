@@ -113,10 +113,6 @@ function GeoObservationListPage({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: geoKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: geoKeys.details(), refetchType: 'none' }),
-        queryClient.invalidateQueries({
-          queryKey: geoKeys.correctionContexts(),
-          refetchType: 'none',
-        }),
         queryClient.invalidateQueries({ queryKey: geoKeys.insights() }),
         queryClient.invalidateQueries({ queryKey: geoKeys.topicLists() }),
         queryClient.invalidateQueries({
@@ -476,7 +472,6 @@ function useGeoObservationColumns({
             actions: row.original.available_actions,
             deleting: deletingId === row.original.id,
             label: row.original.query_text,
-            observationId: row.original.id,
           }).map((action) => action.command === 'delete-observation'
             ? { ...action, confirmation: 'custom' as const }
             : action).map((action) => ({

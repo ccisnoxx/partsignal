@@ -8,6 +8,7 @@ import { Button } from '@/design-system/primitives/button';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline, type TimelineItem } from '@/design-system/workspace/timeline';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { WorkAssignmentDialogButton } from '@/domains/workbench/work-assignment-control';
 import {
   PublicationRequestError,
@@ -154,7 +155,7 @@ function PublishedContentIssueWorkspacePage({
         <ContextValue label="当前阶段" value={stage.label} />
         <ContextValue label="平台" value={issue.platform_profile_name} />
         <ContextValue label="修订号" value={String(issue.revision)} />
-        <ContextValue label="Issue ID" mono value={issue.id} />
+        <ContextValue label="问题 ID" mono value={issue.id} />
       </dl>
       <div>
         <WorkAssignmentDialogButton
@@ -260,9 +261,9 @@ function PublishedContentIssueWorkspacePage({
     <section aria-labelledby="published-content-issue-workspace-title" className="min-w-0 space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">PUBLISHED CONTENT ISSUE</p>
+          <p className="type-eyebrow">{pageEyebrows.publishedContentIssue}</p>
           <h1 className="break-words type-page-title" id="published-content-issue-workspace-title">{issue.actual_title}</h1>
-          <p className="break-all text-[13px] text-text-secondary">Issue ID：{issue.id}</p>
+          <p className="break-all text-[13px] text-text-secondary">问题 ID：{issue.id}</p>
         </div>
         <Badge variant={stage.tone}>{stage.label}</Badge>
       </header>

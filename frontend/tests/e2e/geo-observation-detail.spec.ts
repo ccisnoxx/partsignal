@@ -46,15 +46,16 @@ test('Manual 一次请求展示 selected record、完整 chain、direct evidence
   );
   await expect(page.getByText('未判断').first()).toBeVisible();
   await expect(page.getByText('准确').first()).toBeVisible();
-  await expect(page.getByRole('link', { name: '查看结果' })).toHaveAttribute('href', '#results');
+  await expect(page.getByText('GEO 历史观测详情')).toBeVisible();
+  await expect(page.getByText('人工文章搜索')).toBeVisible();
+  await expect(page.getByText('LEGACY OBSERVATION DETAIL')).toHaveCount(0);
+  await expect(page.getByText('Workflow stage')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '查看监测结果' })).toHaveAttribute('href', '#results');
 
   const trigger = page.getByRole('button', { name: /更多操作/ });
   await trigger.focus();
   await trigger.press('Enter');
-  await expect(page.getByRole('menuitem', { name: '更正' })).toHaveAttribute(
-    'href',
-    `/geo/observations/${detailIds.tail}/correct`,
-  );
+  await expect(page.getByRole('menuitem', { name: '更正' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: '删除' }).press('Enter');
   const dialog = page.getByRole('dialog', { name: '删除 GEO 观测' });
   await expect(dialog).toContainText('完整更正链');
@@ -99,7 +100,7 @@ test('loading、409、retry 与 contract error 均不回退到旧 GET', async ({
   await expect(page.getByRole('heading', { name: '正在加载观测详情' })).toBeVisible();
   geoDetailApi.setDetailMode('conflict');
   geoDetailApi.releaseLoading();
-  await expect(page.getByRole('heading', { name: 'GEO Observation 暂不可读取' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '历史观测记录暂不可读取' })).toBeVisible();
   await expect(page.getByText(/req-detail-conflict/)).toBeVisible();
   geoDetailApi.setDetailMode('success');
   await page.getByRole('button', { name: '重试' }).click();
@@ -111,9 +112,9 @@ test('loading、409、retry 与 contract error 均不回退到旧 GET', async ({
 
 test('404、403 和普通读取失败明确展示错误，不使用旧单条 GET', async ({ page, geoDetailApi }) => {
   const failures = [
-    { mode: 'not-found', title: '未找到 GEO Observation', requestId: 'req-detail-not-found' },
-    { mode: 'forbidden', title: '无法访问 GEO Observation', requestId: 'req-detail-forbidden' },
-    { mode: 'error', title: 'GEO Observation 加载失败', requestId: 'req-detail-error' },
+    { mode: 'not-found', title: '未找到历史观测记录', requestId: 'req-detail-not-found' },
+    { mode: 'forbidden', title: '无法访问历史观测记录', requestId: 'req-detail-forbidden' },
+    { mode: 'error', title: '历史观测记录加载失败', requestId: 'req-detail-error' },
   ] as const;
   for (const failure of failures) {
     geoDetailApi.setDetailMode(failure.mode);
@@ -186,6 +187,6 @@ test('375/768/1024/1440 无根级横向溢出且键盘可达', async ({ page }, 
       `${width}px 页面根不应横向溢出`,
     ).toBe(true);
   }
-  await page.getByRole('link', { name: '查看结果' }).focus();
-  await expect(page.getByRole('link', { name: '查看结果' })).toBeFocused();
+  await page.getByRole('link', { name: '查看监测结果' }).focus();
+  await expect(page.getByRole('link', { name: '查看监测结果' })).toBeFocused();
 });

@@ -231,7 +231,7 @@ test('五次覆盖缺口 → 确认与内容发布 → 五次严格复测恢复 
     }
     await page.waitForLoadState('networkidle');
     await page.goto(`/system/audit${defaultStringifySearch({ action, targetType: 'GeoOpportunity', targetId: seed.opportunity_id, logId: record.id })}`);
-    await expect(page.getByRole('heading', { name: '系统审计', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '审计日志', exact: true })).toBeVisible();
     const auditPanel = page.getByRole('complementary', { name: '审计详情', exact: true });
     await expect(auditPanel.getByText(label, { exact: true })).toBeVisible();
     await expect(auditPanel.getByRole('heading', { name: '安全变更摘要', exact: true })).toBeVisible();

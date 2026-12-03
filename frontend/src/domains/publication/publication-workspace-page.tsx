@@ -11,6 +11,7 @@ import { Button } from '@/design-system/primitives/button';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline } from '@/design-system/workspace/timeline';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { WorkAssignmentDialogButton } from '@/domains/workbench/work-assignment-control';
 import {
   getFileDownloadUrl,
@@ -350,7 +351,7 @@ function PublicationWorkspacePage({
     <section className="min-w-0 space-y-5" aria-labelledby="publication-workspace-title">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">PUBLICATION WORKSPACE</p>
+          <p className="type-eyebrow">{pageEyebrows.publicationWorkspace}</p>
           <h1 className="type-page-title break-words" id="publication-workspace-title">{context.content.title}</h1>
           <p className="break-all text-[13px] text-text-secondary">工作 ID：{work.id}</p>
         </div>
@@ -396,7 +397,7 @@ function VerificationStatus({ context }: { context: PublicationWorkspaceContext 
     return (
       <div className="space-y-2 rounded-lg border border-success/30 bg-success/5 p-3 text-sm">
         <p className="font-medium text-success">核验通过，发布成果已冻结为只读。</p>
-        <p className="break-all">PublishedArticle ID：<span className="font-mono">{work.id}</span></p>
+        <p className="break-all">发布成果 ID：<span className="font-mono">{work.id}</span></p>
         <a className="text-primary underline underline-offset-2" href={`/publishing/articles/${work.id}`}>
           前往发布成果详情
         </a>

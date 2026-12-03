@@ -103,7 +103,7 @@ function historyItem(
       is_current: tail,
       workflow_stage: tail ? 'READY' : 'SUPERSEDED',
       primary_task: tail ? 'VIEW_ANALYSIS' : 'VIEW_CORRECTION_HISTORY',
-      available_actions: tail ? ['CORRECT', 'DELETE'] : [],
+      available_actions: tail ? ['DELETE'] : [],
       created_at: tail ? '2026-08-12T08:01:00Z' : '2026-08-11T08:01:00Z',
     },
     query_topic: { id: topicId, canonical_question: '射频前端如何选型？' },
@@ -212,8 +212,18 @@ describe('GeoObservationDetailPage', () => {
     expect(await screen.findByRole('heading', { name: '怎样选择射频前端器件？' }))
       .toBeInTheDocument();
     expect(screen.getAllByText('射频前端如何选型？').length).toBeGreaterThan(0);
+    expect(screen.getByText('GEO 历史观测详情')).toBeInTheDocument();
+    expect(screen.getByText('人工文章搜索')).toBeInTheDocument();
+    expect(screen.getAllByText('流程阶段').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('当前主要任务').length).toBeGreaterThan(0);
+    expect(screen.getByText('可用操作')).toBeInTheDocument();
+    expect(screen.getByText('删除')).toBeInTheDocument();
+    expect(screen.queryByText('LEGACY OBSERVATION DETAIL')).not.toBeInTheDocument();
+    expect(screen.queryByText('Workflow stage')).not.toBeInTheDocument();
+    expect(screen.queryByText('Manual article search')).not.toBeInTheDocument();
+    expect(screen.getByText('技术详情')).toBeInTheDocument();
     expect(screen.getAllByText('未判断').length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: '查看结果' })).toHaveAttribute('href', '#results');
+    expect(screen.getByRole('link', { name: '查看监测结果' })).toHaveAttribute('href', '#results');
     expect(screen.getByText('原记录')).toBeInTheDocument();
     expect(screen.getByText('更正 1')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'root.png' })[0]).toHaveAttribute(
@@ -226,11 +236,37 @@ describe('GeoObservationDetailPage', () => {
     );
 
     await userEvent.click(screen.getByRole('button', { name: /更多操作/ }));
-    expect(await screen.findByRole('menuitem', { name: '更正' })).toHaveAttribute(
-      'href',
-      `/geo/observations/${tailId}/correct`,
+    expect(screen.queryByRole('menuitem', { name: '更正' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: '删除' })).toBeInTheDocument();
+    expect(get).toHaveBeenCalledWith(
+      '/api/v1/geo-observations/{observation_id}/detail',
+      { params: { path: { observation_id: rootId } } },
     );
-    expect(screen.getByRole('menuitem', { name: '删除' })).toBeInTheDocument();
+  });
+
+  it('访问旧版 /geo/observations/:id/correct 书签时直接重定向到详情页', async () => {
+    const data = manualDetail();
+    const get = vi.spyOn(api, 'GET').mockResolvedValue({
+      data,
+      response: Response.json(data),
+    } as never);
+    const queryClient = createAuthenticatedTestQueryClient(auth);
+    const router = createRouter({
+      routeTree,
+      history: createMemoryHistory({ initialEntries: [`/geo/observations/${rootId}/correct`] }),
+      context: { queryClient, auth },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <RouterProvider router={router} context={{ queryClient, auth }} />
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('heading', { name: '怎样选择射频前端器件？' }))
+      .toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/geo/observations/${rootId}`);
     expect(get).toHaveBeenCalledWith(
       '/api/v1/geo-observations/{observation_id}/detail',
       { params: { path: { observation_id: rootId } } },
@@ -244,7 +280,10 @@ describe('GeoObservationDetailPage', () => {
 
     expect(await screen.findByRole('heading', { name: '旧模型完整问题是什么？' }))
       .toBeInTheDocument();
+    expect(screen.getByText('历史归档')).toBeInTheDocument();
+    expect(screen.getAllByText('查看历史记录').length).toBeGreaterThan(0);
     expect(screen.getByText('已推荐')).toBeInTheDocument();
+    expect(screen.getByText('官方来源')).toBeInTheDocument();
     expect(screen.getByText('旧模型完整回答摘要。')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'https://example.com/source' }))
       .toHaveAttribute('href', 'https://example.com/source');
@@ -269,7 +308,7 @@ describe('GeoObservationDetailPage', () => {
     renderDetail(data);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('GEO Observation 暂不可读取');
+    expect(alert).toHaveTextContent('历史观测记录暂不可读取');
     expect(alert).toHaveTextContent('req-geo-detail');
     failed = false;
     await userEvent.click(within(alert).getByRole('button', { name: '重试' }));
@@ -339,10 +378,6 @@ describe('GeoObservationDetailPage', () => {
     }));
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: geoKeys.detail(tailId),
-      refetchType: 'none',
-    });
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: geoKeys.correctionContexts(),
       refetchType: 'none',
     });
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: geoKeys.lists() });
@@ -457,9 +492,9 @@ describe('GeoObservationDetailPage', () => {
   });
 
   it.each([
-    [404, '未找到 GEO Observation'],
-    [403, '无法访问 GEO Observation'],
-    [500, 'GEO Observation 加载失败'],
+    [404, '未找到历史观测记录'],
+    [403, '无法访问历史观测记录'],
+    [500, '历史观测记录加载失败'],
   ])('区分 HTTP %s 页面错误', async (status, title) => {
     vi.spyOn(api, 'GET').mockResolvedValue({
       error: {

@@ -4,9 +4,12 @@ import type { components } from '@/shared/api/generated/schema';
 import {
   assertGeoObservationDetail,
   formatAccuracy,
+  formatAvailableActions,
   formatBoolean,
+  primaryTaskLabels,
   selectedManualHistory,
   tailManualHistory,
+  workflowStageLabels,
 } from './geo-observation-detail.model';
 
 type ManualDetail = components['schemas']['ManualGeoObservationDetail'];
@@ -57,7 +60,7 @@ function historyItem(
       is_current: tail,
       workflow_stage: tail ? 'READY' : 'SUPERSEDED',
       primary_task: tail ? 'VIEW_ANALYSIS' : 'VIEW_CORRECTION_HISTORY',
-      available_actions: tail ? ['CORRECT'] : [],
+      available_actions: tail ? ['DELETE'] : [],
       created_at: '2026-08-12T08:01:00Z',
     },
     query_topic: { id: topicId, canonical_question: '标准问题' },
@@ -78,7 +81,7 @@ describe('GeoObservationDetail model', () => {
     expect(tailManualHistory(value).observation.id).toBe(tailId);
   });
 
-  it('拒绝错误 selected、节点顺序和 primary/action 组合', () => {
+  it('拒绝错误 selected 与节点顺序', () => {
     const wrongSelected = detail();
     wrongSelected.selected_observation_id = tailId;
     expect(() => assertGeoObservationDetail(wrongSelected, rootId)).toThrow(/身份不完整/);
@@ -90,17 +93,15 @@ describe('GeoObservationDetail model', () => {
     const wrongTopic = detail();
     wrongTopic.correction_history[0]!.query_topic!.id = tailId;
     expect(() => assertGeoObservationDetail(wrongTopic, rootId)).toThrow(/顺序与节点标记/);
-
-    const missingAction = detail();
-    const tail = missingAction.correction_history[1]!.observation;
-    tail.primary_task = 'CORRECT_OBSERVATION';
-    tail.available_actions = [];
-    expect(() => assertGeoObservationDetail(missingAction, rootId)).toThrow(/缺少对应动作资格/);
   });
 
-  it('如实格式化历史空事实，不猜测默认值', () => {
+  it('如实格式化历史空事实与中文状态标签，不猜测默认值', () => {
     expect(formatBoolean(null)).toBe('历史未记录');
     expect(formatAccuracy(null)).toBe('未判断');
     expect(formatBoolean(false)).toBe('否');
+    expect(workflowStageLabels.LEGACY).toBe('历史归档');
+    expect(primaryTaskLabels.VIEW_HISTORICAL_RECORD).toBe('查看历史记录');
+    expect(formatAvailableActions(['DELETE'])).toBe('删除');
+    expect(formatAvailableActions([])).toBe('无');
   });
 });

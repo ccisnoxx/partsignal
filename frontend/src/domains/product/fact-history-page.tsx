@@ -8,6 +8,7 @@ import type { ColumnRole } from '@/design-system/data-table/types';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
 import type { FactHistorySearch } from './fact-history.model';
 import { productFactHistoryQueryOptions, ProductRequestError } from './product.api';
 import {
@@ -106,7 +107,7 @@ function FactHistoryHeader({
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 space-y-1">
-        <p className="type-eyebrow">IMMUTABLE HISTORY</p>
+        <p className="type-eyebrow">{pageEyebrows.factHistory}</p>
         <h1 className="break-words type-page-title" id="fact-history-title">
           {data ? `${data.product.part_number} 事实版本历史` : '事实版本历史'}
         </h1>

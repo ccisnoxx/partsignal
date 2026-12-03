@@ -39,7 +39,7 @@ test('VIEW_FACT_HISTORY 进入 canonical 列表，保持服务端顺序、URL �
   await version25.focus();
   await version25.press('Enter');
   await expect(page).toHaveURL(`/products/${product.id}/facts/versions/10000000-0000-4000-8000-000000000025`);
-  await expect(page.getByRole('heading', { name: 'FactVersion v25' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '事实版本 v25' })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(historyPath);
 

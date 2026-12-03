@@ -18,6 +18,7 @@ import {
   rebaseFormAfterSave,
 } from '@/design-system/forms/submitted-snapshot';
 import { Badge } from '@/design-system/primitives/badge';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Button } from '@/design-system/primitives/button';
 import {
   Dialog,
@@ -447,7 +448,7 @@ function FactWorkspaceEditor({
     <article className="min-w-0 space-y-4" aria-labelledby="fact-workspace-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">FACT WORKSPACE</p>
+          <p className="type-eyebrow">{pageEyebrows.factWorkspace}</p>
           <h1 className="break-words font-mono type-page-title" id="fact-workspace-title">
             {workspace.product.part_number}
           </h1>

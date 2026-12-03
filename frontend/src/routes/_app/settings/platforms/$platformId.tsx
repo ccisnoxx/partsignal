@@ -52,7 +52,7 @@ export const Route = createFileRoute('/_app/settings/platforms/$platformId')({
     }
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="Platform Workspace 发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="平台工作区发生意外错误" />
   ),
   component: PlatformWorkspaceRoute,
 });

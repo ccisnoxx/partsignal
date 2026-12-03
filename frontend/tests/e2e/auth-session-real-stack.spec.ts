@@ -133,7 +133,7 @@ test('同一 BrowserContext 双页面以 session binding 封闭 A→B→A 的迟
     await expect(pageA).toHaveURL('/');
     expect((await initialWorkbenchResponse).status(), '初次 admin Workbench 应完成读取').toBe(200);
     expect((await initialWorkbenchInboxResponse).status(), '初次 admin Workbench 收件箱应完成读取').toBe(200);
-    await expect(pageA.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(pageA.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     await pageA.goto('/products/new');
     await expect(pageA.getByRole('heading', { level: 1, name: '新建产品' })).toBeVisible();
@@ -194,7 +194,7 @@ test('同一 BrowserContext 双页面以 session binding 封闭 A→B→A 的迟
     expect(replacementAdmin.session_binding).not.toBe(engineerSession.session_binding);
     expect(replacementAdmin.session_binding).not.toBe(initialAdmin.session_binding);
     await expect(pageA).toHaveURL('/');
-    await expect(pageA.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(pageA.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     const oldResponse = pageA.waitForResponse((response) => (
       response.request().method() === 'POST'
@@ -210,7 +210,7 @@ test('同一 BrowserContext 双页面以 session binding 封闭 A→B→A 的迟
     expect(createdProductId, '测试必须记录真实服务端已创建的产品').toBeDefined();
     expect(pageA.url()).not.toContain(createdProductId!);
     await expect(pageA).toHaveURL('/');
-    await expect(pageA.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(pageA.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     expect(trafficExpectationErrors(runtimeAudit.attempts, runtimeAudit.responses, [
       {
@@ -290,12 +290,12 @@ test('退出已由服务端提交但响应丢失时发送页与同源页各自�
     await owner.goto('/login');
     await loginAs(owner, 'admin', adminPassword);
     await expect(owner).toHaveURL('/');
-    await expect(owner.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(owner.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     observer = await context.newPage();
     runtimeAudit.watch(observer);
     await observer.goto('/');
-    await expect(observer.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(observer.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
     await owner.route('**/api/v1/auth/logout', async (route) => {
       const response = await route.fetch();
@@ -357,14 +357,14 @@ test('跨标签页 owner 终止后由 lease 回收存活页与全页面重载', 
     const adminSession = await loginAs(survivor, 'admin', adminPassword);
     expect(adminSession.session_binding).toMatch(/^[0-9a-f]{64}$/);
     await expect(survivor).toHaveURL('/');
-    await expect(survivor.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible({
+    await expect(survivor.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible({
       timeout: 20_000,
     });
 
     phase.current = 'survivor-owner-started';
     const first = await startLoginThenLeaveOwnerPending(context, 'content_editor', initialPassword);
     firstOwner = first.owner;
-    await expect(survivor.getByRole('heading', { level: 1, name: '运营工作台' })).not.toBeVisible();
+    await expect(survivor.getByRole('heading', { level: 1, name: '今日工作' })).not.toBeVisible();
     const survivorRecoveryAttempts = runtimeAudit.attempts.length;
     const survivorRecoveryResponses = runtimeAudit.responses.length;
     phase.current = 'survivor-orphan-recovery';
@@ -372,7 +372,7 @@ test('跨标签页 owner 终止后由 lease 回收存活页与全页面重载', 
     firstOwner = undefined;
 
     await expect(survivor).toHaveURL('/', { timeout: 20_000 });
-    await expect(survivor.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible({
+    await expect(survivor.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible({
       timeout: 20_000,
     });
     expect(first.loginAttempts(), '发送页终止前只能发起一次受控登录').toBe(1);
@@ -393,7 +393,7 @@ test('跨标签页 owner 终止后由 lease 回收存活页与全页面重载', 
     phase.current = 'reload-owner-started';
     const second = await startLoginThenLeaveOwnerPending(context, 'content_editor', initialPassword);
     secondOwner = second.owner;
-    await expect(survivor.getByRole('heading', { level: 1, name: '运营工作台' })).not.toBeVisible();
+    await expect(survivor.getByRole('heading', { level: 1, name: '今日工作' })).not.toBeVisible();
     await survivor.close({ runBeforeUnload: false });
     phase.current = 'reload-orphan-recovery';
     await secondOwner.close({ runBeforeUnload: false });
@@ -405,7 +405,7 @@ test('跨标签页 owner 终止后由 lease 回收存活页与全页面重载', 
     const reloadRecoveryResponses = runtimeAudit.responses.length;
     await reloaded.goto('/');
     await expect(reloaded).toHaveURL('/', { timeout: 20_000 });
-    await expect(reloaded.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible({
+    await expect(reloaded.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible({
       timeout: 20_000,
     });
     expect(second.loginAttempts(), '全页面关闭前只能发起一次受控登录').toBe(1);
@@ -482,7 +482,7 @@ test('durable terminal reconciliation 与异常协议 marker 保持 fail-closed'
     await page.goto('/login');
     await loginAs(page, 'admin', adminPassword);
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
     // 后续只保留被审计页面；Cookie 仍由 BrowserContext 共享，避免另一个未纳入
     // 流量断言的观察者也执行合法 canonical reconciliation。
     await page.close();
@@ -528,7 +528,7 @@ test('durable terminal reconciliation 与异常协议 marker 保持 fail-closed'
       startedMarker: started,
     });
     await racePage.goto('/');
-    await expect(racePage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible({
+    await expect(racePage.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible({
       timeout: 20_000,
     });
     const baselineReads = sessionReads('render-started-effect-settled');
@@ -554,7 +554,7 @@ test('durable terminal reconciliation 与异常协议 marker 保持 fail-closed'
       localStorage.setItem(markerKey, marker);
       window.dispatchEvent(new StorageEvent('storage', { key: markerKey, newValue: marker }));
     }, { marker: t1Started, markerKey: authTransitionStorageKey });
-    await expect(racePage.getByRole('heading', { level: 1, name: '运营工作台' })).not.toBeVisible();
+    await expect(racePage.getByRole('heading', { level: 1, name: '今日工作' })).not.toBeVisible();
     await racePage.evaluate(({ markerKey, marker }) => {
       // 故意不投递 T1 SETTLED，模拟后台页丢失即时 terminal 通知。
       localStorage.setItem(markerKey, marker);
@@ -563,12 +563,12 @@ test('durable terminal reconciliation 与异常协议 marker 保持 fail-closed'
       localStorage.setItem(markerKey, marker);
       window.dispatchEvent(new StorageEvent('storage', { key: markerKey, newValue: marker }));
     }, { marker: t2Started, markerKey: authTransitionStorageKey });
-    await expect(racePage.getByRole('heading', { level: 1, name: '运营工作台' })).not.toBeVisible();
+    await expect(racePage.getByRole('heading', { level: 1, name: '今日工作' })).not.toBeVisible();
     await racePage.evaluate(({ markerKey, marker }) => {
       localStorage.setItem(markerKey, marker);
       window.dispatchEvent(new StorageEvent('storage', { key: markerKey, newValue: marker }));
     }, { marker: t2Settled, markerKey: authTransitionStorageKey });
-    await expect(racePage.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible({
+    await expect(racePage.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible({
       timeout: 20_000,
     });
     const t2Reads = sessionReads('lost-t1-terminal-then-t2');
@@ -697,7 +697,7 @@ test('Auth 真实栈完成 login → forced change → admin 403 → logout', as
 
     await expect(page).toHaveURL('/');
     phase.current = 'workbench';
-    await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
     phase.current = 'navigate-to-system-users';
     await page.goto('/system/users');
     const forbidden = page.getByRole('heading', { name: '无权访问系统管理' });

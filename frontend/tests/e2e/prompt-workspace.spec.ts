@@ -26,7 +26,7 @@ test('管理员从导航进入 Prompt Workspace，并完成 create/update/delete
   await page.getByRole('link', { name: '提示词模板' }).click();
   await expect(page).toHaveURL('/settings/prompts');
   await expect(page.getByRole('heading', { level: 1, name: '提示词模板' })).toBeVisible();
-  await expect(page.getByText(/从 Prompt Library 选择/)).toBeVisible();
+  await expect(page.getByText(/从提示词模板库选择/)).toBeVisible();
 
   await page.getByRole('button', { name: '新建 Prompt' }).click();
   await expect(page).toHaveURL('/settings/prompts?new=1');

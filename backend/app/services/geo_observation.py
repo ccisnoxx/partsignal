@@ -7,6 +7,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from typing import NoReturn
 
 from sqlalchemy import Select, delete, exists, func, literal, or_, select, text
 from sqlalchemy.exc import IntegrityError
@@ -40,9 +41,7 @@ from app.schemas.geo_files import (
     GeoLongUnmentionedBasis,
     GeoMetrics,
     GeoObservationAction,
-    GeoObservationCorrectionContext,
     GeoObservationCorrectionHistoryItem,
-    GeoObservationCreate,
     GeoObservationDetail,
     GeoObservationDetailEvidence,
     GeoObservationDetailPublication,
@@ -598,21 +597,14 @@ def geo_observations_out(
                             )
                         ),
                         "primary_task": (
-                            "VIEW_CORRECTION_HISTORY"
-                            if not is_current
-                            else (
-                                "VIEW_ANALYSIS"
-                                if observation.query_topic_id is not None
-                                and all(
-                                    item.discovered is not None and item.mentioned is not None
-                                    for item in article_results
-                                )
-                                else (
-                                    "CORRECT_OBSERVATION"
-                                    if "CORRECT" in available_actions
-                                    else "VIEW_CORRECTION_HISTORY"
-                                )
+                            "VIEW_ANALYSIS"
+                            if is_current
+                            and observation.query_topic_id is not None
+                            and all(
+                                item.discovered is not None and item.mentioned is not None
+                                for item in article_results
                             )
+                            else "VIEW_CORRECTION_HISTORY"
                         ),
                         "query_topic_id": observation.query_topic_id,
                         "search_platform": observation.search_platform,
@@ -1101,68 +1093,6 @@ def get_geo_observation_detail(
         product=product,
         published_articles=publications,
         evidence=evidence[target.id],
-    )
-
-
-def get_geo_observation_correction_context(
-    db: Session,
-    observation_id: uuid.UUID,
-    *,
-    actor: User,
-) -> GeoObservationCorrectionContext:
-    """返回服务端裁决的当前更正尾节点、历史与文章候选快照。"""
-    detail = get_geo_observation_detail(db, observation_id, actor=actor)
-    if not isinstance(detail, ManualGeoObservationDetail):
-        raise AppError("INVALID_STATE_TRANSITION", "旧模型 GEO 观测不能追加更正", 409)
-
-    tail = detail.correction_history[-1]
-    if "CORRECT" not in tail.observation.available_actions:
-        raise AppError("PERMISSION_DENIED", "当前账号没有执行此操作的权限", 403)
-
-    tail_results = {
-        result.published_article_id: result for result in tail.observation.article_results
-    }
-    correction_article_results = [
-        GeoArticleResultOut(
-            published_article_id=candidate.published_article_id,
-            discovered=(
-                tail_results[candidate.published_article_id].discovered
-                if candidate.published_article_id in tail_results
-                else None
-            ),
-            mentioned=(
-                tail_results[candidate.published_article_id].mentioned
-                if candidate.published_article_id in tail_results
-                else None
-            ),
-            accuracy=(
-                tail_results[candidate.published_article_id].accuracy
-                if candidate.published_article_id in tail_results
-                else None
-            ),
-            title=candidate.title,
-            platform_name=candidate.platform_name,
-            final_url=candidate.final_url,
-        )
-        for candidate in geo_publication_candidates(db, detail.product.id)
-    ]
-    query_topic_options = (
-        [
-            GeoObservationDetailQueryTopic(
-                id=topic.id,
-                canonical_question=topic.canonical_question,
-            )
-            for topic in db.scalars(
-                select(QueryTopic).order_by(QueryTopic.canonical_question, QueryTopic.id)
-            )
-        ]
-        if tail.query_topic is None
-        else []
-    )
-    return GeoObservationCorrectionContext(
-        detail=detail,
-        correction_article_results=correction_article_results,
-        query_topic_options=query_topic_options,
     )
 
 
@@ -2460,33 +2390,12 @@ def geo_publication_candidates(
     ]
 
 
-def _geo_observation_has_successor_error() -> AppError:
-    """返回一个 GEO 观测只能有一个直接后继的稳定冲突。"""
-    return AppError(
-        "GEO_OBSERVATION_HAS_SUCCESSOR",
-        "该 GEO 观测已被纠正",
-        409,
-    )
-
-
-def _is_geo_observation_successor_integrity_error(error: IntegrityError) -> bool:
-    """只识别 GEO 观测直接后继唯一索引的 PostgreSQL 最终约束。"""
-    original = error.orig
-    return (
-        getattr(original, "sqlstate", None) == "23505"
-        and getattr(getattr(original, "diag", None), "constraint_name", None)
-        == "uq_geo_observations_supersedes_once"
-    )
-
-
-def create_geo_observation(
-    *, db: Session, payload: GeoObservationCreate, actor: User, request_id: str
-) -> GeoObservation:
-    """旧版文章搜索观测已冻结为历史只读视图；新建录入统一走回答级今日监测工作流。"""
-    _ = (db, payload, actor, request_id)
+def create_geo_observation(*, actor: User, request_id: str) -> NoReturn:
+    """旧版文章搜索观测已冻结为历史只读视图；新建与更正统一走回答级今日监测工作流。"""
+    _ = (actor, request_id)
     raise AppError(
         "LEGACY_OBSERVATION_ENTRY_FROZEN",
-        "旧版人工观测录入已冻结为历史只读视图，请前往「今日监测」使用统一回答级录入入口",
+        "旧版人工观测录入与追加更正已冻结为历史只读视图，请前往「今日监测」使用统一回答级录入入口",
         410,
     )
 

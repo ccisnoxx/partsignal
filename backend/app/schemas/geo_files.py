@@ -11,7 +11,6 @@ from pydantic import (
     Field,
     HttpUrl,
     StringConstraints,
-    field_validator,
     model_validator,
 )
 
@@ -22,7 +21,7 @@ from app.schemas.product_facts import Confidentiality
 from app.schemas.publication import FileRecordOut
 
 GeoObservationKind = Literal["LEGACY_MODEL_RESULT", "MANUAL_ARTICLE_SEARCH"]
-GeoObservationAction = Literal["CORRECT", "DELETE"]
+GeoObservationAction = Literal["DELETE"]
 GeoObservationSortOrder = Literal["ASC", "DESC"]
 GeoObservationListSort = Literal["OBSERVED_DESC", "OBSERVED_ASC"]
 GeoObservationPageSize = Literal[10, 20, 50]
@@ -67,21 +66,13 @@ class LegacyGeoObservation(ContractModel):
     is_current: bool
     workflow_stage: Literal["LEGACY"]
     primary_task: Literal["VIEW_HISTORICAL_RECORD"]
-    available_actions: list[Literal["CORRECT"]]
+    available_actions: list[GeoObservationAction] = Field(max_length=0)
     created_at: datetime
 
 
-NonBlankText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 SearchPlatform = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)
 ]
-
-
-class GeoArticleResultCreate(ContractModel):
-    published_article_id: uuid.UUID
-    discovered: bool
-    mentioned: bool
-    accuracy: GeoAccuracy | None
 
 
 class GeoArticleResultOut(ContractModel):
@@ -106,32 +97,6 @@ class GeoPublicationCandidateList(ContractModel):
     items: list[GeoPublicationCandidate]
 
 
-class GeoObservationCreate(ContractModel):
-    product_id: uuid.UUID
-    query_topic_id: uuid.UUID
-    search_platform: SearchPlatform
-    search_query: NonBlankText
-    tested_at: datetime
-    article_results: list[GeoArticleResultCreate] = Field(min_length=1)
-    attachment_file_ids: Annotated[list[uuid.UUID], AfterValidator(require_unique_items)] = Field(
-        default_factory=list,
-        json_schema_extra={"uniqueItems": True},
-    )
-    notes: str
-    supersedes_id: uuid.UUID | None = None
-
-    @field_validator("article_results")
-    @classmethod
-    def require_unique_publications(
-        cls, values: list[GeoArticleResultCreate]
-    ) -> list[GeoArticleResultCreate]:
-        """一次观测只能对同一发布成果给出一个结论。"""
-        publication_ids = [item.published_article_id for item in values]
-        if len(publication_ids) != len(set(publication_ids)):
-            raise ValueError("文章结果不得重复")
-        return values
-
-
 class ManualGeoObservation(ContractModel):
     observation_kind: Literal["MANUAL_ARTICLE_SEARCH"]
     id: uuid.UUID
@@ -151,9 +116,7 @@ class ManualGeoObservation(ContractModel):
     recorder: ActorSummary
     is_current: bool
     workflow_stage: Literal["READY", "INCOMPLETE", "SUPERSEDED"]
-    primary_task: Literal[
-        "VIEW_ANALYSIS", "CORRECT_OBSERVATION", "VIEW_CORRECTION_HISTORY"
-    ]
+    primary_task: Literal["VIEW_ANALYSIS", "VIEW_CORRECTION_HISTORY"]
     available_actions: list[GeoObservationAction]
     created_at: datetime
 
@@ -264,14 +227,6 @@ class ManualGeoObservationDetail(ContractModel):
     chain_tail_id: uuid.UUID
     product: GeoObservationListProduct
     correction_history: list[GeoObservationCorrectionHistoryItem] = Field(min_length=1)
-
-
-class GeoObservationCorrectionContext(ContractModel):
-    """更正工作台一次读取的不可变历史与当前候选快照。"""
-
-    detail: ManualGeoObservationDetail
-    correction_article_results: list[GeoArticleResultOut]
-    query_topic_options: list[GeoObservationDetailQueryTopic]
 
 
 GeoObservationDetail = Annotated[

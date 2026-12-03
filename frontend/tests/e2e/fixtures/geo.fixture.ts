@@ -61,7 +61,7 @@ const manualObservation = {
     display_name: '一位名字很长的 GEO 观测记录人',
   },
   observed_at: '2026-08-12T08:00:00Z',
-  available_actions: ['CORRECT', 'DELETE'],
+  available_actions: ['DELETE'],
 } satisfies GeoObservationListItem;
 
 const observations = [
@@ -71,7 +71,7 @@ const observations = [
     id: geoIds.engineer,
     query_text: '怎样比较不同厂商的射频器件？',
     evidence_count: 0,
-    available_actions: ['CORRECT'],
+    available_actions: [],
   },
   {
     ...manualObservation,

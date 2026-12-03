@@ -17,10 +17,7 @@ test('八列紧凑列表只提供 canonical links 和服务端投影动作', asy
   await expect(page.getByText('查看详情')).toHaveCount(0);
 
   await page.getByRole('button', { name: `更多操作：${manualObservation.query_text}` }).click();
-  await expect(page.getByRole('menuitem', { name: '更正' })).toHaveAttribute(
-    'href',
-    `/geo/observations/${geoIds.manual}/correct`,
-  );
+  await expect(page.getByRole('menuitem', { name: '更正' })).toHaveCount(0);
   await expect(page.getByRole('menuitem', { name: '删除' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: '更多操作：旧模型是否提及目标产品？' }))

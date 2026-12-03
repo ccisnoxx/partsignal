@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Button } from '@/design-system/primitives/button';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { geoInsightsQueryOptions } from './geo.api';
 import {
   defaultGeoInsightDates,
@@ -40,7 +41,7 @@ function GeoInsightsPrintPage({ onSearchChange, search }: GeoInsightsPrintPagePr
       <header className="geo-insights-print-header space-y-5 border-b-[2px] border-text-primary pb-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <p className="type-eyebrow">GEO OBSERVATORY · PRINT REPORT</p>
+            <p className="type-eyebrow">{pageEyebrows.geoPrintReport}</p>
             <h1 className="type-page-title" id="geo-insights-print-title">GEO 洞察打印报告</h1>
             <p className="text-[13px] text-text-secondary">当前链尾人工观测与逐篇发布内容关系</p>
           </div>

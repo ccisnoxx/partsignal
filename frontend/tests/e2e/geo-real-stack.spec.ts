@@ -13,7 +13,6 @@ import { registerCurrentRealStackCookies, registerRealStackLoginSecrets } from '
 
 type AuthSession = components['schemas']['AuthSession'];
 type ErrorEnvelope = components['schemas']['ErrorEnvelope'];
-type GeoObservationCreate = components['schemas']['GeoObservationCreate'];
 type GeoObservationListPage = components['schemas']['GeoObservationListPage'];
 type Product = components['schemas']['Product'];
 
@@ -92,7 +91,7 @@ test('Flow A：旧版人工观测写入入口按合同冻结返回 410 LEGACY_OB
     }],
     attachment_file_ids: [],
     notes: `冻结合同验证 ${suffix}`,
-  } satisfies GeoObservationCreate;
+  };
 
   const frozenResponse = await page.request.post(`${apiBaseUrl}/api/v1/geo-observations`, {
     data: body,
@@ -102,6 +101,11 @@ test('Flow A：旧版人工观测写入入口按合同冻结返回 410 LEGACY_OB
   const error = await frozenResponse.json() as ErrorEnvelope;
   expect(error.error.code).toBe('LEGACY_OBSERVATION_ENTRY_FROZEN');
   expect(error.error.message).toContain('今日监测');
+
+  const correctionContextResponse = await page.request.get(
+    `${apiBaseUrl}/api/v1/geo-observations/${randomUUID()}/correction-context`,
+  );
+  expect(correctionContextResponse.status()).toBe(404);
 
   const list = await responseBody<GeoObservationListPage>(await page.request.get(
     `${apiBaseUrl}/api/v1/geo-observations?product_id=${product.id}`,
@@ -118,8 +122,8 @@ test('Flow B：旧版 GEO 观测历史列表与文章关系洞察只读视图在
   ));
   await page.goto('/geo/observations');
   expect((await observationsResponse).status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: 'GEO 观测记录' })).toBeVisible();
-  await expect(page.getByText('只读历史视图')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '历史观测记录' })).toBeVisible();
+  await expect(page.getByText('历史入口已停止新增与追加更正').first()).toBeVisible();
 
   const insightsResponse = page.waitForResponse((response) => (
     response.request().method() === 'GET'
@@ -127,5 +131,5 @@ test('Flow B：旧版 GEO 观测历史列表与文章关系洞察只读视图在
   ));
   await page.goto('/geo/insights');
   expect((await insightsResponse).status()).toBe(200);
-  await expect(page.getByRole('heading', { level: 1, name: 'GEO 洞察' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '文章关系洞察' })).toBeVisible();
 });

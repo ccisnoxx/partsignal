@@ -125,7 +125,7 @@ describe('FactVersionDetailPage', () => {
     const get = vi.spyOn(api, 'GET').mockResolvedValue(response(approvedVersion));
     renderDetail();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '事实版本 v2' })).toBeInTheDocument();
     expect(screen.getAllByText('已批准')).toHaveLength(2);
     expect(screen.getByText('只读 · 不可变快照')).toBeInTheDocument();
     expect(screen.getByLabelText('事实版本 v2 Markdown 快照')).toHaveTextContent('工作电压：5V');
@@ -170,7 +170,7 @@ describe('FactVersionDetailPage', () => {
   it('接受 UUID 大小写差异，但拒绝真实 productId mismatch 且不泄漏快照', async () => {
     vi.spyOn(api, 'GET').mockResolvedValue(response(approvedVersion));
     const { queryClient } = renderDetail(detailPath.replace(productId, productId.toUpperCase()));
-    expect(await screen.findByRole('heading', { name: 'FactVersion v2' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '事实版本 v2' })).toBeInTheDocument();
 
     queryClient.setQueryData(factVersionQueryOptions(versionId).queryKey, {
       ...approvedVersion,
@@ -211,12 +211,12 @@ describe('FactVersionDetailPage', () => {
 
     get.mockResolvedValueOnce(response(approvedVersion));
     await user.click(screen.getByRole('button', { name: '重试' }));
-    expect(await screen.findByRole('heading', { name: 'FactVersion v2' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '事实版本 v2' })).toBeInTheDocument();
 
     get.mockResolvedValueOnce(errorResponse(503, 'FACT_VERSION_UNAVAILABLE', 'req-refresh-error'));
     await queryClient.refetchQueries({ queryKey: factVersionQueryOptions(versionId).queryKey });
     expect(await screen.findByText('刷新事实版本失败，已保留当前不可变快照')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'FactVersion v2' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '事实版本 v2' })).toBeInTheDocument();
   });
 
   it('只读展示提交审核时冻结的 5 项运营元数据快照', async () => {

@@ -283,7 +283,7 @@ describe('PromptWorkspacePage', () => {
       await user.click(within(dialog).getByRole('button', { name: '确认删除' }));
       await waitFor(() => expect(router.state.location.search).toEqual({}));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-      expect(screen.getByText(/从 Prompt Library 选择/)).toBeInTheDocument();
+      expect(screen.getByText(/从提示词模板库选择/)).toBeInTheDocument();
       expect(get.mock.calls.filter((call) => call[0] === '/api/v1/platform-prompts/{platform_prompt_id}')).toHaveLength(2);
     } else {
       await user.clear(name);
@@ -437,7 +437,7 @@ describe('PromptWorkspacePage', () => {
     const { router } = renderWorkspace();
 
     expect(await screen.findByRole('heading', { level: 1, name: '提示词模板' })).toBeInTheDocument();
-    expect(screen.getByText(/从 Prompt Library 选择/)).toBeInTheDocument();
+    expect(screen.getByText(/从提示词模板库选择/)).toBeInTheDocument();
     expect(get.mock.calls.map((call) => call[0])).toEqual(['/api/v1/platform-prompts']);
 
     await userEvent.click(screen.getByRole('button', { name: /技术文章 Prompt/ }));
@@ -777,7 +777,7 @@ describe('PromptWorkspacePage', () => {
     ));
     await waitFor(() => expect(router.state.location.search).toEqual({ q: '技术' }));
     expect(screen.queryByRole('dialog', { name: '要离开当前页面吗？' })).not.toBeInTheDocument();
-    expect(screen.getByText(/从 Prompt Library 选择/)).toBeInTheDocument();
+    expect(screen.getByText(/从提示词模板库选择/)).toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ['configuration', 'prompts', 'detail', promptId],
       refetchType: 'none',

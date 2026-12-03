@@ -2168,7 +2168,7 @@ export interface paths {
         };
         get: operations["listGeoObservations"];
         put?: never;
-        post: operations["createGeoObservation"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2215,22 +2215,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getGeoObservationDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/geo-observations/{observation_id}/correction-context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGeoObservationCorrectionContext"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7719,13 +7703,6 @@ export interface components {
             /** Format: uuid */
             published_article_id?: string | null;
         };
-        GeoArticleResultCreate: {
-            /** Format: uuid */
-            published_article_id: string;
-            discovered: boolean;
-            mentioned: boolean;
-            accuracy: components["schemas"]["AccuracyStatus"] | null;
-        };
         GeoArticleResult: {
             /** Format: uuid */
             published_article_id: string;
@@ -7749,21 +7726,6 @@ export interface components {
         };
         GeoPublicationCandidateList: {
             items: components["schemas"]["GeoPublicationCandidate"][];
-        };
-        GeoObservationCreate: {
-            /** Format: uuid */
-            product_id: string;
-            /** Format: uuid */
-            query_topic_id: string;
-            search_platform: string;
-            search_query: string;
-            /** Format: date-time */
-            tested_at: string;
-            article_results: components["schemas"]["GeoArticleResultCreate"][];
-            attachment_file_ids?: string[];
-            notes: string;
-            /** Format: uuid */
-            supersedes_id?: string | null;
         };
         /** @description 内容规则只携带 published_article_id；覆盖规则只携带 query_topic_id 与 geo_platform。目标 Product、Platform Profile 与 Fact Version 由命令端重新校验。 */
         GeoOptimizationContentTaskCreate: {
@@ -7822,7 +7784,7 @@ export interface components {
             workflow_stage: "LEGACY";
             /** @constant */
             primary_task: "VIEW_HISTORICAL_RECORD";
-            available_actions: "CORRECT"[];
+            available_actions: "DELETE"[];
             /** Format: date-time */
             created_at: string;
         };
@@ -7855,8 +7817,8 @@ export interface components {
             /** @enum {string} */
             workflow_stage: "READY" | "INCOMPLETE" | "SUPERSEDED";
             /** @enum {string} */
-            primary_task: "VIEW_ANALYSIS" | "CORRECT_OBSERVATION" | "VIEW_CORRECTION_HISTORY";
-            available_actions: ("CORRECT" | "DELETE")[];
+            primary_task: "VIEW_ANALYSIS" | "VIEW_CORRECTION_HISTORY";
+            available_actions: "DELETE"[];
             /** Format: date-time */
             created_at: string;
         };
@@ -7913,11 +7875,6 @@ export interface components {
             product: components["schemas"]["GeoObservationListProduct"];
             correction_history: components["schemas"]["GeoObservationCorrectionHistoryItem"][];
         };
-        GeoObservationCorrectionContext: {
-            detail: components["schemas"]["ManualGeoObservationDetail"];
-            correction_article_results: components["schemas"]["GeoArticleResult"][];
-            query_topic_options: components["schemas"]["GeoObservationDetailQueryTopic"][];
-        };
         GeoObservationDetail: components["schemas"]["LegacyGeoObservationDetail"] | components["schemas"]["ManualGeoObservationDetail"];
         GeoObservationList: {
             items: components["schemas"]["GeoObservation"][];
@@ -7956,7 +7913,7 @@ export interface components {
             recorder: components["schemas"]["ActorSummary"];
             /** Format: date-time */
             observed_at: string;
-            available_actions: ("CORRECT" | "DELETE")[];
+            available_actions: "DELETE"[];
         };
         GeoObservationListPage: {
             items: components["schemas"]["GeoObservationListItem"][];
@@ -25361,40 +25318,6 @@ export interface operations {
             422: components["responses"]["ErrorResponse"];
         };
     };
-    createGeoObservation: {
-        parameters: {
-            query?: never;
-            header: {
-                "X-CSRF-Token": components["parameters"]["CsrfHeader"];
-                "X-Request-ID"?: components["parameters"]["RequestIdHeader"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GeoObservationCreate"];
-            };
-        };
-        responses: {
-            /** @description 已追加观测 */
-            201: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestIdResponseHeader"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeoObservation"];
-                };
-            };
-            400: components["responses"]["ErrorResponse"];
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            404: components["responses"]["ErrorResponse"];
-            409: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-        };
-    };
     listGeoObservationItems: {
         parameters: {
             query?: {
@@ -25516,37 +25439,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GeoObservationDetail"];
-                };
-            };
-            400: components["responses"]["ErrorResponse"];
-            401: components["responses"]["ErrorResponse"];
-            403: components["responses"]["ErrorResponse"];
-            404: components["responses"]["ErrorResponse"];
-            409: components["responses"]["ErrorResponse"];
-            422: components["responses"]["ErrorResponse"];
-        };
-    };
-    getGeoObservationCorrectionContext: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Request-ID"?: components["parameters"]["RequestIdHeader"];
-            };
-            path: {
-                observation_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Frontend V2 GEO 更正工作台上下文；一次返回只读历史与当前文章候选 */
-            200: {
-                headers: {
-                    "X-Request-ID": components["headers"]["RequestIdResponseHeader"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GeoObservationCorrectionContext"];
                 };
             };
             400: components["responses"]["ErrorResponse"];

@@ -23,8 +23,6 @@ from app.schemas.content import ContentTaskOut
 from app.schemas.geo_files import (
     GeoAccuracy,
     GeoInsights,
-    GeoObservationCorrectionContext,
-    GeoObservationCreate,
     GeoObservationDetail,
     GeoObservationKind,
     GeoObservationList,
@@ -55,9 +53,6 @@ from app.services.geo_observation import (
 )
 from app.services.geo_observation import (
     get_geo_observation as get_geo_observation_service,
-)
-from app.services.geo_observation import (
-    get_geo_observation_correction_context as get_geo_observation_correction_context_service,
 )
 from app.services.geo_observation import (
     get_geo_observation_detail as get_geo_observation_detail_service,
@@ -262,23 +257,6 @@ def get_geo_observation_detail(
     return get_geo_observation_detail_service(db, observation_id, actor=user)
 
 
-@router.get(
-    "/geo-observations/{observation_id}/correction-context",
-    response_model=GeoObservationCorrectionContext,
-    operation_id="getGeoObservationCorrectionContext",
-    responses=error_responses(401, 403, 404, 409, 422),
-    dependencies=[Depends(_geo_observation_read_snapshot)],
-)
-def get_geo_observation_correction_context(
-    observation_id: uuid.UUID,
-    db: DbSession,
-    analyst: CurrentUser,
-) -> GeoObservationCorrectionContext:
-    """返回仅供当前人工观测追加更正的工作台上下文。"""
-    assert_account_types(analyst, (AccountType.ADMIN, AccountType.ENGINEER))
-    return get_geo_observation_correction_context_service(db, observation_id, actor=analyst)
-
-
 @router.delete(
     "/geo-observations/{observation_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -319,23 +297,19 @@ def list_geo_observation_publications(
 
 @router.post(
     "/geo-observations",
-    response_model=GeoObservationOut,
-    status_code=status.HTTP_201_CREATED,
+    status_code=status.HTTP_410_GONE,
     operation_id="createGeoObservation",
-    responses=error_responses(401, 403, 404, 409, 422),
+    include_in_schema=False,
+    responses=error_responses(401, 403, 410),
 )
 def create_geo_observation(
-    payload: GeoObservationCreate,
     request: Request,
-    db: DbSession,
     analyst: CurrentUser,
     _csrf: CsrfProtected,
-) -> GeoObservationOut:
+) -> None:
+    """旧版人工观测写入兼容墓碑接口：返回 410，不再作为公开 OpenAPI 能力暴露。"""
     assert_account_types(analyst, (AccountType.ADMIN, AccountType.ENGINEER))
-    observation = create_geo_observation_command(
-        db=db, payload=payload, actor=analyst, request_id=request.state.request_id
-    )
-    return get_geo_observation_service(db, observation.id, actor=analyst)
+    create_geo_observation_command(actor=analyst, request_id=request.state.request_id)
 
 
 @router.get(

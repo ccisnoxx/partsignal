@@ -6,13 +6,13 @@ import { geoObservationDetailQueryOptions } from '@/domains/geo/geo.api';
 import { GeoObservationDetailPage } from '@/domains/geo/geo-observation-detail-page';
 
 export const Route = createFileRoute('/_app/geo/observations/$observationId')({
-  staticData: { breadcrumb: '观测详情' },
+  staticData: { breadcrumb: '历史观测详情' },
   head: ({ params }) => ({
-    meta: [{ title: `GEO Observation ${params.observationId} | PartSignal` }],
+    meta: [{ title: `历史观测详情 ${params.observationId} | PartSignal` }],
   }),
   beforeLoad: ({ params }) => {
     if (!z.uuid().safeParse(params.observationId).success) {
-      throw new Error(`GEO Observation ID 不是有效 UUID：${params.observationId}`);
+      throw new Error(`历史观测 ID 不是有效 UUID：${params.observationId}`);
     }
   },
   loader: ({ context, params }) => {
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/_app/geo/observations/$observationId')({
     }
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="GEO Observation Detail 发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="历史观测详情发生意外错误" />
   ),
   component: GeoObservationDetailRoute,
 });

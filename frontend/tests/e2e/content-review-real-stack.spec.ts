@@ -221,7 +221,7 @@ test('Flow A：人工内容批准后进入只读版本并出现发布交接', as
   const product = await createApprovedProduct(page, suffix);
   const taskId = await createReviewReadyTask(page, session.csrf_token, product, platform.name, suffix);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   const contentReviewCard = page.locator('[data-workbench-count="content_reviews"]');
   await expect(contentReviewCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(contentReviewCard.getByRole('link', { name: '查看内容审核' })).toHaveAttribute(

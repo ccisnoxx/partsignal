@@ -25,6 +25,7 @@ import {
 } from '@/design-system/primitives/select';
 import { campaignKeys } from '@/domains/campaigns/campaign.api';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { ContentBriefFields } from './content-brief-fields';
 import {
   contentKeys,
@@ -312,7 +313,7 @@ function NewContentTaskPage({
   return (
     <section className="max-w-3xl space-y-6" aria-labelledby="new-content-task-title">
       <header className="space-y-1">
-        <p className="type-eyebrow">ADVANCED CONTENT WORKFLOW</p>
+        <p className="type-eyebrow">{pageEyebrows.contentNewTask}</p>
         <h1 className="type-page-title" id="new-content-task-title">创建内容任务</h1>
         <p className="text-[13px] text-text-secondary">
           选择可选活动、产品与已批准事实、目标问题主题、目标平台，并冻结本次任务的内容 Brief。

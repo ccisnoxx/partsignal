@@ -9,6 +9,7 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline, type TimelineItem } from '@/design-system/workspace/timeline';
 import type { components } from '@/shared/api/generated/schema';
+import { generationJobTypeLabels, lookupStatusLabel } from '@/shared/ui-copy';
 import {
   ContentRequestError,
   contentVersionDetailErrorKind,
@@ -85,7 +86,7 @@ function ContentVersionDetailView({ detail }: { detail: ContentVersionDetail }) 
     <article aria-labelledby="content-version-title" className="min-w-0 space-y-4">
       <header className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">CONTENT VERSION v{content.version}</p>
+          <p className="type-eyebrow">内容运营 · 内容版本 v{content.version}</p>
           <h1 className="break-words type-page-title" id="content-version-title">
             {content.title}
           </h1>
@@ -220,13 +221,13 @@ function LineageStepSnapshot({ label, step }: { label: string; step: LineageStep
       <h3 className="font-medium text-text-primary">{label}</h3>
       <dl className="mt-3 grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
         <Metadata label="作业 ID" mono value={step.job_id} />
-        <Metadata label="作业类型" value={step.job_type} />
+        <Metadata label="作业类型" value={lookupStatusLabel(generationJobTypeLabels, step.job_type)} />
         <Metadata label="合同版本" mono value={step.contract_version} />
         <Metadata label="来源内容版本" mono value={step.source_content_version_id ?? <EmptyValue />} />
-        <Metadata label="Prompt 类型" value={prompt.kind} />
-        <Metadata label="Prompt 名称" value={prompt.name ?? '未记录'} />
-        <Metadata label="Prompt ID" mono value={prompt.id ?? <EmptyValue />} />
-        <Metadata label="Prompt 修订号" mono value={prompt.revision === null ? <EmptyValue /> : String(prompt.revision)} />
+        <Metadata label="提示词类型" value={prompt.kind} />
+        <Metadata label="提示词名称" value={prompt.name ?? '未记录'} />
+        <Metadata label="提示词 ID" mono value={prompt.id ?? <EmptyValue />} />
+        <Metadata label="提示词修订号" mono value={prompt.revision === null ? <EmptyValue /> : String(prompt.revision)} />
       </dl>
       <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-2">
         <SnapshotDetails label="渠道快照" value={step.channel} />

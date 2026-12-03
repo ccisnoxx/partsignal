@@ -141,7 +141,7 @@ test('Flow A：批准事实后展示不可变版本并交接 CREATE_CONTENT_TASK
 
   await enterFactsAndSubmit(page, markdown, summary);
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   const factReviewCard = page.locator('[data-workbench-count="fact_reviews"]');
   await expect(factReviewCard.locator('p').nth(1)).toHaveText(/^[1-9]\d*$/);
   await expect(factReviewCard.getByRole('link', { name: '查看事实审核' })).toHaveAttribute(
@@ -233,7 +233,7 @@ test('Flow A：批准事实后展示不可变版本并交接 CREATE_CONTENT_TASK
   );
   await versionLink.click();
 
-  await expect(page.getByRole('heading', { level: 1, name: `FactVersion v${detail.approved_fact!.version}` }))
+  await expect(page.getByRole('heading', { level: 1, name: `事实版本 v${detail.approved_fact!.version}` }))
     .toBeVisible();
   await expect(page.getByLabel(`事实版本 v${detail.approved_fact!.version} Markdown 快照`))
     .toContainText(marker);
@@ -256,7 +256,7 @@ test('Flow B：退回后修订产生新版本，审核历史严格归属当前 F
   await openProductsList(page);
   const firstReviewRow = await productRow(page, product.partNumber);
   await firstReviewRow.getByRole('link', { name: '审核', exact: true }).click();
-  await expect(page.getByText('FactVersion v1', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('事实版本 v1', { exact: false }).first()).toBeVisible();
   let history = page.getByRole('heading', { name: '审核历史' }).locator('xpath=ancestor::section[1]');
   await expect(history).toContainText(firstSummary);
 
@@ -285,7 +285,7 @@ test('Flow B：退回后修订产生新版本，审核历史严格归属当前 F
   await openProductsList(page);
   const secondReviewRow = await productRow(page, product.partNumber);
   await secondReviewRow.getByRole('link', { name: '审核', exact: true }).click();
-  await expect(page.getByText('FactVersion v2', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('事实版本 v2', { exact: false }).first()).toBeVisible();
 
   history = page.getByRole('heading', { name: '审核历史' }).locator('xpath=ancestor::section[1]');
   await expect(history).toContainText(secondSummary);
@@ -315,7 +315,7 @@ test('Flow B：退回后修订产生新版本，审核历史严格归属当前 F
   await expect(page).toHaveURL(
     `/products/${product.productId}/facts/versions/${secondVersionId}`,
   );
-  await expect(page.getByRole('heading', { level: 1, name: 'FactVersion v2' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '事实版本 v2' })).toBeVisible();
   await expect(page.getByLabel('事实版本 v2 Markdown 快照')).toContainText('修订稿');
   await expect(page.getByRole('textbox')).toHaveCount(0);
 
@@ -394,7 +394,7 @@ test('Flow D：过期 revision 真实返回 409，不重放并保留服务端最
 
   await expect(page.getByText('待修订', { exact: true }).first()).toBeVisible();
   const context = page.getByRole('region', { name: '审核上下文' });
-  await expect(context.getByText('Revision', { exact: true }).locator('xpath=following-sibling::dd'))
+  await expect(context.getByText('修订号', { exact: true }).locator('xpath=following-sibling::dd'))
     .toHaveText('1');
   await expect(page.getByRole('button', { name: /批准事实|退回修改/ })).toHaveCount(0);
 

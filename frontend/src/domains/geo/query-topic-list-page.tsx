@@ -172,7 +172,6 @@ function QueryTopicListPage({
       queryClient.invalidateQueries({ queryKey: geoKeys.topics() }),
       queryClient.invalidateQueries({ queryKey: geoKeys.lists() }),
       queryClient.invalidateQueries({ queryKey: geoKeys.details() }),
-      queryClient.invalidateQueries({ queryKey: geoKeys.correctionContexts() }),
       queryClient.invalidateQueries({ queryKey: geoKeys.insights() }),
       queryClient.invalidateQueries({ queryKey: contentKeys.details() }),
       queryClient.invalidateQueries({ queryKey: contentKeys.editorContexts() }),
@@ -527,10 +526,10 @@ function CompactVariants({ variants }: { variants: string[] }) {
 function ReferenceSummary({ references }: { references: QueryTopicListItem['references'] }) {
   return (
     <div className="space-y-0.5 whitespace-nowrap text-xs">
-      <p>Content Task {references.content_task_count}</p>
-      <p>Campaign {references.campaign_count}</p>
-      <p>GEO Optimization {references.geo_optimization_count}</p>
-      <p>Observation {references.observation_count}</p>
+      <p>内容任务 {references.content_task_count}</p>
+      <p>内容活动 {references.campaign_count}</p>
+      <p>GEO 优化 {references.geo_optimization_count}</p>
+      <p>历史观测 {references.observation_count}</p>
     </div>
   );
 }
@@ -738,10 +737,10 @@ function QueryTopicReferencesDialog({
         </DialogHeader>
         {hrefs && (
           <ul className="space-y-2">
-            <ReferenceLink count={topic.references.content_task_count} href={hrefs.contentTasks} label="Content Task" />
+            <ReferenceLink count={topic.references.content_task_count} href={hrefs.contentTasks} label="内容任务" />
             <ReferenceLink count={topic.references.campaign_count} href="/content/campaigns" label="内容活动" />
-            <ReferenceLink count={topic.references.geo_optimization_count} href={hrefs.geoOptimization} label="GEO Optimization 来源" />
-            <ReferenceLink count={topic.references.observation_count} href={hrefs.observations} label="Observation" />
+            <ReferenceLink count={topic.references.geo_optimization_count} href={hrefs.geoOptimization} label="GEO 优化来源" />
+            <ReferenceLink count={topic.references.observation_count} href={hrefs.observations} label="历史观测" />
           </ul>
         )}
         <p className="text-xs text-text-muted">
@@ -941,16 +940,16 @@ function queryTopicDeleteReferenceLinks(error: unknown, topicId?: string): Query
     const count = 'count' in reference ? reference.count : undefined;
     if (!Number.isInteger(count) || Number(count) <= 0) return [];
     if (type === 'CONTENT_TASK') {
-      return [{ type, count: Number(count), href: hrefs.contentTasks, label: 'Content Task' }];
+      return [{ type, count: Number(count), href: hrefs.contentTasks, label: '内容任务' }];
     }
     if (type === 'CONTENT_CAMPAIGN') {
       return [{ type, count: Number(count), href: '/content/campaigns', label: '内容活动' }];
     }
     if (type === 'GEO_OPTIMIZATION_SOURCE') {
-      return [{ type, count: Number(count), href: hrefs.geoOptimization, label: 'GEO Optimization 来源' }];
+      return [{ type, count: Number(count), href: hrefs.geoOptimization, label: 'GEO 优化来源' }];
     }
     if (type === 'GEO_OBSERVATION') {
-      return [{ type, count: Number(count), href: hrefs.observations, label: 'Observation' }];
+      return [{ type, count: Number(count), href: hrefs.observations, label: '历史观测' }];
     }
     return [];
   });
@@ -961,7 +960,7 @@ function queryTopicProjectionReferenceLinks(topic: QueryTopicListItem): QueryTop
   const links: QueryTopicReferenceLink[] = [];
   for (const blocker of topic.deletion?.blockers ?? []) {
     if (blocker.type === 'CONTENT_TASK') {
-      links.push({ type: blocker.type, count: blocker.count, href: hrefs.contentTasks, label: 'Content Task' });
+      links.push({ type: blocker.type, count: blocker.count, href: hrefs.contentTasks, label: '内容任务' });
       continue;
     }
     if (blocker.type === 'CONTENT_CAMPAIGN') {
@@ -969,11 +968,11 @@ function queryTopicProjectionReferenceLinks(topic: QueryTopicListItem): QueryTop
       continue;
     }
     if (blocker.type === 'GEO_OPTIMIZATION_SOURCE') {
-      links.push({ type: blocker.type, count: blocker.count, href: hrefs.geoOptimization, label: 'GEO Optimization 来源' });
+      links.push({ type: blocker.type, count: blocker.count, href: hrefs.geoOptimization, label: 'GEO 优化来源' });
       continue;
     }
     if (blocker.type === 'GEO_OBSERVATION') {
-      links.push({ type: blocker.type, count: blocker.count, href: hrefs.observations, label: 'Observation' });
+      links.push({ type: blocker.type, count: blocker.count, href: hrefs.observations, label: '历史观测' });
     }
   }
   return links;

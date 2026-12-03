@@ -196,7 +196,7 @@ test('AI DRAFT 保持源版本只读，显示 snapshot 摘要并创建 based_on 
     await page.getByRole('tab', { name: '参考' }).click();
   }
   await expect(page.getByText('模型：Fixture Model')).toBeVisible();
-  await expect(page.getByText('Prompt：Content Prompt')).toBeVisible();
+  await expect(page.getByText('提示词模板：Content Prompt')).toBeVisible();
   if (testInfo.project.name === 'foundation-mobile') {
     await page.getByRole('tab', { name: '内容文档' }).click();
   }
@@ -321,7 +321,7 @@ test('SUBMIT_REVIEW 409 保留 Dialog 与本地输入，失败 reload 不采用�
   if (testInfo.project.name === 'foundation-mobile') {
     await page.getByRole('tab', { name: '上下文' }).click();
   }
-  await expect(page.getByText('REVISE_CONTENT')).toBeVisible();
+  await expect(page.getByText('修订内容')).toBeVisible();
   await expect(page.getByRole('button', { name: '创建人工修订' })).toBeVisible();
   await expect(page.getByRole('button', { name: '提交审核' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '保存草稿' })).toHaveCount(0);

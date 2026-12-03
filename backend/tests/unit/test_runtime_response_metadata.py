@@ -393,10 +393,8 @@ WAVE_3_OPERATION_IDS = (
     "listGeoObservationItems",
     "getGeoObservation",
     "getGeoObservationDetail",
-    "getGeoObservationCorrectionContext",
     "deleteGeoObservation",
     "listGeoObservationPublications",
-    "createGeoObservation",
     "getGeoInsights",
     "createGeoOptimizationContentTask",
     "getWorkbench",
@@ -440,10 +438,8 @@ WAVE_3_GROUPS = {
         "listGeoObservationItems",
         "getGeoObservation",
         "getGeoObservationDetail",
-        "getGeoObservationCorrectionContext",
         "deleteGeoObservation",
         "listGeoObservationPublications",
-        "createGeoObservation",
         "getGeoInsights",
         "createGeoOptimizationContentTask",
     },
@@ -499,10 +495,8 @@ WAVE_3_EXPECTED_STATUSES = {
     "listGeoObservationItems": {"200", "401", "403", "409", "422"},
     "getGeoObservation": {"200", "401", "403", "404", "409", "422"},
     "getGeoObservationDetail": {"200", "401", "403", "404", "409", "422"},
-    "getGeoObservationCorrectionContext": {"200", "401", "403", "404", "409", "422"},
     "deleteGeoObservation": {"204", "401", "403", "404", "409", "422"},
     "listGeoObservationPublications": {"200", "401", "403", "404", "422"},
-    "createGeoObservation": {"201", "401", "403", "404", "409", "422"},
     "getGeoInsights": {"200", "401", "403", "404", "409", "422"},
     "createGeoOptimizationContentTask": {"201", "401", "403", "404", "409", "422"},
     "getWorkbench": {"200", "401", "403", "409"},
@@ -510,10 +504,8 @@ WAVE_3_EXPECTED_STATUSES = {
 
 GEO_SUCCESS_OPERATION_IDS = (
     "listGeoObservations",
-    "createGeoObservation",
     "getGeoObservation",
     "getGeoObservationDetail",
-    "getGeoObservationCorrectionContext",
 )
 
 # Phase X 为所有既有波次追加同一个跨切面 400；业务错误状态集合本身不变。
@@ -642,9 +634,9 @@ def test_runtime_request_context_covers_all_operations_and_responses() -> None:
     runtime = app.openapi()
     operations = _operation_map(runtime)
 
-    assert len(operations) == 343
-    assert len(set(operations)) == 343
-    assert sum(len(operation["responses"]) for operation in operations.values()) == 2221
+    assert len(operations) == 341
+    assert len(set(operations)) == 341
+    assert sum(len(operation["responses"]) for operation in operations.values()) == 2207
     parameter_ref = {"$ref": "#/components/parameters/RequestIdHeader"}
     header_ref = {"$ref": "#/components/headers/RequestIdResponseHeader"}
     parameter_schema = {
@@ -683,9 +675,9 @@ def test_runtime_request_context_merge_does_not_change_route_metadata() -> None:
     augmented = app.openapi()
     stripped = _strip_request_context_metadata(augmented)
 
-    assert sum(len(operation["responses"]) for operation in _operation_map(raw).values()) == 1878
+    assert sum(len(operation["responses"]) for operation in _operation_map(raw).values()) == 1866
     assert (
-        sum(len(operation["responses"]) for operation in _operation_map(stripped).values()) == 1878
+        sum(len(operation["responses"]) for operation in _operation_map(stripped).values()) == 1866
     )
     # 安装版本的 FastAPI 省略 None 默认；这里只移除已声明且显式恢复的 nullable annotation。
     raw_settings = raw["components"]["schemas"]["GeoApiSettings"]["properties"]
@@ -767,17 +759,17 @@ def test_wave_3_inventory_is_complete_and_disjoint(
     wave_operations: tuple[dict[str, Any], dict[str, Any]],
 ) -> None:
     contract, runtime = wave_operations
-    assert len(WAVE_3_OPERATION_IDS) == 41
-    assert len(set(WAVE_3_OPERATION_IDS)) == 41
+    assert len(WAVE_3_OPERATION_IDS) == 39
+    assert len(set(WAVE_3_OPERATION_IDS)) == 39
     assert {name: len(ids) for name, ids in WAVE_3_GROUPS.items()} == {
         "publication": 30,
-        "observation": 10,
+        "observation": 8,
         "workbench": 1,
     }
     assert set().union(*WAVE_3_GROUPS.values()) == set(WAVE_3_OPERATION_IDS)
     assert set(WAVE_3_EXPECTED_STATUSES) == set(WAVE_3_OPERATION_IDS)
     all_wave_ids = set(WAVE_1_OPERATION_IDS) | set(WAVE_2_OPERATION_IDS) | set(WAVE_3_OPERATION_IDS)
-    assert len(all_wave_ids) == 162
+    assert len(all_wave_ids) == 160
     assert not set(WAVE_1_OPERATION_IDS) & set(WAVE_2_OPERATION_IDS)
     assert not set(WAVE_1_OPERATION_IDS) & set(WAVE_3_OPERATION_IDS)
     assert not set(WAVE_2_OPERATION_IDS) & set(WAVE_3_OPERATION_IDS)
@@ -842,7 +834,7 @@ def test_wave_3_success_occurrences_and_response_boundaries(
         )
         for status_code in ("200", "201", "204")
     }
-    assert success_occurrences == {"200": 32, "201": 6, "204": 3}
+    assert success_occurrences == {"200": 31, "201": 5, "204": 3}
     error_occurrences = {
         status_code: sum(
             status_code in WAVE_3_EXPECTED_STATUSES[operation_id]
@@ -850,7 +842,7 @@ def test_wave_3_success_occurrences_and_response_boundaries(
         )
         for status_code in ("401", "403", "404", "409", "422")
     }
-    assert error_occurrences == {"401": 41, "403": 41, "404": 32, "409": 37, "422": 38}
+    assert error_occurrences == {"401": 39, "403": 39, "404": 30, "409": 35, "422": 36}
     for operation_id in WAVE_3_OPERATION_IDS:
         responses = runtime[operation_id]["responses"]
         assert all(
@@ -899,11 +891,11 @@ def test_wave_2_response_comparator_has_no_differences() -> None:
 
 
 def test_geo_success_schema_identity_and_alias_compatibility() -> None:
-    """验证 GEO success response 的五个受影响操作与 Python 兼容别名。"""
+    """验证 GEO success response 的三个受影响操作与 Python 兼容别名。"""
     contract = _contract_document()
     runtime = app.openapi()
-    assert len(GEO_SUCCESS_OPERATION_IDS) == 5
-    assert len(set(GEO_SUCCESS_OPERATION_IDS)) == 5
+    assert len(GEO_SUCCESS_OPERATION_IDS) == 3
+    assert len(set(GEO_SUCCESS_OPERATION_IDS)) == 3
     for document in (contract, runtime):
         operation_ids = set(_operation_map(document))
         assert set(GEO_SUCCESS_OPERATION_IDS) <= operation_ids
@@ -954,7 +946,7 @@ def test_geo_success_schema_identity_and_alias_compatibility() -> None:
         "is_current": True,
         "workflow_stage": "LEGACY",
         "primary_task": "VIEW_HISTORICAL_RECORD",
-        "available_actions": ["CORRECT"],
+        "available_actions": [],
         "created_at": timestamp,
     }
     manual_payload = {

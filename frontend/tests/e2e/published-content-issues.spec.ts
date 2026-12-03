@@ -13,7 +13,7 @@ test('Issues 六列表与 Workspace 使用 canonical 单读边界', async ({ pag
   await page.goto('/publishing/issues');
 
   await expect(page).toHaveURL(canonical);
-  await expect(page.getByRole('heading', { level: 1, name: '发布内容问题' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '发布后问题' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(6);
   expect(publicationApi.issueListRequests).toHaveLength(1);
 

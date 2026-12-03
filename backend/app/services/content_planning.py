@@ -608,6 +608,59 @@ def _idempotency_conflict() -> AppError:
     return AppError("IDEMPOTENCY_CONFLICT", "幂等键已用于另一内容任务创建请求", 409)
 
 
+def _add_ordinary_content_task_with_idempotency_recovery(
+    *,
+    db: Session,
+    payload: ContentTaskTarget,
+    profile: PlatformProfile,
+    actor: User,
+    idempotency_key: str,
+    query_topic_id: uuid.UUID | None,
+    campaign_id: uuid.UUID | None,
+    brief: ContentBriefInput | None,
+    commit: bool,
+) -> ContentTask:
+    """写入普通或联动内容任务，并在幂等键唯一约束冲突时按权威身份恢复或拒绝。"""
+    try:
+        task = add_locked_content_task(
+            db=db,
+            payload=payload,
+            profile=profile,
+            actor=actor,
+            idempotency_key=idempotency_key,
+            query_topic_id=query_topic_id,
+            campaign_id=campaign_id,
+            brief=brief,
+        )
+    except IntegrityError as error:
+        # 外层事务协调者不能在 root rollback 释放锁后继续创建来源关联。
+        if not commit or not _is_content_task_idempotency_integrity_error(error):
+            raise
+        db.rollback()
+        winner = db.scalar(
+            select(ContentTask).where(ContentTask.idempotency_key == idempotency_key)
+        )
+        if winner is None:
+            raise error
+        same_identity = _content_task_has_ordinary_identity(
+            db,
+            winner,
+            payload,
+            require_complete=True,
+            query_topic_id=query_topic_id,
+            campaign_id=campaign_id,
+            brief=brief,
+        )
+        if same_identity is None:
+            raise error
+        if not same_identity:
+            raise _idempotency_conflict() from error
+        return winner
+    if commit:
+        db.commit()
+    return task
+
+
 def create_linked_content_task(
     *,
     db: Session,
@@ -654,17 +707,17 @@ def create_linked_content_task(
         is None
     ):
         raise not_found("GEO问题主题")
-    task = add_locked_content_task(
+    return _add_ordinary_content_task_with_idempotency_recovery(
         db=db,
         payload=payload,
         profile=profile,
         actor=actor,
         idempotency_key=idempotency_key,
         query_topic_id=query_topic_id,
+        campaign_id=None,
+        brief=None,
+        commit=commit,
     )
-    if commit:
-        db.commit()
-    return task
 
 
 def create_content_task(
@@ -725,41 +778,14 @@ def create_content_task(
             platform_profile_id=payload.platform_profile_id,
         )
 
-    try:
-        task = add_locked_content_task(
-            db=db,
-            payload=payload,
-            profile=profile,
-            actor=actor,
-            idempotency_key=idempotency_key,
-            query_topic_id=payload.query_topic_id,
-            campaign_id=payload.campaign_id,
-            brief=payload.brief,
-        )
-    except IntegrityError as error:
-        # 外层事务协调者不能在root rollback释放锁后继续创建来源关联。
-        if not commit or not _is_content_task_idempotency_integrity_error(error):
-            raise
-        db.rollback()
-        winner = db.scalar(
-            select(ContentTask).where(ContentTask.idempotency_key == idempotency_key)
-        )
-        if winner is None:
-            raise error
-        same_identity = _content_task_has_ordinary_identity(
-            db,
-            winner,
-            payload,
-            require_complete=True,
-            query_topic_id=payload.query_topic_id,
-            campaign_id=payload.campaign_id,
-            brief=payload.brief,
-        )
-        if same_identity is None:
-            raise error
-        if not same_identity:
-            raise _idempotency_conflict() from error
-        return winner
-    if commit:
-        db.commit()
-    return task
+    return _add_ordinary_content_task_with_idempotency_recovery(
+        db=db,
+        payload=payload,
+        profile=profile,
+        actor=actor,
+        idempotency_key=idempotency_key,
+        query_topic_id=payload.query_topic_id,
+        campaign_id=payload.campaign_id,
+        brief=payload.brief,
+        commit=commit,
+    )

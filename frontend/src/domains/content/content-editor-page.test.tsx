@@ -562,7 +562,7 @@ describe('ContentEditorPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '提交内容审核' })).not.toBeInTheDocument());
     expect(title).toHaveValue('服务端 canonical 标题');
     expect(EditorView.findFromDOM(markdown)?.state.doc.toString()).toBe('# 服务端 canonical 正文');
-    expect(screen.getByText('REVISE_CONTENT')).toBeInTheDocument();
+    expect(screen.getByText('修订内容')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '创建人工修订' })).toBeEnabled();
     expect(screen.queryByText('该任务已有待审核内容版本')).not.toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(3);
@@ -629,7 +629,7 @@ describe('ContentEditorPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '提交内容审核' })).not.toBeInTheDocument());
     expect(title).toHaveValue('服务端 canonical 标题');
     expect(EditorView.findFromDOM(markdown)?.state.doc.toString()).toBe('# 服务端 canonical 正文');
-    expect(screen.getByText('REVISE_CONTENT')).toBeInTheDocument();
+    expect(screen.getByText('修订内容')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '创建人工修订' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: '提交审核' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '保存草稿' })).not.toBeInTheDocument();

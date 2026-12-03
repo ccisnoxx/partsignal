@@ -1,0 +1,221 @@
+name: Release Check
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      full_real_stack_e2e:
+        description: "Run full 19-spec real-stack E2E suite instead of key release specs"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: release-check-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    name: PostgreSQL & Redis Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: partsignal
+          POSTGRES_PASSWORD: partsignal_ci_password
+          POSTGRES_DB: partsignal_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U partsignal -d partsignal_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      APP_ENV: test
+      PGTZ: UTC
+      DATABASE_URL: postgresql+psycopg://partsignal:partsignal_ci_password@127.0.0.1:5432/partsignal_ci
+      PARTSIGNAL_TEST_DATABASE_URL: postgresql+psycopg://partsignal:partsignal_ci_password@127.0.0.1:5432/partsignal_ci
+      REDIS_URL: redis://127.0.0.1:6379/15
+      SESSION_SECRET: test-session-secret-at-least-32-bytes
+      PARTSIGNAL_SEED_ADMIN_PASSWORD: partsignal-admin-dev
+      PARTSIGNAL_SEED_ENGINEER_PASSWORD: partsignal-engineer-dev
+      CONTENT_GENERATOR: openai-compatible
+      AI_CREDENTIAL_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      AI_ALLOW_LOCAL_HTTP: "true"
+      OBJECT_STORAGE_BACKEND: development
+      OBJECT_STORAGE_ENDPOINT: http://127.0.0.1:9000
+      OBJECT_STORAGE_PUBLIC_ENDPOINT: http://127.0.0.1:9000
+      GEO304_TEST_STORAGE_URL: http://127.0.0.1:9000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync backend dependencies
+        run: uv sync --project backend --all-extras --frozen
+      - name: Verify clean Alembic upgrade to head
+        run: uv run --project backend alembic -c backend/alembic.ini upgrade head
+      - name: Run PostgreSQL integration test suite
+        run: |
+          storage_dir="$(mktemp -d)"
+          OBJECT_STORAGE_PATH="$storage_dir" uv run --project backend uvicorn app.dev_storage:app --host 127.0.0.1 --port 9000 &
+          storage_pid=$!
+          trap 'kill "$storage_pid" 2>/dev/null || true; rm -rf "$storage_dir"' EXIT
+          for _ in $(seq 1 30); do
+            if python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/openapi.json', timeout=1)" 2>/dev/null; then
+              break
+            fi
+            sleep 0.5
+          done
+          uv run --project backend pytest \
+            backend/tests/integration \
+            --ignore=backend/tests/integration/test_geo_recovery.py
+
+  prism-glass-e2e:
+    name: Prism Glass & Legacy Observation UI E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Install Playwright Chromium
+        run: npx --prefix frontend playwright install --with-deps chromium
+      - name: Run Prism Glass and GEO UI E2E specs
+        run: |
+          npm --prefix frontend run e2e -- \
+            tests/e2e/prism-glass-ia.spec.ts \
+            tests/e2e/geo-observations.spec.ts \
+            tests/e2e/geo-observation-detail.spec.ts \
+            tests/e2e/geo-observation-correction.spec.ts \
+            tests/e2e/new-geo-observation.spec.ts \
+            tests/e2e/geo-topics.spec.ts \
+            tests/e2e/prompt-workspace.spec.ts
+
+  real-stack-e2e:
+    name: Real-Stack E2E Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: partsignal
+          POSTGRES_PASSWORD: partsignal_ci_password
+          POSTGRES_DB: partsignal_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U partsignal -d partsignal_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql+psycopg://partsignal:partsignal_ci_password@127.0.0.1:5432/partsignal_ci
+      REDIS_URL: redis://127.0.0.1:6379/15
+      SESSION_SECRET: test-session-secret-at-least-32-bytes
+      OBJECT_STORAGE_BACKEND: development
+      PGTZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend and frontend dependencies
+        run: |
+          uv sync --project backend --all-extras --frozen
+          npm --prefix frontend ci
+      - name: Install Playwright Chromium
+        run: npx --prefix frontend playwright install --with-deps chromium
+      - name: Run real-stack E2E suite
+        run: |
+          if [ "${{ inputs.full_real_stack_e2e }}" = "true" ]; then
+            PARTSIGNAL_E2E_GEO_MODE= PARTSIGNAL_E2E_SPEC= deploy/scripts/e2e-local.sh
+          else
+            PARTSIGNAL_E2E_GEO_MODE= \
+            PARTSIGNAL_E2E_SPEC=tests/e2e/auth-session-real-stack.spec.ts \
+              deploy/scripts/e2e-local.sh \
+              tests/e2e/runs-real-stack.spec.ts \
+              tests/e2e/geo-real-stack.spec.ts \
+              tests/e2e/geo-loop-real-stack.spec.ts
+          fi
+
+  docker-and-deploy-checks:
+    name: Docker Build, Compose Config & Deploy Scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend and frontend dependencies
+        run: |
+          uv sync --project backend --all-extras --frozen
+          npm --prefix frontend ci
+      - name: Install Playwright Chromium for post-run secret regression check
+        run: npx --prefix frontend playwright install --with-deps chromium
+      - name: Prepare example environment file for config validation
+        run: cp .env.example .env
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose --env-file .env -f deploy/compose.dev.yaml config --quiet
+          PARTSIGNAL_BACKEND_IMAGE=partsignal-backend \
+          PARTSIGNAL_FRONTEND_IMAGE=partsignal-frontend-v2 \
+          PARTSIGNAL_VERSION=test \
+          PARTSIGNAL_RUNTIME_ENV_FILE="$PWD/.env" \
+          PARTSIGNAL_DATA_ROOT="$PWD/data" \
+            docker compose --env-file .env -f deploy/compose.prod.yaml config --quiet
+      - name: Build backend and frontend images
+        run: |
+          docker build -f backend/Dockerfile -t partsignal-backend:test backend
+          docker build -f frontend/Dockerfile -t partsignal-frontend-v2:test frontend
+      - name: Run deploy, container, and upgrade-recovery script tests
+        run: make test-deploy-scripts

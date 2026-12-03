@@ -53,9 +53,9 @@ def test_static_request_context_metadata_covers_all_operations_and_responses() -
     contract = Path(__file__).resolve().parents[3] / "contracts" / "openapi.yaml"
     document = yaml.safe_load(contract.read_text(encoding="utf-8"))
     operations = operation_map(document)
-    assert len(operations) == 343
-    assert len({operation["operationId"] for operation in operations.values()}) == 343
-    assert sum(len(operation["responses"]) for operation in operations.values()) == 2221
+    assert len(operations) == 341
+    assert len({operation["operationId"] for operation in operations.values()}) == 341
+    assert sum(len(operation["responses"]) for operation in operations.values()) == 2207
 
     expected_parameter = {
         "name": "X-Request-ID",
@@ -312,7 +312,6 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
             "getGeoManualEntryContext",
             "getGeoObservation",
             "getGeoObservationBatch",
-            "getGeoObservationCorrectionContext",
             "getGeoObservationDetail",
             "getGeoOpportunityPublicationRepairOptions",
             "getPublicationPackage",
@@ -408,7 +407,6 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
             "createGeoDirectManualObservation",
             "createGeoEngineSurface",
             "createGeoIntervention",
-            "createGeoObservation",
             "createGeoObservationBatch",
             "createGeoOpportunityRetest",
             "createGeoOptimizationContentTask",
@@ -493,7 +491,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
         if isinstance(operation, dict) and "operationId" in operation
     }
 
-    assert len(expected) == 343
+    assert len(expected) == 341
     assert set(operations) == set(expected)
     for operation_id, operation in operations.items():
         responses = operation["responses"]
@@ -523,7 +521,7 @@ def test_frozen_response_status_signatures_cover_every_operation() -> None:
         "getWorkbench",
     }
     assert len(validation_free) == 16
-    assert sum("422" in statuses for statuses in expected.values()) == 327
+    assert sum("422" in statuses for statuses in expected.values()) == 325
     assert {
         operation_id for operation_id, statuses in expected.items() if "422" not in statuses
     } == validation_free
@@ -656,30 +654,20 @@ def test_geo_observation_list_contract_is_compact_and_preserves_v1() -> None:
         "workflow_stage",
         "primary_task",
     } & set(item["properties"])
-    assert item["properties"]["available_actions"]["items"]["enum"] == [
-        "CORRECT",
-        "DELETE",
-    ]
+    assert item["properties"]["available_actions"]["items"]["const"] == "DELETE"
     assert schemas["GeoObservationListPage"]["properties"]["items"]["items"] == {
         "$ref": "#/components/schemas/GeoObservationListItem"
     }
     assert paths["/api/v1/geo-observations"]["get"]["responses"]["200"]["content"][
         "application/json"
     ]["schema"] == {"$ref": "#/components/schemas/GeoObservationList"}
+    assert "post" not in paths["/api/v1/geo-observations"]
     assert "422" in paths["/api/v1/geo-observations/{observation_id}"]["delete"]["responses"]
     assert set(paths["/api/v1/geo-observation-publications"]["get"]["responses"]) == _statuses(
         "200", "401", "403", "404", "422"
     )
-    assert set(paths["/api/v1/geo-observations"]["post"]["responses"]) == _statuses(
-        "201", "401", "403", "404", "409", "422"
-    )
-    assert set(schemas["GeoArticleResultCreate"]["required"]) == {
-        "published_article_id",
-        "discovered",
-        "mentioned",
-        "accuracy",
-    }
-    assert not {"recommendation", "citation"} & set(schemas["GeoArticleResultCreate"]["properties"])
+    assert "GeoObservationCreate" not in schemas
+    assert "GeoArticleResultCreate" not in schemas
 
 
 def test_geo_observation_list_accepts_page_size_from_query_string(
@@ -1062,41 +1050,30 @@ def test_geo_observation_detail_contract_is_one_readonly_generated_union() -> No
     assert paths["/api/v1/geo-observations/{observation_id}"]["get"]["responses"]["200"]["content"][
         "application/json"
     ]["schema"] == {"$ref": "#/components/schemas/GeoObservation"}
-    assert paths["/api/v1/geo-observations"]["post"]["responses"]["201"]["content"][
-        "application/json"
-    ]["schema"] == {"$ref": "#/components/schemas/GeoObservation"}
 
 
-def test_geo_observation_correction_context_reuses_detail_and_append_contract() -> None:
-    """更正上下文只补当前候选，写入继续复用追加式 ObservationCreate。"""
+def test_frozen_geo_observation_correction_contract_is_removed() -> None:
+    """历史观测新增与更正已冻结，OpenAPI 不再暴露更正工作台、写入契约或 CORRECT 动作。"""
     contract = Path(__file__).resolve().parents[3] / "contracts" / "openapi.yaml"
     document = yaml.safe_load(contract.read_text(encoding="utf-8"))
     paths = document["paths"]
     schemas = document["components"]["schemas"]
-    operation = paths["/api/v1/geo-observations/{observation_id}/correction-context"]["get"]
 
-    assert operation["operationId"] == "getGeoObservationCorrectionContext"
-    assert set(operation["responses"]) == _statuses("200", "401", "403", "404", "409", "422")
-    assert operation["responses"]["200"]["content"]["application/json"]["schema"] == {
-        "$ref": "#/components/schemas/GeoObservationCorrectionContext"
-    }
-    context = schemas["GeoObservationCorrectionContext"]
-    assert set(context["required"]) == {
-        "detail",
-        "correction_article_results",
-        "query_topic_options",
-    }
-    assert context["properties"]["detail"] == {
-        "$ref": "#/components/schemas/ManualGeoObservationDetail"
-    }
-    assert context["properties"]["correction_article_results"]["items"] == {
-        "$ref": "#/components/schemas/GeoArticleResult"
-    }
-    assert context["properties"]["query_topic_options"]["items"] == {
-        "$ref": "#/components/schemas/GeoObservationDetailQueryTopic"
-    }
-    assert "supersedes_id" in schemas["GeoObservationCreate"]["properties"]
+    assert "post" not in paths["/api/v1/geo-observations"]
+    assert "/api/v1/geo-observations/{observation_id}/correction-context" not in paths
     assert "/api/v1/geo-observations/{observation_id}/correction" not in paths
+    assert "GeoObservationCorrectionContext" not in schemas
+    assert "GeoObservationCreate" not in schemas
+    assert "GeoArticleResultCreate" not in schemas
+    assert schemas["ManualGeoObservation"]["properties"]["primary_task"]["enum"] == [
+        "VIEW_ANALYSIS",
+        "VIEW_CORRECTION_HISTORY",
+    ]
+    assert schemas["ManualGeoObservation"]["properties"]["available_actions"]["items"] == {
+        "type": "string",
+        "const": "DELETE",
+    }
+    assert schemas["LegacyGeoObservation"]["properties"]["available_actions"]["maxItems"] == 0
 
 
 def test_geo_insight_contract_projects_actor_aware_optimization_source() -> None:

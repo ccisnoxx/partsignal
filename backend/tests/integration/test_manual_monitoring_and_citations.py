@@ -170,7 +170,8 @@ def test_0082_manual_monitoring_workflow_and_citation_links(
                     },
                     headers=headers,
                 )
-                assert legacy_post.status_code in (410, 422)
+                assert legacy_post.status_code == 410
+                assert legacy_post.json()["error"]["code"] == "LEGACY_OBSERVATION_ENTRY_FROZEN"
 
                 # 3. 验收 #1：零文章前提下创建三类问题变体与 CORE_BASELINE 计划，幂等生成今日清单
                 pv_nat = client.post(

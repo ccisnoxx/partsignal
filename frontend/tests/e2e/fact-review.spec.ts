@@ -138,7 +138,7 @@ test('409 不重放命令，展示 request ID 并刷新最新 revision', async (
   if (testInfo.project.name === 'foundation-mobile') {
     await page.getByRole('tab', { name: '审核上下文' }).click();
   }
-  await expect(page.getByRole('region', { name: '审核上下文' })).toContainText('Revision1');
+  await expect(page.getByRole('region', { name: '审核上下文' })).toContainText('修订号1');
 });
 
 test('覆盖 loading、empty、404、403、通用错误与 retry', async ({ page, productsApi }) => {

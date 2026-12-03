@@ -12,25 +12,14 @@ type GeoObservationActionContext = {
   actions: readonly GeoObservationAction[];
   deleting: boolean;
   label: string;
-  observationId: string;
 };
 
 function resolveGeoObservationOverflowActions({
   actions,
   deleting,
   label,
-  observationId,
 }: GeoObservationActionContext): OverflowRowAction[] {
   return actions.map((action): OverflowRowAction => {
-    if (action === 'CORRECT') {
-      return {
-        key: 'correct',
-        label: '更正',
-        href: `/geo/observations/${observationId}/correct`,
-        intent: 'secondary',
-        enabled: true,
-      };
-    }
     if (action === 'DELETE') {
       return {
         key: 'delete',
@@ -51,25 +40,15 @@ function resolveGeoObservationOverflowActions({
   });
 }
 
-function resolveGeoObservationPrimaryAction(
-  task: GeoObservationPrimaryTask,
-  observationId: string,
-): PrimaryRowAction {
+function resolveGeoObservationPrimaryAction(task: GeoObservationPrimaryTask): PrimaryRowAction {
   if (task === 'VIEW_ANALYSIS') {
-    return hrefPrimary('view-analysis', '查看结果', '#results');
-  }
-  if (task === 'CORRECT_OBSERVATION') {
-    return hrefPrimary(
-      'correct-observation',
-      '更正观测记录',
-      `/geo/observations/${observationId}/correct`,
-    );
+    return hrefPrimary('view-analysis', '查看监测结果', '#results');
   }
   if (task === 'VIEW_CORRECTION_HISTORY') {
     return hrefPrimary('view-correction-history', '查看更正历史', '#correction-history');
   }
   if (task === 'VIEW_HISTORICAL_RECORD') {
-    return hrefPrimary('view-historical-record', '查看原记录', '#observation-record');
+    return hrefPrimary('view-historical-record', '查看历史记录', '#observation-record');
   }
   return assertNever(task);
 }
@@ -79,7 +58,7 @@ function hrefPrimary(key: string, label: string, href: string): PrimaryRowAction
 }
 
 function assertNever(value: never): never {
-  throw new Error(`GEO Observations 收到未知动作：${String(value)}`);
+  throw new Error(`历史观测收到未知动作：${String(value)}`);
 }
 
 export {

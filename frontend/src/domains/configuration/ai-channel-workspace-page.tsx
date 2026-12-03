@@ -9,6 +9,7 @@ import {
   type PrincipalContinuation,
 } from '@/app/auth/principal-epoch';
 import { RowActions } from '@/design-system/data-table/row-actions';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { TableShell } from '@/design-system/data-table/table-shell';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { FormField } from '@/design-system/forms/form-field';
@@ -596,12 +597,12 @@ function AIChannelWorkspaceHeader({
   return (
     <header className="grid min-w-0 gap-4 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)] md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
       <div className="min-w-0 space-y-2">
-        <p className="type-eyebrow">AI CHANNEL WORKSPACE</p>
+        <p className="type-eyebrow">{pageEyebrows.aiChannelWorkspace}</p>
         <h1 className="break-words type-page-title" id="ai-channel-workspace-title">{channel.name}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={status.tone}>{status.label}</Badge>
           <span className="text-sm text-text-secondary">{providerRegistry[channel.provider_brand]}</span>
-          <span className="text-sm text-text-muted">revision {channel.revision}</span>
+          <span className="text-sm text-text-muted">修订号 {channel.revision}</span>
         </div>
       </div>
       <div className="min-w-0 md:min-w-56">

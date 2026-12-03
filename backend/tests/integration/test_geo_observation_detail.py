@@ -355,27 +355,26 @@ def test_geo_context_http_rejects_incomplete_chain_without_partial_history() -> 
                             user=SimpleNamespace(id=actor_id, account_type="ADMIN")
                         )
                         app.dependency_overrides[get_current_session] = lambda auth=auth: auth
-                        for endpoint in ("detail", "correction-context"):
-                            request_id = f"geo-context-{scenario}-{endpoint}"
-                            with pytest.warns(SAWarning, match="execution_options ignored"):
-                                response = TestClient(app).get(
-                                    f"/api/v1/geo-observations/{target_id}/{endpoint}",
-                                    headers={"X-Request-ID": request_id},
-                                )
-                            assert response.status_code == 409, response.text
-                            assert response.headers["X-Request-ID"] == request_id
-                            assert response.json() == {
-                                "error": {
-                                    "code": "GEO_OBSERVATION_CONTEXT_INCOMPLETE",
-                                    "message": "GEO 观测更正链存在分支"
-                                    if scenario == "branch"
-                                    else "GEO 观测更正链不完整",
-                                    "details": {},
-                                    "request_id": request_id,
-                                }
+                        request_id = f"geo-context-{scenario}-detail"
+                        with pytest.warns(SAWarning, match="execution_options ignored"):
+                            response = TestClient(app).get(
+                                f"/api/v1/geo-observations/{target_id}/detail",
+                                headers={"X-Request-ID": request_id},
+                            )
+                        assert response.status_code == 409, response.text
+                        assert response.headers["X-Request-ID"] == request_id
+                        assert response.json() == {
+                            "error": {
+                                "code": "GEO_OBSERVATION_CONTEXT_INCOMPLETE",
+                                "message": "GEO 观测更正链存在分支"
+                                if scenario == "branch"
+                                else "GEO 观测更正链不完整",
+                                "details": {},
+                                "request_id": request_id,
                             }
-                            with Session(conn) as verify:
-                                assert _geo_context_snapshot(verify) == before
+                        }
+                        with Session(conn) as verify:
+                            assert _geo_context_snapshot(verify) == before
                     finally:
                         transaction.rollback()
                 with Session(engine) as verify:

@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
-import { pageEyebrows } from '@/shared/ui-copy';
+import { contentTaskStatusLabels, lookupStatusLabel, pageEyebrows } from '@/shared/ui-copy';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
@@ -685,7 +685,7 @@ function BatchMatrixWorkspace({
                       params={{ taskId: task.id }}
                       to="/content/tasks/$taskId"
                     >
-                      {task.id}（{task.workflow_stage}）
+                      {task.id}（{lookupStatusLabel(contentTaskStatusLabels, task.workflow_stage)}）
                     </Link>
                   </li>
                 ))}

@@ -3,6 +3,7 @@ import { Settings2Icon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
+import { enablementStatusLabels, pageEyebrows } from '@/shared/ui-copy';
 import { EmptyTable } from '@/design-system/data-table/empty-table';
 import { FilterBar } from '@/design-system/data-table/filter-bar';
 import { RowActions } from '@/design-system/data-table/row-actions';
@@ -290,8 +291,8 @@ function PlatformListPage({
             管理平台类型
           </a>
         ) : undefined}
-        description="查看平台配置与可用发布账号，并从服务端指定的动作继续管理。"
-        eyebrow="PLATFORM SETTINGS"
+        description="查看平台与发布渠道配置及可用发布账号，并从服务端指定的动作继续管理。"
+        eyebrow={pageEyebrows.platforms}
         meta={
           platforms.data ? (
             <span className="font-mono text-xs tabular-nums text-text-muted">
@@ -299,7 +300,7 @@ function PlatformListPage({
             </span>
           ) : undefined
         }
-        title="平台与账号"
+        title="平台与发布渠道"
         titleId="platform-list-title"
       />
 
@@ -584,8 +585,8 @@ function PlatformFilters({
             ariaLabel="启用状态"
             items={[
               { value: 'ALL', label: '全部状态' },
-              { value: 'ENABLED', label: 'Enabled' },
-              { value: 'DISABLED', label: 'Disabled' },
+              { value: 'ENABLED', label: enablementStatusLabels.ENABLED },
+              { value: 'DISABLED', label: enablementStatusLabels.DISABLED },
             ]}
             onChange={(value) => onChange({
               status: value === 'ALL' ? undefined : value as PlatformSearch['status'],

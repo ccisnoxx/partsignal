@@ -4,7 +4,7 @@ import { RunsPage } from '@/domains/geo-runs/runs-page';
 import { isCanonicalRunSearch, runSearchSchema } from '@/domains/geo-runs/runs.model';
 
 export const Route = createFileRoute('/_app/geo/runs')({
-  staticData: { navId: 'geo-runs', breadcrumb: '运行中心' },
+  staticData: { navId: 'geo-runs', breadcrumb: '采集运行' },
   validateSearch: runSearchSchema,
   search: { middlewares: [({ search, next }) => next(runSearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => {

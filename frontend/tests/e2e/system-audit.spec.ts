@@ -9,11 +9,11 @@ test.beforeEach(async ({ page }) => {
 test('canonical URL、七列、导航与全部 server 参数映射成立', async ({ page, systemAuditApi }, testInfo) => {
   await page.goto('/system/audit');
   await expect(page).toHaveURL('/system/audit?page=1&pageSize=20&createdFrom=2026-08-13T00%3A00%3A00.000Z&createdTo=2026-08-16T00%3A00%3A00.000Z');
-  await expect(page.getByRole('heading', { level: 1, name: '系统审计' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '审计日志' })).toBeVisible();
   if (testInfo.project.name === 'foundation-mobile') await page.getByRole('button', { name: '打开主导航' }).click();
-  await expect(page.getByRole('link', { name: '系统审计' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: '审计日志' })).toHaveAttribute('aria-current', 'page');
   if (testInfo.project.name === 'foundation-mobile') await page.keyboard.press('Escape');
-  await expect(page.getByRole('navigation', { name: '面包屑' })).toContainText('系统审计');
+  await expect(page.getByRole('navigation', { name: '面包屑' })).toContainText('审计日志');
   await expect(page.locator('thead th')).toHaveCount(7);
   await expect(page.getByRole('columnheader', { name: '操作', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '查看详情' })).toHaveCount(0);

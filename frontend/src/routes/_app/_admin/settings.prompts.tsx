@@ -18,7 +18,7 @@ import {
 import { RouteError } from '@/design-system/workspace/route-error';
 
 export const Route = createFileRoute('/_app/_admin/settings/prompts')({
-  staticData: { navId: 'prompts', breadcrumb: 'Prompt 管理' },
+  staticData: { navId: 'prompts', breadcrumb: '提示词模板' },
   validateSearch: promptWorkspaceSearchSchema,
   search: {
     middlewares: [({ search, next }) => next(promptWorkspaceSearchSchema.parse(search))],
@@ -35,7 +35,7 @@ export const Route = createFileRoute('/_app/_admin/settings/prompts')({
     }
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="Prompt 管理发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="提示词模板发生意外错误" />
   ),
   component: PromptWorkspaceRoute,
 });

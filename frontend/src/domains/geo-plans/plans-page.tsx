@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { capturePrincipalContinuation, type PrincipalContinuation } from '@/app/auth/principal-epoch';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Button } from '@/design-system/primitives/button';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/design-system/primitives/sheet';
 import type { components } from '@/shared/api/generated/schema';
@@ -68,7 +69,7 @@ function PlansPage({ search, csrfToken, onSearchChange }: { search: PlanSearch; 
         </Button>
       }
       description="组合监测对象、问题变体和采集配置，预览运行矩阵并管理计划状态。"
-      eyebrow="MONITORING PLANS"
+      eyebrow={pageEyebrows.geoPlans}
       title="监测计划"
       titleId="plans-title"
     />

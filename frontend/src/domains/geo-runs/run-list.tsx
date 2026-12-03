@@ -6,6 +6,8 @@ import { TableShell } from '@/design-system/data-table/table-shell';
 import { TableSkeleton } from '@/design-system/data-table/table-skeleton';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
+import { MetadataDisclosure, MetadataList } from '@/design-system/primitives/metadata-disclosure';
+import { resolveGeoTriggerTypeLabel } from '@/shared/ui-copy';
 import {
   batchPrimaryLabels,
   batchStatusLabels,
@@ -50,7 +52,7 @@ function BatchTable({
         header: '冻结计划 / 批次',
         meta: { role: 'primary' },
         cell: ({ row }) => (
-          <div className="min-w-0 max-w-sm">
+          <div className="min-w-0 max-w-sm space-y-1.5">
             <Button
               className="h-auto max-w-full justify-start p-0 text-left"
               onClick={() => onOpen(row.original)}
@@ -59,7 +61,14 @@ function BatchTable({
             >
               <span className="table-cell-ellipsis">{row.original.plan_name}</span>
             </Button>
-            <p className="break-all font-mono text-[11px] text-text-tertiary">{row.id}</p>
+            <MetadataDisclosure summary="技术详情" summaryMeta={`批次 ${row.id.slice(0, 8)}`}>
+              <MetadataList
+                items={[
+                  { label: '批次 ID', value: row.id, mono: true, copyable: true },
+                  { label: '触发类型（原始值）', value: row.original.trigger_type, mono: true },
+                ]}
+              />
+            </MetadataDisclosure>
           </div>
         ),
       }),
@@ -70,7 +79,7 @@ function BatchTable({
           <div className="space-y-1">
             <Badge variant={statusBadgeVariant(getValue())}>{batchStatusLabels[getValue()]}</Badge>
             <p className="text-xs text-text-secondary">
-              {row.original.trigger_type} · 计划修订 {row.original.plan_revision ?? '临时配置'}
+              {resolveGeoTriggerTypeLabel(row.original.trigger_type)} · 计划版本 {row.original.plan_revision ?? '临时配置'}
             </p>
           </div>
         ),

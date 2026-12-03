@@ -8,6 +8,7 @@ import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { MetadataDisclosure } from '@/design-system/primitives/metadata-disclosure';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import { ReportContent } from './report-content';
 import { reportOptions, ReportRequestError, retainReport } from './reports.api';
 import { exportLabels, exportUrl, type ReportSearch } from './reports.model';
@@ -56,21 +57,21 @@ export function ReportPage({ search, print = false }: Props) {
             )}
           </div>
         }
-        description="回答级监测报告 · 各指标独立展示"
-        eyebrow="GEO REPORTS"
-        title={print ? 'GEO 报告打印' : 'GEO 报告预览'}
+        description="回答级监测报告与数据导出 · 各指标独立展示"
+        eyebrow={pageEyebrows.geoReports}
+        title={print ? 'GEO 报告打印' : '报告中心'}
         titleId="geo-report-title"
       />
 
       {!print && (
         <SubNavTabs
-          ariaLabel="GEO 分析页面"
+          ariaLabel={navigationCopy.subNav.analysisCenter.ariaLabel}
           className="geo-report-controls"
           items={[
-            { key: 'overview', active: false, render: (props) => <Link search={search} to="/geo/overview" {...props}>总览</Link> },
-            { key: 'answers', active: false, render: (props) => <Link search={search} to="/geo/insights/answers" {...props}>回答洞察</Link> },
-            { key: 'reports', active: true, render: (props) => <Link search={search} to="/geo/reports" {...props}>报告预览</Link> },
-            { key: 'article-insights', active: false, render: (props) => <Link search={search} to="/geo/insights" {...props}>文章关系洞察</Link> },
+            { key: 'overview', active: false, render: (props) => <Link search={search} to="/geo/overview" {...props}>{navigationCopy.subNav.analysisCenter.overview}</Link> },
+            { key: 'answers', active: false, render: (props) => <Link search={search} to="/geo/insights/answers" {...props}>{navigationCopy.subNav.analysisCenter.answers}</Link> },
+            { key: 'reports', active: true, render: (props) => <Link search={search} to="/geo/reports" {...props}>{navigationCopy.subNav.analysisCenter.reports}</Link> },
+            { key: 'article-insights', active: false, render: (props) => <Link search={search} to="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</Link> },
           ]}
         />
       )}

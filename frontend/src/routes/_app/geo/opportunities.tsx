@@ -3,7 +3,7 @@ import { opportunityComparisonOptions, opportunityDetailOptions, opportunityList
 import { isCanonicalOpportunitySearch, opportunitySearchSchema } from '@/domains/geo-opportunities/opportunities.model';
 import { OpportunitiesPage } from '@/domains/geo-opportunities/opportunities-page';
 export const Route = createFileRoute('/_app/geo/opportunities')({
-  staticData: { navId: 'geo-opportunities', breadcrumb: '机会工作台' },
+  staticData: { navId: 'geo-opportunities', breadcrumb: '优化机会' },
   validateSearch: opportunitySearchSchema,
   search: { middlewares: [({ search, next }) => next(opportunitySearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => { if (!isCanonicalOpportunitySearch(location.search, search)) throw redirect({ to: '/geo/opportunities', search, replace: true }); },

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
@@ -105,7 +106,7 @@ function BatchContentTaskPage({ csrfToken, search }: BatchContentTaskPageProps) 
           </div>
         )}
         description="通过“产品 × 问题主题 × 内容角度 × 目标平台”矩阵批量规划内容任务；先预检硬阻断与软告警，再按批量幂等键全量原子创建。"
-        eyebrow="BATCH CONTENT PLANNER"
+        eyebrow={pageEyebrows.contentBatch}
         title="批量任务规划矩阵"
         titleId="batch-plan-title"
       />

@@ -5,7 +5,7 @@ import { WorkbenchPage } from '@/domains/workbench/workbench-page';
 import { workbenchQueryOptions } from '@/domains/workbench/workbench.api';
 
 export const Route = createFileRoute('/_app/')({
-  staticData: { navId: 'workbench', breadcrumb: '工作台' },
+  staticData: { navId: 'workbench', breadcrumb: '今日工作' },
   beforeLoad: ({ context }) => {
     const user = getAuthRouteUser(context.queryClient);
     if (user?.account_type === 'VIEWER') {

@@ -124,7 +124,7 @@ describe('UserListPage', () => {
     } as never);
 
     renderUsers();
-    expect(await screen.findByRole('heading', { name: '用户管理' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '用户与权限' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       '', '用户', '账号类型', '状态', '登录安全', '创建时间', '操作',
     ]);
@@ -156,7 +156,7 @@ describe('UserListPage', () => {
 
     expect(await screen.findByRole('searchbox', { name: '搜索用户' })).toHaveValue('operator');
     await userEvent.click(screen.getByRole('combobox', { name: '启用状态' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Disabled' }));
+    await userEvent.click(await screen.findByRole('option', { name: '已停用' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ status: 'DISABLED', page: 1 }));
   });
 

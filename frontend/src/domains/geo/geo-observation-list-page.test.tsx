@@ -110,7 +110,7 @@ describe('GeoObservationListPage', () => {
     } as never);
     renderGeo();
 
-    expect(await screen.findByRole('heading', { name: 'GEO 观测记录' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '历史观测记录' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '新建 Observation' })).toHaveAttribute(
       'href',
       '/geo/observations/new',
@@ -292,7 +292,7 @@ describe('GeoObservationListPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: '确认删除' }));
     expect(remove).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: '取消' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'GEO 观测记录' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: '历史观测记录' })).toHaveFocus());
   });
 
   it('409 关闭重开及背景刷新仍冻结，显式重载成功后才能再次确认', async () => {
@@ -350,7 +350,7 @@ describe('GeoObservationListPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('列表重读失败');
     expect(screen.queryByRole('button', { name: /更多操作/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: observation.query_text })).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'GEO 观测记录' })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole('heading', { name: '历史观测记录' })).toHaveFocus());
     expect(remove).toHaveBeenCalledOnce();
   });
 

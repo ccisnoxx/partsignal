@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { Input } from '@/design-system/primitives/input';
@@ -58,7 +59,7 @@ function CampaignListPage({ search, onSearchChange }: CampaignListPageProps) {
           </Link>
         }
         description="按活动维度组织目标产品、问题主题、内容平台与 GEO 监测计划，串联内容任务与发布成果归因。"
-        eyebrow="CONTENT CAMPAIGNS"
+        eyebrow={pageEyebrows.contentCampaigns}
         title="内容活动"
         titleId="campaigns-page-title"
       />

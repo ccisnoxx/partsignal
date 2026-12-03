@@ -12,7 +12,7 @@ import { SystemAuditPage } from '@/domains/audit/system-audit-page';
 import { RouteError } from '@/design-system/workspace/route-error';
 
 export const Route = createFileRoute('/_app/_admin/system/audit')({
-  staticData: { navId: 'audit', breadcrumb: '系统审计' },
+  staticData: { navId: 'audit', breadcrumb: '审计日志' },
   validateSearch: auditSearchSchema,
   search: {
     middlewares: [({ search, next }) => next(auditSearchSchema.parse(search))],
@@ -30,7 +30,7 @@ export const Route = createFileRoute('/_app/_admin/system/audit')({
     if (!context.queryClient.getQueryState(options.queryKey)) void context.queryClient.prefetchQuery(options);
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="系统审计发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="审计日志发生意外错误" />
   ),
   component: SystemAuditRoute,
 });

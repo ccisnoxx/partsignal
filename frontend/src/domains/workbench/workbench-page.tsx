@@ -7,8 +7,10 @@ import { PageHeader } from '@/design-system/layout/page-header';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { WorkflowLoopBar } from '@/design-system/workspace/workflow-loop-bar';
 import type { components } from '@/shared/api/generated/schema';
 import { cn } from '@/shared/lib/utils';
+import { pageEyebrows, type WorkflowLoopStageKey } from '@/shared/ui-copy';
 import { workbenchQueryOptions } from './workbench.api';
 import { WorkbenchInboxSection } from './workbench-inbox-section';
 import { WorkbenchOperationsMetricsButton } from './workbench-operations-metrics-dialog';
@@ -52,19 +54,58 @@ function WorkbenchPage() {
   return <WorkbenchContent data={aggregate.data} />;
 }
 
+function resolveWorkbenchLoopState(data: WorkbenchAggregate): {
+  currentStage: WorkflowLoopStageKey;
+  nextTask: string;
+} {
+  const counts = data.actionable_counts;
+  if (counts.fact_reviews.value > 0) {
+    return { currentStage: 'facts', nextTask: `审核 ${counts.fact_reviews.value} 项产品事实` };
+  }
+  if (counts.content_reviews.value > 0) {
+    return { currentStage: 'review', nextTask: `处理 ${counts.content_reviews.value} 项待审核内容` };
+  }
+  if (counts.publication_actions.value > 0 || counts.publication_verifications.value > 0) {
+    const totalPub = counts.publication_actions.value + counts.publication_verifications.value;
+    return { currentStage: 'publishing', nextTask: `跟进 ${totalPub} 项发布与核验任务` };
+  }
+  if (counts.content_issues.value > 0) {
+    return { currentStage: 'publishing', nextTask: `处理 ${counts.content_issues.value} 项发布后问题` };
+  }
+  if (counts.geo_accuracy_issues.value > 0) {
+    return { currentStage: 'monitoring', nextTask: `核查 ${counts.geo_accuracy_issues.value} 项 GEO 准确性异常` };
+  }
+  return { currentStage: 'monitoring', nextTask: '进入今日监测或查看优化机会' };
+}
+
 function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
   const countCards = resolveWorkbenchCounts(data.actionable_counts);
   const healthDomains = Object.keys(healthDomainLabels) as Array<keyof WorkbenchWorkflowHealth>;
+  const loopState = resolveWorkbenchLoopState(data);
 
   return (
     <section aria-labelledby="workbench-title" className="min-w-0 space-y-6">
       <PageHeader
         actions={<WorkbenchOperationsMetricsButton />}
-        description="集中处理分配给我的事项、今日到期、已超时及跨产品事实、内容、发布与 GEO 的运营队列。"
-        eyebrow="OPERATIONS WORKBENCH"
+        description="集中处理今日待办、待审核、待发布、异常监测与待处理机会，推进产品事实到复测的完整闭环。"
+        eyebrow={pageEyebrows.workbench}
         meta={<span className="font-mono text-xs tabular-nums">聚合生成于 {formatWorkbenchDateTime(data.generated_at)}</span>}
-        title="运营工作台"
+        title="今日工作"
         titleId="workbench-title"
+      />
+
+      <WorkflowLoopBar
+        currentStage={loopState.currentStage}
+        nextTask={loopState.nextTask}
+        stageLinks={{
+          facts: data.actionable_counts.fact_reviews.href,
+          content: '/content/tasks',
+          review: data.actionable_counts.content_reviews.href,
+          publishing: data.actionable_counts.publication_verifications.href,
+          monitoring: '/geo/today',
+          optimization: '/geo/opportunities',
+          retest: '/geo/runs',
+        }}
       />
 
       <WorkbenchInboxSection />
@@ -182,7 +223,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
         <div className="min-w-0 space-y-6">
           <section aria-labelledby="workbench-health-title" className="min-w-0 space-y-3">
             <SectionHeading
-              description="状态与说明直接来自服务端 workflow health。"
+              description="状态与说明直接来自服务端流程健康汇总。"
               id="workbench-health-title"
             >
               流程健康
@@ -216,7 +257,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
                 className="mb-1 shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline"
                 href="/geo/overview"
               >
-                进入总览
+                进入分析中心
               </a>
             </div>
             <dl className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]">

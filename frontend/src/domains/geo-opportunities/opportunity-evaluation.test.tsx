@@ -32,7 +32,7 @@ async function fill() {
 describe('管理员评估页面', () => {
   it('ENGINEER route没有评估入口或评估选项请求', async () => {
     const read = mockReads(); renderOpportunities('/geo/opportunities');
-    await screen.findByRole('heading', { name: 'GEO 机会工作台' });
+    await screen.findByRole('heading', { name: '优化机会' });
     expect(screen.queryByRole('button', { name: '评估 Opportunity' })).not.toBeInTheDocument();
     expect(read.requests.every((item) => item.path === '/api/v1/geo/opportunities')).toBe(true);
   });

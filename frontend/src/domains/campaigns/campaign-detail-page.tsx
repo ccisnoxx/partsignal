@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
@@ -233,7 +234,7 @@ function CampaignDetailPage({ campaignId, csrfToken, onDeleted }: CampaignDetail
           </div>
         }
         description={`负责人：${campaign.owner.display_name}（${campaign.owner.username}） · 建议下一步：${campaignPrimaryTaskLabels[campaign.primary_task]}`}
-        eyebrow="CAMPAIGN WORKSPACE"
+        eyebrow={pageEyebrows.contentCampaigns}
         title={campaign.name}
         titleId="campaign-detail-title"
       />

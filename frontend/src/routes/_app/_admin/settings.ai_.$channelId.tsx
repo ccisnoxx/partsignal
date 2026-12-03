@@ -13,7 +13,7 @@ import { promptKeys } from '@/domains/configuration/prompt.api';
 import { RouteError } from '@/design-system/workspace/route-error';
 
 export const Route = createFileRoute('/_app/_admin/settings/ai_/$channelId')({
-  staticData: { navId: 'ai-channels', breadcrumb: 'AI 渠道工作区' },
+  staticData: { navId: 'ai-channels', breadcrumb: 'AI 服务渠道工作区' },
   validateSearch: aiChannelWorkspaceSearchSchema,
   search: {
     middlewares: [({ search, next }) => next(aiChannelWorkspaceSearchSchema.parse(search))],
@@ -47,7 +47,7 @@ export const Route = createFileRoute('/_app/_admin/settings/ai_/$channelId')({
     }
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="AI Channel Workspace 发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="AI 服务渠道工作区发生意外错误" />
   ),
   component: AIChannelWorkspaceRoute,
 });

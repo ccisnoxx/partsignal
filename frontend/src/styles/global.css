@@ -77,22 +77,35 @@
   --radius-md: var(--radius-control);
   --radius-lg: var(--radius-panel);
   --radius-xl: var(--radius-overlay);
+  --radius-kpi: var(--radius-kpi);
+  --radius-shell: var(--radius-shell);
 }
 
 :root {
   color-scheme: light;
 
-  /* Precision Signal Editorial · Light (Architectural Porcelain + Silicon Ink + Signal Cobalt & Teal) */
-  --surface-app: #eff3f8;
-  --surface-canvas: #f8fafc;
+  /* PartSignal Prism Glass · Light (Cobalt + Cyan + Teal ambient with high-legibility enterprise surfaces) */
+  --surface-app: #eef4ff;
+  --surface-canvas: #f8fafd;
   --surface-panel: #ffffff;
-  --surface-raised: #f1f5f9;
+  --surface-raised: #f1f5fb;
   --surface-control-active: #ffffff;
-  --surface-hover: #f4f7fb;
+  --surface-hover: #f3f7fd;
   --surface-overlay: #ffffff;
   --surface-selected: #eff6ff;
-  --neutral-surface: #ecf1f7;
-  --overlay-scrim: rgba(11, 16, 24, 0.46);
+  --neutral-surface: #ebf1f8;
+  --overlay-scrim: rgba(11, 16, 28, 0.42);
+
+  /* Prism Glass functional-layer tokens */
+  --glass-shell-bg: rgba(255, 255, 255, 0.84);
+  --glass-panel-bg: rgba(255, 255, 255, 0.88);
+  --glass-overlay-bg: rgba(255, 255, 255, 0.92);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-stroke: rgba(15, 23, 42, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.8);
+  --glass-blur-shell: 22px;
+  --glass-blur-overlay: 28px;
+  --glass-saturate: 145%;
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
@@ -101,7 +114,7 @@
   --text-disabled: #94a3b8;
   --text-danger: #be123c;
 
-  --border-subtle: #e4eaf1;
+  --border-subtle: #e2e9f2;
   --border-default: #cbd5e1;
   --border-strong: #94a3b8;
   --border-focus: #2563eb;
@@ -120,12 +133,12 @@
   --info-border: #bfdbfe;
 
   --chart-1: #2563eb;
-  --chart-2: #0d9488;
-  --chart-3: #d97706;
+  --chart-2: #0891b2;
+  --chart-3: #0d9488;
   --chart-grid: #e8eef5;
   --chart-track: #e9eff6;
 
-  /* Signal accent for links, active indicators, data highlights */
+  /* Signal Cobalt accent for links, active indicators, data highlights */
   --interaction-primary: #2563eb;
   --interaction-primary-hover: #1d4ed8;
   --interaction-primary-active: #1e40af;
@@ -137,13 +150,16 @@
   --cta-primary-active: #020617;
   --cta-primary-foreground: #f8fafc;
 
-  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 1px rgba(15, 23, 42, 0.02);
-  --shadow-canvas: 0 1px 3px rgba(15, 23, 42, 0.045), 0 0 0 1px rgba(15, 23, 42, 0.03);
-  --shadow-raised: 0 18px 44px -12px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+  --shadow-panel: 0 1px 2px rgba(15, 23, 42, 0.045), 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+  --shadow-canvas: 0 10px 34px -20px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.045);
+  --shadow-raised: 0 20px 48px -14px rgba(15, 23, 42, 0.2), 0 6px 16px -4px rgba(15, 23, 42, 0.08);
+  --shadow-glass: 0 20px 50px -28px rgba(15, 23, 42, 0.28), 0 8px 24px -18px rgba(37, 99, 235, 0.18);
 
-  --radius-control: 0.5rem;
-  --radius-panel: 0.75rem;
-  --radius-overlay: 1rem;
+  --radius-control: 0.625rem;
+  --radius-panel: 1rem;
+  --radius-kpi: 1.125rem;
+  --radius-shell: 1.375rem;
+  --radius-overlay: 1.5rem;
   --focus-ring-width: 0.1875rem;
   --focus-ring-offset: 0.125rem;
 
@@ -176,17 +192,28 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Precision Signal Editorial · Dark (Deep Marine Obsidian + Luminous Signal Cobalt & Teal) */
-  --surface-app: #080c12;
-  --surface-canvas: #0d121b;
-  --surface-panel: #131a26;
-  --surface-raised: #1a2333;
-  --surface-control-active: #243044;
-  --surface-hover: #1b2536;
-  --surface-overlay: #151e2c;
-  --surface-selected: rgba(59, 130, 246, 0.16);
-  --neutral-surface: #1d2738;
-  --overlay-scrim: rgba(4, 7, 12, 0.76);
+  /* PartSignal Prism Glass · Dark (Deep Obsidian + Luminous Cobalt, Cyan & Teal) */
+  --surface-app: #070b14;
+  --surface-canvas: #0c121e;
+  --surface-panel: #131b2b;
+  --surface-raised: #1a2438;
+  --surface-control-active: #24324a;
+  --surface-hover: #1c273c;
+  --surface-overlay: #141d2e;
+  --surface-selected: rgba(59, 130, 246, 0.18);
+  --neutral-surface: #1d283b;
+  --overlay-scrim: rgba(4, 7, 14, 0.76);
+
+  /* Prism Glass functional-layer tokens · Dark */
+  --glass-shell-bg: rgba(12, 18, 30, 0.88);
+  --glass-panel-bg: rgba(17, 25, 40, 0.90);
+  --glass-overlay-bg: rgba(18, 27, 44, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-stroke: rgba(148, 163, 184, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.08);
+  --glass-blur-shell: 22px;
+  --glass-blur-overlay: 28px;
+  --glass-saturate: 145%;
 
   --text-primary: #f1f5f9;
   --text-secondary: #cbd5e1;
@@ -195,9 +222,9 @@
   --text-disabled: #556379;
   --text-danger: #fb7185;
 
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-default: rgba(148, 163, 184, 0.24);
-  --border-strong: rgba(148, 163, 184, 0.4);
+  --border-subtle: rgba(148, 163, 184, 0.15);
+  --border-default: rgba(148, 163, 184, 0.25);
+  --border-strong: rgba(148, 163, 184, 0.42);
   --border-focus: #60a5fa;
 
   --success: #2dd4bf;
@@ -214,24 +241,54 @@
   --info-border: rgba(96, 165, 250, 0.32);
 
   --chart-1: #60a5fa;
-  --chart-2: #2dd4bf;
-  --chart-3: #fbbf24;
+  --chart-2: #22d3ee;
+  --chart-3: #2dd4bf;
   --chart-grid: rgba(148, 163, 184, 0.12);
   --chart-track: rgba(148, 163, 184, 0.15);
 
   --interaction-primary: #60a5fa;
   --interaction-primary-hover: #93c5fd;
   --interaction-primary-active: #3b82f6;
-  --interaction-primary-foreground: #080c12;
+  --interaction-primary-foreground: #070b14;
 
   --cta-primary: #f1f5f9;
   --cta-primary-hover: #ffffff;
   --cta-primary-active: #e2e8f0;
   --cta-primary-foreground: #0b1018;
 
-  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --shadow-canvas: 0 0 0 1px rgba(148, 163, 184, 0.12);
-  --shadow-raised: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(148, 163, 184, 0.16);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --shadow-canvas: 0 14px 40px -18px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(148, 163, 184, 0.14);
+  --shadow-raised: 0 24px 56px -12px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(148, 163, 184, 0.18);
+  --shadow-glass: 0 28px 70px -32px rgba(0, 0, 0, 0.82), 0 10px 30px -20px rgba(59, 130, 246, 0.32);
+}
+
+/* 减少透明效果模式：将全部玻璃材质回退为高对比度不透明表面，确保无障碍可读性 */
+:root[data-reduce-transparency="true"] {
+  --glass-shell-bg: var(--surface-panel);
+  --glass-panel-bg: var(--surface-panel);
+  --glass-overlay-bg: var(--surface-overlay);
+  --glass-border: var(--border-default);
+  --glass-stroke: var(--border-subtle);
+  --glass-highlight: transparent;
+  --glass-blur-shell: 0px;
+  --glass-blur-overlay: 0px;
+  --glass-saturate: 100%;
+  --shadow-glass: var(--shadow-panel);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root:not([data-reduce-transparency="false"]) {
+    --glass-shell-bg: var(--surface-panel);
+    --glass-panel-bg: var(--surface-panel);
+    --glass-overlay-bg: var(--surface-overlay);
+    --glass-border: var(--border-default);
+    --glass-stroke: var(--border-subtle);
+    --glass-highlight: transparent;
+    --glass-blur-shell: 0px;
+    --glass-blur-overlay: 0px;
+    --glass-saturate: 100%;
+    --shadow-glass: var(--shadow-panel);
+  }
 }
 
 /* 打印路由与周报导出在任何外观模式下均锁定高对比纸面浅色主题 */
@@ -359,6 +416,12 @@
     scroll-margin: 0.5rem;
   }
 
+  :root[data-theme-switching="true"] *,
+  :root[data-theme-switching="true"] *::before,
+  :root[data-theme-switching="true"] *::after {
+    transition: none !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -372,6 +435,98 @@
 }
 
 @layer components {
+  /* L0 环境背景：柔和蓝、青、青绿低饱和径向渐变（禁止滚动视差与持续动画） */
+  .ps-app-ambient {
+    background-color: var(--surface-app);
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.15), transparent 32%),
+      radial-gradient(circle at 82% 12%, rgba(34, 211, 238, 0.12), transparent 28%),
+      radial-gradient(circle at 72% 88%, rgba(20, 184, 166, 0.10), transparent 34%);
+  }
+
+  :root[data-theme="dark"] .ps-app-ambient {
+    background-color: var(--surface-app);
+    background-image:
+      radial-gradient(circle at 12% 10%, rgba(37, 99, 235, 0.20), transparent 34%),
+      radial-gradient(circle at 86% 16%, rgba(8, 145, 178, 0.14), transparent 30%),
+      radial-gradient(circle at 70% 88%, rgba(13, 148, 136, 0.10), transparent 38%);
+  }
+
+  :root[data-reduce-transparency="true"] .ps-app-ambient {
+    background-image: none;
+  }
+
+  /* L1 / L3 企业级 Prism Glass 材质层：仅用于导航、顶栏、浮层与重点 KPI；无 backdrop-filter 时自动回退高不透明度 */
+  .glass-shell {
+    background-color: var(--surface-panel);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-glass), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .glass-panel {
+    background-color: var(--surface-panel);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-panel), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .glass-overlay {
+    background-color: var(--surface-overlay);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: var(--shadow-raised), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  .glass-pill {
+    background-color: var(--surface-panel);
+    border: 1px solid var(--glass-stroke);
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.12), inset 0 1px 0 var(--glass-highlight);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-shell {
+      background-color: var(--glass-shell-bg);
+      border-color: var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur-shell)) saturate(var(--glass-saturate));
+      -webkit-backdrop-filter: blur(var(--glass-blur-shell)) saturate(var(--glass-saturate));
+    }
+
+    .glass-panel {
+      background-color: var(--glass-panel-bg);
+      border-color: var(--glass-border);
+      backdrop-filter: blur(14px) saturate(135%);
+      -webkit-backdrop-filter: blur(14px) saturate(135%);
+    }
+
+    .glass-overlay {
+      background-color: var(--glass-overlay-bg);
+      border-color: var(--glass-border);
+      backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+      -webkit-backdrop-filter: blur(var(--glass-blur-overlay)) saturate(var(--glass-saturate));
+    }
+
+    .glass-pill {
+      background-color: var(--glass-panel-bg);
+      border-color: var(--glass-border);
+      backdrop-filter: blur(12px) saturate(130%);
+      -webkit-backdrop-filter: blur(12px) saturate(130%);
+    }
+  }
+
+  :root[data-reduce-transparency="true"] .glass-shell,
+  :root[data-reduce-transparency="true"] .glass-panel,
+  :root[data-reduce-transparency="true"] .glass-overlay,
+  :root[data-reduce-transparency="true"] .glass-pill {
+    background-color: var(--surface-panel) !important;
+    border-color: var(--border-default) !important;
+    box-shadow: var(--shadow-panel);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  :root[data-reduce-transparency="true"] .glass-overlay {
+    background-color: var(--surface-overlay) !important;
+    box-shadow: var(--shadow-raised);
+  }
+
   .ps-auth-stage {
     background-color: #0b1018;
     background-image:
@@ -431,10 +586,13 @@
   }
 
   .ps-table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     height: 2.5rem;
     padding-top: 0.625rem;
     padding-bottom: 0.625rem;
-    background: color-mix(in srgb, var(--surface-raised) 78%, var(--surface-panel));
+    background: color-mix(in srgb, var(--surface-raised) 86%, var(--surface-panel));
     color: var(--text-tertiary);
     font-size: 0.75rem;
     font-weight: 550;
@@ -442,9 +600,27 @@
     white-space: nowrap;
   }
 
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :root:not([data-reduce-transparency="true"]) .ps-table th {
+      background: color-mix(in srgb, var(--glass-panel-bg) 82%, var(--surface-raised));
+      backdrop-filter: blur(10px) saturate(125%);
+      -webkit-backdrop-filter: blur(10px) saturate(125%);
+    }
+  }
+
   .ps-table td {
     min-height: 3.125rem;
-    transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    background: var(--surface-panel);
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ps-table[data-density="compact"] th,
+  .ps-table[data-density="compact"] td {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .ps-table[data-density="compact"] td {
+    min-height: 2.375rem;
   }
 
   .ps-table tbody tr:last-child td {
@@ -495,8 +671,9 @@
   }
 
   .ps-table th[data-column-role='actions'] {
-    z-index: 2;
+    z-index: 3;
     background: var(--surface-raised);
+    text-align: right;
   }
 
   .ps-table [data-column-role='selection'] {
@@ -750,5 +927,19 @@
   .geo-insights-print-shell .geo-insights-report-table th,
   .geo-insights-print-shell .geo-insights-report-table td {
     padding: 0.35rem 0.45rem;
+  }
+}
+
+@media print {
+  .ps-app-ambient,
+  .glass-shell,
+  .glass-panel,
+  .glass-overlay,
+  .glass-pill {
+    background: #ffffff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }

@@ -153,7 +153,7 @@ describe('PlatformListPage', () => {
     } as never);
 
     const { view } = renderPlatforms();
-    expect(await screen.findByRole('heading', { name: '平台与账号' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '平台与发布渠道' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '管理平台类型' })).toHaveAttribute(
       'href',
       '/settings/platforms/types',
@@ -204,7 +204,7 @@ describe('PlatformListPage', () => {
       isAdmin: false,
     });
 
-    expect(await screen.findByRole('heading', { name: '平台与账号' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '平台与发布渠道' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '管理平台类型' })).not.toBeInTheDocument();
   });
 

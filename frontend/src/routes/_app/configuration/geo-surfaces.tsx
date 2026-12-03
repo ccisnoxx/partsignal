@@ -4,7 +4,7 @@ import { profileListQueryOptions, profileQueryOptions, surfaceListQueryOptions, 
 import { isCanonicalSurfacesSearch, surfacesSearchSchema } from '@/domains/geo-catalog/surfaces-search.model';
 
 export const Route = createFileRoute('/_app/configuration/geo-surfaces')({
-  staticData: { navId: 'geo-surfaces', breadcrumb: 'GEO 平台与采集配置' },
+  staticData: { navId: 'geo-surfaces', breadcrumb: '采集配置' },
   validateSearch: surfacesSearchSchema,
   search: { middlewares: [({ search, next }) => next(surfacesSearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => {

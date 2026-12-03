@@ -21,7 +21,7 @@ test('Catalog 页面局部滚动、URL 恢复、键盘确认与焦点返回', as
     await route.fulfill({ json: pathname === '/api/v1/geo/subjects' ? { items: [subject], total: 1, page: 1, page_size: 20 } satisfies components['schemas']['GeoSubjectListPage'] : subject });
   });
   await page.goto(`/configuration/geo-entities?subject_id=${subjectId}&is_active=false&sort=UPDATED_DESC&q=%E7%AB%9E%E5%93%81`);
-  await expect(page.getByRole('heading', { name: '监测对象与竞品', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '监测对象', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '搜索名称、别名或域名' })).toHaveValue('竞品');
   await expect(page.getByRole('combobox', { name: '筛选启用状态' })).toContainText('已停用');
   const detail = page.getByRole('region', { name: '监测对象详情' });

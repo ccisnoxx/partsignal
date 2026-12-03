@@ -86,4 +86,23 @@ describe('Design System token contract', () => {
     expect(css).not.toContain('@fontsource');
     expect(css).not.toMatch(/\.dark\s*\{/);
   });
+
+  it('定义完整的 Prism Glass 令牌及 data-reduce-transparency 不透明回退', () => {
+    for (const token of [
+      'glass-shell-bg',
+      'glass-panel-bg',
+      'glass-overlay-bg',
+      'glass-border',
+      'glass-highlight',
+      'glass-blur-shell',
+      'glass-blur-overlay',
+      'glass-saturate',
+      'shadow-glass',
+    ]) {
+      expect(lightRoot).toContain(`--${token}:`);
+      expect(darkRoot).toContain(`--${token}:`);
+    }
+    expect(css).toContain(':root[data-reduce-transparency="true"]');
+    expect(css).toContain('prefers-reduced-transparency: reduce');
+  });
 });

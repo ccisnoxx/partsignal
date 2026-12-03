@@ -2,6 +2,17 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/utils';
 
+type PanelVariant = 'solid' | 'glass' | 'raised' | 'inset';
+
+const panelVariantClasses: Record<PanelVariant, string> = {
+  solid:
+    'border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]',
+  glass: 'glass-panel',
+  raised:
+    'border border-border-default/80 bg-surface-panel shadow-[var(--shadow-raised)]',
+  inset: 'border border-border-subtle/85 bg-surface-raised/75 shadow-none',
+};
+
 type PanelProps = {
   action?: ReactNode;
   children: ReactNode;
@@ -9,6 +20,7 @@ type PanelProps = {
   description?: ReactNode;
   flush?: boolean;
   title?: ReactNode;
+  variant?: PanelVariant;
 };
 
 function Panel({
@@ -18,13 +30,16 @@ function Panel({
   description,
   flush = false,
   title,
+  variant = 'solid',
 }: PanelProps) {
   return (
     <section
       className={cn(
-        'min-w-0 overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel shadow-[var(--shadow-panel)]',
+        'min-w-0 overflow-hidden rounded-[var(--radius-panel)]',
+        panelVariantClasses[variant],
         className,
       )}
+      data-panel-variant={variant}
     >
       {(title || description || action) && (
         <div
@@ -47,6 +62,20 @@ function Panel({
   );
 }
 
+type MetricCardTone = 'neutral' | 'primary' | 'success' | 'warning' | 'danger';
+
+const metricToneTopBarClasses: Record<MetricCardTone, string> = {
+  neutral: '',
+  primary:
+    'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-1)] before:to-[var(--chart-2)]/60',
+  success:
+    'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--success)] before:to-[var(--chart-3)]/60',
+  warning:
+    'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--warning)] before:to-[var(--warning)]/45',
+  danger:
+    'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--danger)] before:to-[var(--danger)]/45',
+};
+
 type MetricCardProps = {
   badge?: ReactNode;
   className?: string;
@@ -54,7 +83,11 @@ type MetricCardProps = {
   footer?: ReactNode;
   label: ReactNode;
   subline?: ReactNode;
+  tone?: MetricCardTone;
+  trend?: ReactNode;
   value: ReactNode;
+  variant?: 'solid' | 'glass';
+  visual?: ReactNode;
 };
 
 function MetricCard({
@@ -64,21 +97,40 @@ function MetricCard({
   footer,
   label,
   subline,
+  tone,
+  trend,
   value,
+  variant = 'solid',
+  visual,
 }: MetricCardProps) {
+  const resolvedTone: MetricCardTone = tone ?? (featured ? 'primary' : 'neutral');
+
   return (
     <div
       className={cn(
-        'min-w-0 rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel p-5 shadow-[var(--shadow-panel)]',
-        featured && 'border-t-2 border-t-primary pt-[19px]',
+        'relative min-w-0 overflow-hidden rounded-[var(--radius-kpi)] p-5 transition-[border-color,box-shadow] duration-150',
+        variant === 'glass'
+          ? 'glass-panel'
+          : 'border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]',
+        metricToneTopBarClasses[resolvedTone],
         className,
       )}
+      data-metric-tone={resolvedTone}
+      data-metric-variant={variant}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-text-secondary">{label}</span>
-        {badge && <div className="shrink-0">{badge}</div>}
+        {(badge || trend) && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {trend}
+            {badge}
+          </div>
+        )}
       </div>
-      <div className="type-kpi mt-2.5 text-text-primary">{value}</div>
+      <div className="mt-2.5 flex items-center justify-between gap-3">
+        <div className="type-kpi min-w-0 text-text-primary">{value}</div>
+        {visual && <div className="shrink-0">{visual}</div>}
+      </div>
       {subline && (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-relaxed text-text-muted">
           {subline}
@@ -115,10 +167,12 @@ function MetricStrip({
   children,
   className,
   columns = 4,
+  variant = 'solid',
 }: {
   children: ReactNode;
   className?: string;
   columns?: 2 | 3 | 4;
+  variant?: 'solid' | 'glass';
 }) {
   const colsClass =
     columns === 2
@@ -130,11 +184,15 @@ function MetricStrip({
     <div className={cn('@container min-w-0', className)}>
       <div
         className={cn(
-          'grid divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)] @[30rem]:divide-y-0',
+          'grid divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-kpi)] @[30rem]:divide-y-0',
+          variant === 'glass'
+            ? 'glass-panel'
+            : 'border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]',
           columns === 4 &&
             '@[30rem]:[&>*:nth-child(n+3)]:border-t @[30rem]:[&>*:nth-child(n+3)]:border-border-subtle @[60rem]:[&>*:nth-child(n+3)]:border-t-0 @[30rem]:[&>*:nth-child(even)]:border-l @[30rem]:[&>*:nth-child(even)]:border-border-subtle @[60rem]:[&>*:nth-child(even)]:border-l-0',
           colsClass,
         )}
+        data-metric-strip-variant={variant}
       >
         {children}
       </div>
@@ -168,9 +226,9 @@ function MetricStripItem({
       className={cn(
         'relative flex min-w-0 flex-col justify-between p-5 transition-colors duration-150 hover:bg-surface-hover/45 sm:px-6',
         accent === 'primary' &&
-          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-1)] before:to-[var(--chart-1)]/45',
+          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-1)] before:to-[var(--chart-2)]/55',
         accent === 'success' &&
-          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--chart-2)] before:to-[var(--chart-2)]/45',
+          'before:absolute before:inset-x-0 before:top-0 before:h-[2.5px] before:bg-gradient-to-r before:from-[var(--success)] before:to-[var(--chart-3)]/55',
         className,
       )}
     >
@@ -231,6 +289,8 @@ type EmptyStateProps = {
   className?: string;
   description?: ReactNode;
   icon?: ReactNode;
+  nextStep?: ReactNode;
+  reason?: ReactNode;
   title: ReactNode;
 };
 
@@ -258,7 +318,15 @@ function DefaultEmptyGraphic() {
   );
 }
 
-function EmptyState({ action, className, description, icon, title }: EmptyStateProps) {
+function EmptyState({
+  action,
+  className,
+  description,
+  icon,
+  nextStep,
+  reason,
+  title,
+}: EmptyStateProps) {
   return (
     <div className={cn('flex flex-col items-center justify-center px-6 py-14 text-center', className)}>
       <div
@@ -268,8 +336,15 @@ function EmptyState({ action, className, description, icon, title }: EmptyStateP
         {icon ?? <DefaultEmptyGraphic />}
       </div>
       <h2 className="text-base font-semibold tracking-[-0.01em] text-text-primary">{title}</h2>
-      {description && (
-        <p className="mt-2 max-w-md text-[13px] leading-relaxed text-text-muted">{description}</p>
+      {(description || reason) && (
+        <p className="mt-2 max-w-md text-[13px] leading-relaxed text-text-muted">
+          {reason ?? description}
+        </p>
+      )}
+      {nextStep && (
+        <p className="mt-1.5 max-w-md text-xs leading-relaxed text-text-tertiary">
+          下一步建议：{nextStep}
+        </p>
       )}
       {action && <div className="mt-5 flex flex-wrap items-center justify-center gap-2">{action}</div>}
     </div>
@@ -287,7 +362,7 @@ function BrandMark({
     <span
       aria-hidden="true"
       className={cn(
-        'relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[8px]',
+        'relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-[10px]',
         inverted
           ? 'bg-surface-panel shadow-[var(--shadow-panel)] ring-1 ring-border-subtle'
           : 'bg-cta-primary shadow-[0_1px_2px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.14)] ring-1 ring-white/10',
@@ -339,6 +414,8 @@ export type {
   EmptyStateProps,
   KeyValueItem,
   MetricCardProps,
+  MetricCardTone,
   MetricStripItemProps,
   PanelProps,
+  PanelVariant,
 };

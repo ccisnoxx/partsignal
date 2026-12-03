@@ -17,7 +17,7 @@ import { EmptyTable } from '@/design-system/data-table/empty-table';
 import { FilterBar } from '@/design-system/data-table/filter-bar';
 import { RowActions } from '@/design-system/data-table/row-actions';
 import { TablePagination } from '@/design-system/data-table/table-pagination';
-import { TableShell } from '@/design-system/data-table/table-shell';
+import { TableShell, type TableDensity } from '@/design-system/data-table/table-shell';
 import { TableSkeleton } from '@/design-system/data-table/table-skeleton';
 import { TableToolbar } from '@/design-system/data-table/table-toolbar';
 import type { ColumnRole } from '@/design-system/data-table/types';
@@ -34,6 +34,7 @@ import {
 } from '@/design-system/primitives/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/design-system/primitives/tooltip';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
 import {
   contentPlatformReferencesQueryOptions,
   contentTaskListQueryOptions,
@@ -77,6 +78,7 @@ function ContentTaskListPage({
   onSearchChange,
   search,
 }: ContentTaskListPageProps) {
+  const [density, setDensity] = useState<TableDensity>('comfortable');
   const tasks = useQuery(contentTaskListQueryOptions(search));
   const platforms = useQuery(contentPlatformReferencesQueryOptions());
   const rows = tasks.data?.items ?? [];
@@ -136,7 +138,7 @@ function ContentTaskListPage({
         )}
         badges={search.archiveStatus === 'ARCHIVED' ? <Badge variant="secondary">已归档视图</Badge> : undefined}
         description="查看服务端聚合的当前阶段，并进入每个任务唯一的下一项主要工作。"
-        eyebrow="ADVANCED CONTENT WORKFLOW"
+        eyebrow={pageEyebrows.contentTasks}
         title="内容任务"
         titleId="content-task-list-title"
       />
@@ -165,7 +167,7 @@ function ContentTaskListPage({
           }
           tone="info"
         >
-          Query Topic 引用筛选：{search.queryTopicReference === 'CONTENT_TASK' ? 'Content Task' : 'GEO Optimization 来源'} · {search.queryTopicId}
+          问题主题引用筛选：{search.queryTopicReference === 'CONTENT_TASK' ? '内容任务' : 'GEO 优化来源'} · {search.queryTopicId}
         </InlineBanner>
       )}
       {search.campaignId && (
@@ -186,12 +188,37 @@ function ContentTaskListPage({
       )}
 
       <TableToolbar>
-        <ContentTaskFilters
-          key={`${search.q ?? ''}-${search.platformId ?? ''}-${search.queryTopicId ?? ''}-${search.campaignId ?? ''}`}
-          onChange={(changes) => changeSearch(changes)}
-          platformItems={platforms.data?.items ?? []}
-          search={search}
-        />
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <ContentTaskFilters
+              key={`${search.q ?? ''}-${search.platformId ?? ''}-${search.queryTopicId ?? ''}-${search.campaignId ?? ''}`}
+              onChange={(changes) => changeSearch(changes)}
+              platformItems={platforms.data?.items ?? []}
+              search={search}
+            />
+          </div>
+          <div
+            aria-label="表格密度"
+            className="inline-flex shrink-0 items-center self-end rounded-full border border-border-subtle bg-surface-raised/85 p-0.5 xl:self-auto"
+            role="group"
+          >
+            {(['comfortable', 'compact'] as const).map((mode) => (
+              <button
+                aria-pressed={density === mode}
+                className={
+                  density === mode
+                    ? 'rounded-full bg-surface-control-active px-2.5 py-1 text-xs font-medium text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
+                    : 'rounded-full px-2.5 py-1 text-xs font-medium text-text-muted transition-colors hover:text-text-primary'
+                }
+                key={mode}
+                onClick={() => setDensity(mode)}
+                type="button"
+              >
+                {mode === 'comfortable' ? '舒适' : '紧凑'}
+              </button>
+            ))}
+          </div>
+        </div>
       </TableToolbar>
       {platforms.error && (
         <p className="text-sm text-destructive" role="alert">
@@ -199,7 +226,7 @@ function ContentTaskListPage({
         </p>
       )}
 
-      <TableShell regionLabel="内容任务列表">
+      <TableShell density={density} regionLabel="内容任务列表">
         <thead>
           {table.getHeaderGroups().map((headerGroup) => (
             <tr key={headerGroup.id}>
@@ -242,12 +269,16 @@ function ContentTaskListPage({
               >
                 清除筛选
               </Button>
-            ) : undefined}
+            ) : (
+              <Link className={buttonVariants()} to="/content/tasks/new">
+                创建内容任务
+              </Link>
+            )}
             colSpan={columns.length}
             description={
               filtered
-                ? '没有符合当前搜索和筛选条件的内容任务。'
-                : '当前还没有内容任务。'
+                ? '没有符合当前搜索和筛选条件的内容任务，请尝试清除筛选条件或切换归档范围。'
+                : '当前还没有内容任务，可基于已批准产品事实创建第一条内容任务。'
             }
             kind={filtered ? 'filtered-empty' : 'empty'}
             title={filtered ? '未找到匹配任务' : '暂无内容任务'}

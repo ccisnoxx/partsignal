@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
+import { enablementStatusLabels, pageEyebrows } from '@/shared/ui-copy';
 import {
   Select,
   SelectContent,
@@ -420,8 +421,8 @@ function UserListPage({
       <PageHeader
         actions={<Button onClick={() => setCreateOpen(true)} ref={createTrigger} type="button">新增用户</Button>}
         description="管理内部账号、账号类型、启停状态和临时密码。"
-        eyebrow="IDENTITY & ACCESS"
-        title="用户管理"
+        eyebrow={pageEyebrows.users}
+        title="用户与权限"
         titleId="user-list-title"
       />
 
@@ -693,7 +694,7 @@ function UserFilters({ onChange, search }: { onChange: (changes: Partial<UserSea
           />
           <UserFilterSelect
             ariaLabel="启用状态"
-            items={[{ value: 'ALL', label: '全部状态' }, { value: 'ENABLED', label: 'Enabled' }, { value: 'DISABLED', label: 'Disabled' }]}
+            items={[{ value: 'ALL', label: '全部状态' }, { value: 'ENABLED', label: enablementStatusLabels.ENABLED }, { value: 'DISABLED', label: enablementStatusLabels.DISABLED }]}
             onChange={(value) => onChange({ status: value as UserSearch['status'] })}
             value={search.status}
           />

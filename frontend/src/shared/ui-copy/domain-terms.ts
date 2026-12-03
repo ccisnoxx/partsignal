@@ -1,0 +1,70 @@
+export const domainTerms = {
+  geoShort: 'GEO',
+  geoFull: '生成式搜索优化（GEO）',
+  promptNav: '提示词模板',
+  promptHelp: '提示词模板（Prompt）',
+  aiChannel: 'AI 服务渠道',
+  revision: '版本号',
+  revisionAlt: '修订号',
+  runTask: '监测任务',
+  runCollection: '采集运行',
+  runRecord: '运行记录',
+  workspace: '工作区',
+  usage: '使用统计',
+  logs: '操作日志',
+  snapshot: '快照',
+  publicData: '公开数据',
+  technicalDetails: '技术详情',
+} as const;
+
+export const accountRoleLabels = {
+  ADMIN: '管理员',
+  ENGINEER: '工程师',
+  VIEWER: '只读查看',
+} as const;
+
+export const pageEyebrows = {
+  workbench: '运营工作台',
+  geoDashboard: 'GEO 监测分析',
+  geoAnalytics: 'GEO 监测分析',
+  geoReports: 'GEO 监测分析 · 报告中心',
+  geoArticleInsights: 'GEO 监测分析 · 文章关系洞察',
+  geoPlans: 'GEO 监测 · 监测计划',
+  geoRuns: 'GEO 监测 · 采集运行',
+  geoObservations: 'GEO 监测 · 历史观测归档',
+  geoOpportunities: 'GEO 监测 · 优化机会',
+  geoToday: '工作台 · 今日监测',
+  geoCatalog: '基础资料 · 监测对象',
+  geoTopics: '基础资料 · 问题主题',
+  geoQuestions: '基础资料 · 监测问题',
+  geoSurfaces: '系统设置 · 采集配置',
+  geoRules: '系统设置 · 指标规则与阈值',
+  contentCampaigns: '内容运营 · 内容活动',
+  contentTasks: '内容运营 · 内容任务',
+  contentTaskDetail: '内容运营 · 任务详情',
+  contentBatch: '内容运营 · 批量任务规划',
+  articles: '内容运营 · 文章库',
+  publishingWork: '内容运营 · 发布管理',
+  publishingArticles: '内容运营 · 发布管理',
+  publishingIssues: '内容运营 · 发布管理',
+  products: '基础资料 · 产品资料',
+  platforms: '系统设置 · 平台与发布渠道',
+  platformTypes: '系统设置 · 平台类型',
+  prompts: '系统设置 · 提示词模板',
+  aiChannels: '系统设置 · AI 服务渠道',
+  users: '系统设置 · 用户与权限',
+  audit: '系统设置 · 审计日志',
+  frozenReports: 'GEO 监测分析 · 冻结快照',
+} as const;
+
+export const workflowLoopStages = [
+  { key: 'facts', label: '产品事实', defaultHref: '/products' },
+  { key: 'content', label: '内容任务', defaultHref: '/content/tasks' },
+  { key: 'review', label: '审核', defaultHref: '/content/tasks?workflowStage=READY_FOR_REVIEW' },
+  { key: 'publishing', label: '发布', defaultHref: '/publishing/work' },
+  { key: 'monitoring', label: '监测', defaultHref: '/geo/today' },
+  { key: 'optimization', label: '优化', defaultHref: '/geo/opportunities' },
+  { key: 'retest', label: '复测', defaultHref: '/geo/runs' },
+] as const;
+
+export type WorkflowLoopStageKey = (typeof workflowLoopStages)[number]['key'];

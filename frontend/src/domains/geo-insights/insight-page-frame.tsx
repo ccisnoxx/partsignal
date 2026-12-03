@@ -4,6 +4,7 @@ import { useCallback, useRef, type ReactNode, type RefObject } from 'react';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
 import { Button } from '@/design-system/primitives/button';
+import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import { InsightFilters } from './insight-filters';
 import { InsightDrilldown } from './insight-drilldown';
 import { baseParams, type Drilldown } from './insights.model';
@@ -49,35 +50,35 @@ export function InsightPageFrame({
             <span>刷新汇总</span>
           </Button>
         }
-        description="回答级监测结果。各维度独立展示，无统一 GEO 分数。"
-        eyebrow="GEO ANALYTICS"
+        description="回答级监测分析与证据洞察。各维度独立展示，无统一 GEO 综合分。"
+        eyebrow={pageEyebrows.geoAnalytics}
         title={title}
         titleId="insights-page-title"
         titleRef={headerRef}
         titleTabIndex={-1}
       />
       <SubNavTabs
-        ariaLabel="GEO 分析页面"
+        ariaLabel={navigationCopy.subNav.analysisCenter.ariaLabel}
         items={[
           {
             key: 'overview',
             active: resolvedTab === 'overview',
-            render: (props) => <Link search={base} to="/geo/overview" {...props}>总览</Link>,
+            render: (props) => <Link search={base} to="/geo/overview" {...props}>{navigationCopy.subNav.analysisCenter.overview}</Link>,
           },
           {
             key: 'answers',
             active: resolvedTab === 'answers',
-            render: (props) => <Link search={base} to="/geo/insights/answers" {...props}>回答洞察</Link>,
+            render: (props) => <Link search={base} to="/geo/insights/answers" {...props}>{navigationCopy.subNav.analysisCenter.answers}</Link>,
           },
           {
             key: 'reports',
             active: resolvedTab === 'reports',
-            render: (props) => <Link search={base} to="/geo/reports" {...props}>报告预览</Link>,
+            render: (props) => <Link search={base} to="/geo/reports" {...props}>{navigationCopy.subNav.analysisCenter.reports}</Link>,
           },
           {
             key: 'article-insights',
             active: resolvedTab === 'article-insights',
-            render: (props) => <a href="/geo/insights" {...props}>文章关系洞察</a>,
+            render: (props) => <a href="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</a>,
           },
         ]}
       />

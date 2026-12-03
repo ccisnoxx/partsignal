@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { OverflowRowAction, PrimaryRowAction } from '@/design-system/data-table/types';
 import type { components, operations } from '@/shared/api/generated/schema';
+import { enablementStatusLabels } from '@/shared/ui-copy';
 
 type User = components['schemas']['User'];
 type UserList = components['schemas']['UserList'];
@@ -29,8 +30,8 @@ const accountTypeRegistry = {
 } satisfies Record<AccountType, { label: string; tone: BadgeTone }>;
 
 const userStatusRegistry = {
-  ENABLED: { label: 'Enabled', tone: 'success' },
-  DISABLED: { label: 'Disabled', tone: 'secondary' },
+  ENABLED: { label: enablementStatusLabels.ENABLED, tone: 'success' },
+  DISABLED: { label: enablementStatusLabels.DISABLED, tone: 'secondary' },
 } satisfies Record<UserStatus, { label: string; tone: BadgeTone }>;
 
 function normalizeText(value: unknown) {

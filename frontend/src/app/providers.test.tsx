@@ -186,7 +186,7 @@ describe('AppProviders', () => {
 
     render(<AppProviders />);
 
-    expect(await screen.findByRole('heading', { name: '运营工作台' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '今日工作' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     await waitFor(() => expect(screen.queryByLabelText('正在读取账户信息')).not.toBeInTheDocument());
   });
@@ -268,7 +268,7 @@ describe('AppProviders', () => {
     window.history.replaceState(null, '', '/system/users?status=ENABLED&page=1&pageSize=20');
 
     render(<AppProviders />);
-    expect(await screen.findByRole('heading', { name: '用户管理' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '用户与权限' })).toBeInTheDocument();
 
     const usersSensitiveKey = ['identity', 'users', 'sensitive'];
     const auditSensitiveKey = ['audit', 'detail', 'sensitive'];
@@ -325,7 +325,7 @@ describe('AppProviders', () => {
     await act(async () => {
       loginResult.resolve(authSnapshot(engineer, 'canonical-login-csrf'));
     });
-    expect(await screen.findByRole('heading', { name: '运营工作台' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '今日工作' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     expect(queryClient.getQueryData(['audit', 'sensitive-race'])).toBeUndefined();
 
@@ -363,7 +363,7 @@ describe('AppProviders', () => {
     window.history.replaceState(null, '', '/');
     render(<AppProviders />);
     const user = userEvent.setup();
-    await screen.findByRole('heading', { name: '运营工作台' });
+    await screen.findByRole('heading', { name: '今日工作' });
 
     queryClient.setQueryData(['users', 'sensitive-race'], { value: '旧用户' });
     const staleRefetch = queryClient.refetchQueries({ queryKey: authSessionQueryKey, exact: true });
@@ -431,7 +431,7 @@ describe('AppProviders', () => {
     await act(async () => {
       changeResult.resolve({ response: new Response(null, { status: 204 }) } as never);
     });
-    expect(await screen.findByRole('heading', { name: '运营工作台' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '今日工作' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
     expect(queryClient.getQueryData(['audit', 'must-change-race'])).toBeUndefined();
 

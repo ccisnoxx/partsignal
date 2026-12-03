@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 
 import { EmptyTable } from '@/design-system/data-table/empty-table';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { FilterBar } from '@/design-system/data-table/filter-bar';
 import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { TableShell } from '@/design-system/data-table/table-shell';
@@ -163,8 +164,8 @@ function SystemAuditPage({ onSearchChange, search }: SystemAuditPageProps) {
           </Button>
         }
         description="查询追加式业务审计，并按需查看服务端安全投影的单条详情。"
-        eyebrow="SYSTEM AUDIT"
-        title="系统审计"
+        eyebrow={pageEyebrows.audit}
+        title="审计日志"
         titleId="system-audit-title"
         titleRef={heading}
         titleTabIndex={-1}

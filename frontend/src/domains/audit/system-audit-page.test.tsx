@@ -119,7 +119,7 @@ describe('SystemAuditPage', () => {
     });
     const { router } = renderAudit();
 
-    expect(await screen.findByRole('heading', { name: '系统审计' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '审计日志' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       '时间', '操作者', '模块', '动作', '对象', '结果', 'Request ID',
     ]);
@@ -211,7 +211,7 @@ describe('SystemAuditPage', () => {
     });
     const { router } = renderAudit(`/system/audit?createdFrom=2026-08-13T00%3A00%3A00.000Z&createdTo=2026-08-16T00%3A00%3A00.000Z&page=1&pageSize=20&action=${unknownAction}`);
 
-    expect(await screen.findByRole('heading', { name: '系统审计' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '审计日志' })).toBeInTheDocument();
     const alerts = screen.getAllByRole('alert');
     expect(alerts.some((alert) => alert.textContent?.includes('当前动作无法安全投影'))).toBe(true);
     expect(alerts.every((alert) => !alert.textContent?.includes(unknownAction))).toBe(true);
@@ -241,7 +241,7 @@ describe('SystemAuditPage', () => {
     });
     renderAudit();
 
-    expect(await screen.findByRole('heading', { name: '系统审计' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '审计日志' })).toBeInTheDocument();
     expect(await screen.findByText('部分动作筛选项无法安全投影，已从可选项中隐藏。')).toBeVisible();
     expect(document.body.innerHTML).not.toContain(unknownAction);
     expect(screen.queryByRole('combobox', { name: '动作' })).not.toBeVisible();
@@ -259,7 +259,7 @@ describe('SystemAuditPage', () => {
     });
     const { router } = renderAudit();
 
-    expect(await screen.findByRole('heading', { name: '系统审计' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '审计日志' })).toBeInTheDocument();
     expect(listRequests).toBeGreaterThan(0);
     const listRequestCount = listRequests;
     const search = router.state.location.search;

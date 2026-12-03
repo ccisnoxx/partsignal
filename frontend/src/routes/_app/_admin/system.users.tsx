@@ -9,7 +9,7 @@ import {
 import { RouteError } from '@/design-system/workspace/route-error';
 
 export const Route = createFileRoute('/_app/_admin/system/users')({
-  staticData: { navId: 'users', breadcrumb: '用户管理' },
+  staticData: { navId: 'users', breadcrumb: '用户与权限' },
   validateSearch: userSearchSchema,
   search: {
     middlewares: [({ search, next }) => next(userSearchSchema.parse(search))],
@@ -27,7 +27,7 @@ export const Route = createFileRoute('/_app/_admin/system/users')({
     }
   },
   errorComponent: ({ error, reset }) => (
-    <RouteError error={error} onRetry={reset} title="用户管理发生意外错误" />
+    <RouteError error={error} onRetry={reset} title="用户与权限发生意外错误" />
   ),
   component: UserListRoute,
 });

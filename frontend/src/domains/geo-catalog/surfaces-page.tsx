@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { capturePrincipalContinuation, type PrincipalContinuation } from '@/app/auth/principal-epoch';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import type { components } from '@/shared/api/generated/schema';
 import { Button } from '@/design-system/primitives/button';
 import { Tabs, TabsList, TabsTrigger } from '@/design-system/primitives/tabs';
@@ -82,7 +83,7 @@ function SurfacesPage({ search, token, isAdmin, onSearchChange }: {
     <PageHeader
       actions={isAdmin ? <Button onClick={() => onSearchChange(surfacesSearchSchema.parse({ ...search, new: 1, editor: undefined }))} type="button">{profiles ? '新建采集配置' : '新建观测面'}</Button> : undefined}
       description="维护观测面及人工、API、浏览器模式的非敏感配置。管理操作不执行采集。"
-      eyebrow="GEO SURFACES & PROFILES"
+      eyebrow={pageEyebrows.geoSurfaces}
       title="GEO 平台与采集配置"
       titleId="geo-surfaces-title"
     />

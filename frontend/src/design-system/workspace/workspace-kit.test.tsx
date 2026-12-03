@@ -5,9 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '@/design-system/primitives/button';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { DetailSection } from '@/design-system/workspace/detail-section';
+import { MetricCard, Panel } from '@/design-system/workspace/panel';
 import { RouteError } from '@/design-system/workspace/route-error';
 import { StickyActionBar } from '@/design-system/workspace/sticky-action-bar';
 import { Timeline } from '@/design-system/workspace/timeline';
+import { WorkflowLoopBar } from '@/design-system/workspace/workflow-loop-bar';
 import { WorkspaceShell } from '@/design-system/workspace/workspace-shell';
 
 let viewportWidth = 768;
@@ -234,5 +236,50 @@ describe('Workspace Kit', () => {
 
     rerender(<Timeline items={[]} />);
     expect(screen.getByText('暂无记录')).toBeInTheDocument();
+  });
+
+  it('Panel 默认 solid 并支持 glass/raised/inset 变体，MetricCard 支持 tone/trend/visual，WorkflowLoopBar 展示业务闭环', () => {
+    render(
+      <div>
+        <Panel title="默认实色面板">正文</Panel>
+        <Panel title="玻璃控制面板" variant="glass">玻璃内容</Panel>
+        <Panel title="内嵌面板" variant="inset">内嵌内容</Panel>
+        <MetricCard
+          label="自然提及率"
+          tone="primary"
+          trend={<span>+4.2pp</span>}
+          value="62.5%"
+          variant="glass"
+          visual={<span data-testid="kpi-visual">Spark</span>}
+        />
+        <WorkflowLoopBar
+          blocker="等待人工核验"
+          currentStage="publishing"
+          nextTask="登记发布链接"
+        />
+      </div>,
+    );
+
+    expect(screen.getByRole('heading', { name: '默认实色面板' }).closest('section')).toHaveAttribute(
+      'data-panel-variant',
+      'solid',
+    );
+    expect(screen.getByRole('heading', { name: '玻璃控制面板' }).closest('section')).toHaveAttribute(
+      'data-panel-variant',
+      'glass',
+    );
+    expect(screen.getByRole('heading', { name: '内嵌面板' }).closest('section')).toHaveAttribute(
+      'data-panel-variant',
+      'inset',
+    );
+    expect(screen.getByText('+4.2pp')).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-visual')).toBeInTheDocument();
+    expect(screen.getByText('自然提及率').closest('[data-metric-tone]')).toHaveAttribute(
+      'data-metric-tone',
+      'primary',
+    );
+    expect(screen.getByRole('region', { name: '业务闭环路径' })).toHaveTextContent('登记发布链接');
+    expect(screen.getByText('发布').closest('[aria-current="step"]')).toBeInTheDocument();
+    expect(screen.getByText(/等待人工核验/)).toBeInTheDocument();
   });
 });

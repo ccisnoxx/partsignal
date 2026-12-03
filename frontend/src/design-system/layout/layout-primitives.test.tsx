@@ -37,6 +37,7 @@ describe('Design System 新增基础组件', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'GEO 总览' })).toHaveAttribute('id', 'overview-heading');
+    expect(screen.getByText('GEO 分析')).toBeInTheDocument();
     expect(screen.getByText('统一页面说明文案')).toBeInTheDocument();
     expect(screen.getByText('快照时间：2026-08-23')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '新建项目' })).toBeInTheDocument();
@@ -84,7 +85,7 @@ describe('Design System 新增基础组件', () => {
       <MetadataDisclosure summary="完整维度与版本" summaryMeta="2 项">
         <MetadataList
           items={[
-            { label: '单元键', value: 'cell-1', mono: true },
+            { label: '单元键', value: 'cell-1', mono: true, copyable: true },
             { label: '公式版本', value: 'v2' },
           ]}
         />
@@ -93,6 +94,7 @@ describe('Design System 新增基础组件', () => {
 
     expect(screen.getByText('完整维度与版本')).toBeInTheDocument();
     expect(screen.getByText('cell-1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '复制单元键' })).toBeInTheDocument();
   });
 
   it('SheetContent 支持尺寸变体与粘性头尾布局', () => {

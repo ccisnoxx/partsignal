@@ -110,7 +110,7 @@ describe('PublicationWorkPage', () => {
     const get = mockPublicationGet();
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: '发布工作' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '发布任务' })).toBeInTheDocument();
     const summary = screen.getByRole('heading', { name: '运营摘要' }).closest('section')!;
     expect(await within(summary).findByText('待开始')).toBeInTheDocument();
     expect(within(summary).getByText('进行中')).toBeInTheDocument();

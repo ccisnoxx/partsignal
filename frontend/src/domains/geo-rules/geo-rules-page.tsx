@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FormProvider, useForm } from 'react-hook-form';
 import { capturePrincipalContinuation, type PrincipalContinuation } from '@/app/auth/principal-epoch';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { ErrorSummary, FormSection } from '@/design-system/forms/form-layout';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
@@ -22,7 +23,7 @@ function GeoRulesPage({ csrfToken }: { csrfToken: string | null }) {
   return <section aria-labelledby="geo-rules-title" className="min-w-0 space-y-5">
     <PageHeader
       description="维护当前规则集的样本、阈值、去重窗口和复测恢复条件。保存仅影响未来评估，历史快照保持不变。"
-      eyebrow="GEO RULES"
+      eyebrow={pageEyebrows.geoRules}
       title="GEO 规则与阈值"
       titleId="geo-rules-title"
     />

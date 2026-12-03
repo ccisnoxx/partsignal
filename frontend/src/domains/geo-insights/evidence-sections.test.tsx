@@ -110,7 +110,7 @@ describe('回答洞察证据区块', () => {
 
     expect(screen.getByRole('region', { name: '域名 · cell-a' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '域名 · cell-b' })).toBeInTheDocument();
-    for (const summary of screen.getAllByText('完整维度与版本')) await user.click(summary);
+    for (const summary of screen.getAllByText('技术详情（完整维度与版本）')) await user.click(summary);
     expect(screen.getByText(/zh-CN \/ CN/)).toBeVisible();
     expect(screen.getByText(/en-US \/ CN/)).toBeVisible();
     expect(screen.getByText('window:cell-a')).toBeVisible();
@@ -218,6 +218,6 @@ describe('回答洞察证据区块', () => {
     render(<CitationInsights insights={data} onDrilldown={vi.fn()} />);
     expect(screen.getByText('当前响应缺少此 cell 的完整维度，请重新读取摘要。')).toHaveAttribute('role', 'status');
     expect(screen.getByText('对象 ID：subject-a · Cell：cell-a')).toBeInTheDocument();
-    expect(screen.queryByText('完整维度与版本')).not.toBeInTheDocument();
+    expect(screen.queryByText('技术详情（完整维度与版本）')).not.toBeInTheDocument();
   });
 });

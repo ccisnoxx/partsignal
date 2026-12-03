@@ -1,28 +1,30 @@
 import type { StaticDataRouteOption } from '@tanstack/react-router';
 import {
+  ActivityIcon,
   BotIcon,
   BoxesIcon,
   CalendarRangeIcon,
   ChartSplineIcon,
   ClipboardCheckIcon,
   ClipboardListIcon,
-  EyeIcon,
+  CompassIcon,
   FileTextIcon,
   HelpCircleIcon,
   LayoutDashboardIcon,
   ListTodoIcon,
-  MessageSquareWarningIcon,
   NewspaperIcon,
-  PlayCircleIcon,
-  ScrollTextIcon,
+  RadarIcon,
   SendIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   TagsIcon,
   TargetIcon,
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
+
+import { navigationCopy } from '@/shared/ui-copy';
 
 type NavAccountRole = 'ADMIN' | 'ENGINEER' | 'VIEWER';
 
@@ -97,10 +99,11 @@ type NavigationItem = {
 };
 
 type NavigationSection = {
-  id: string;
+  id: 'workbench' | 'content' | 'geo' | 'catalog' | 'settings';
   label: string;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
+  pinnedBottom?: boolean;
   items: readonly NavigationItem[];
 };
 
@@ -122,89 +125,205 @@ declare module '@tanstack/react-router' {
   }
 }
 
-const geoAnalyticsNavIds: readonly NavId[] = [
-  'geo-dashboard',
+/** 分析中心包含的子视图：独立于「效果总览」高亮，确保侧边栏位置感准确。 */
+const geoAnalysisCenterNavIds: readonly NavId[] = [
   'geo-overview',
   'geo-answer-insights',
   'geo-reports',
   'geo-insights',
 ];
 
+/** 发布管理聚合入口：统一承载发布任务、发布成果与发布后问题。 */
+const publishingNavIds: readonly NavId[] = [
+  'publishing-work',
+  'publishing-articles',
+  'publishing-issues',
+];
+
+/** 采集运行聚合入口：历史观测收归至采集运行的页内二级导航。 */
+const geoRunsNavIds: readonly NavId[] = [
+  'geo-runs',
+  'geo-observations',
+];
+
 const navigationSections: readonly NavigationSection[] = [
   {
-    id: 'daily',
-    label: '日常运营',
+    id: 'workbench',
+    label: navigationCopy.sections.workbench,
     items: [
       {
-        id: 'geo-dashboard',
-        matchNavIds: geoAnalyticsNavIds,
-        label: '效果总览',
-        to: '/geo/dashboard',
-        icon: ChartSplineIcon,
-        viewerVisible: true,
+        id: 'workbench',
+        label: navigationCopy.items.workbench,
+        to: '/',
+        icon: LayoutDashboardIcon,
       },
       {
         id: 'geo-today',
-        label: '今日监测',
+        label: navigationCopy.items.geoToday,
         to: '/geo/today',
         icon: ClipboardCheckIcon,
       },
+    ],
+  },
+  {
+    id: 'content',
+    label: navigationCopy.sections.content,
+    items: [
+      {
+        id: 'content-campaigns',
+        label: navigationCopy.items.contentCampaigns,
+        to: '/content/campaigns',
+        icon: TargetIcon,
+      },
+      {
+        id: 'content-tasks',
+        label: navigationCopy.items.contentTasks,
+        to: '/content/tasks',
+        icon: ListTodoIcon,
+      },
       {
         id: 'articles',
-        label: '文章与发布',
+        label: navigationCopy.items.articles,
         to: '/articles',
         icon: NewspaperIcon,
         viewerVisible: true,
       },
       {
+        id: 'publishing-work',
+        matchNavIds: publishingNavIds,
+        label: navigationCopy.items.publishing,
+        to: '/publishing/work',
+        icon: SendIcon,
+      },
+    ],
+  },
+  {
+    id: 'geo',
+    label: navigationCopy.sections.geo,
+    items: [
+      {
+        id: 'geo-dashboard',
+        label: navigationCopy.items.geoDashboard,
+        to: '/geo/dashboard',
+        icon: ChartSplineIcon,
+        viewerVisible: true,
+      },
+      {
+        id: 'geo-overview',
+        matchNavIds: geoAnalysisCenterNavIds,
+        label: navigationCopy.items.geoAnalysisCenter,
+        to: '/geo/overview',
+        icon: CompassIcon,
+        viewerVisible: true,
+      },
+      {
+        id: 'geo-plans',
+        label: navigationCopy.items.geoPlans,
+        to: '/geo/plans',
+        icon: CalendarRangeIcon,
+      },
+      {
+        id: 'geo-runs',
+        matchNavIds: geoRunsNavIds,
+        label: navigationCopy.items.geoRuns,
+        to: '/geo/runs',
+        icon: ActivityIcon,
+      },
+      {
+        id: 'geo-opportunities',
+        label: navigationCopy.items.geoOpportunities,
+        to: '/geo/opportunities',
+        icon: SparklesIcon,
+      },
+    ],
+  },
+  {
+    id: 'catalog',
+    label: navigationCopy.sections.catalog,
+    items: [
+      {
         id: 'products',
-        label: '产品资料',
+        label: navigationCopy.items.products,
         to: '/products',
         icon: BoxesIcon,
         viewerVisible: true,
       },
       {
-        id: 'platforms',
-        label: '设置',
-        to: '/settings/platforms',
-        icon: Settings2Icon,
+        id: 'geo-entities',
+        label: navigationCopy.items.geoEntities,
+        to: '/configuration/geo-entities',
+        icon: RadarIcon,
+      },
+      {
+        id: 'geo-topics',
+        label: navigationCopy.items.geoTopics,
+        to: '/geo/topics',
+        icon: TagsIcon,
+      },
+      {
+        id: 'geo-questions',
+        label: navigationCopy.items.geoQuestions,
+        to: '/geo/questions',
+        icon: HelpCircleIcon,
       },
     ],
   },
   {
-    id: 'advanced-ops',
-    label: '高级与配置',
+    id: 'settings',
+    label: navigationCopy.sections.settings,
     collapsible: true,
     defaultCollapsed: true,
+    pinnedBottom: true,
     items: [
-      { id: 'workbench', label: '工作台', to: '/', icon: LayoutDashboardIcon },
-      { id: 'content-campaigns', label: '内容活动', to: '/content/campaigns', icon: TargetIcon },
-      { id: 'content-tasks', label: '内容任务', to: '/content/tasks', icon: ListTodoIcon },
-      { id: 'publishing-work', label: '发布工作', to: '/publishing/work', icon: SendIcon },
-      { id: 'publishing-articles', label: '发布成果', to: '/publishing/articles', icon: ScrollTextIcon },
-      { id: 'publishing-issues', label: '内容问题', to: '/publishing/issues', icon: MessageSquareWarningIcon },
-      { id: 'geo-overview', label: '旧版分析与报告', to: '/geo/overview', icon: ChartSplineIcon },
-      { id: 'geo-plans', label: '监测计划', to: '/geo/plans', icon: CalendarRangeIcon },
-      { id: 'geo-runs', label: '运行中心', to: '/geo/runs', icon: PlayCircleIcon },
-      { id: 'geo-opportunities', label: '机会工作台', to: '/geo/opportunities', icon: TargetIcon },
-      { id: 'geo-questions', label: '问题库', to: '/geo/questions', icon: HelpCircleIcon },
-      { id: 'geo-topics', label: '问题主题', to: '/geo/topics', icon: TagsIcon },
-      { id: 'geo-observations', label: '历史观测', to: '/geo/observations', icon: EyeIcon },
-      { id: 'geo-surfaces', label: 'GEO 观测面与采集', to: '/configuration/geo-surfaces', icon: BotIcon, adminOnly: true },
-      { id: 'geo-entities', label: '监测对象与竞品', to: '/configuration/geo-entities', icon: BoxesIcon, adminOnly: true },
-      { id: 'geo-rules', label: 'GEO 规则与阈值', to: '/configuration/geo-rules', icon: SlidersHorizontalIcon, adminOnly: true },
-      { id: 'prompts', label: 'Prompt 管理', to: '/settings/prompts', icon: FileTextIcon, adminOnly: true },
-      { id: 'ai-channels', label: 'AI 渠道', to: '/settings/ai', icon: BotIcon, adminOnly: true },
-    ],
-  },
-  {
-    id: 'system',
-    label: '系统管理',
-    collapsible: true,
-    defaultCollapsed: true,
-    items: [
-      { id: 'users', label: '用户管理', to: '/system/users', icon: UsersIcon, adminOnly: true },
-      { id: 'audit', label: '系统审计', to: '/system/audit', icon: ClipboardListIcon, adminOnly: true },
+      {
+        id: 'platforms',
+        label: navigationCopy.items.platforms,
+        to: '/settings/platforms',
+        icon: Settings2Icon,
+        adminOnly: true,
+      },
+      {
+        id: 'prompts',
+        label: navigationCopy.items.prompts,
+        to: '/settings/prompts',
+        icon: FileTextIcon,
+        adminOnly: true,
+      },
+      {
+        id: 'ai-channels',
+        label: navigationCopy.items.aiChannels,
+        to: '/settings/ai',
+        icon: BotIcon,
+        adminOnly: true,
+      },
+      {
+        id: 'geo-surfaces',
+        label: navigationCopy.items.geoSurfaces,
+        to: '/configuration/geo-surfaces',
+        icon: RadarIcon,
+        adminOnly: true,
+      },
+      {
+        id: 'geo-rules',
+        label: navigationCopy.items.geoRules,
+        to: '/configuration/geo-rules',
+        icon: SlidersHorizontalIcon,
+        adminOnly: true,
+      },
+      {
+        id: 'users',
+        label: navigationCopy.items.users,
+        to: '/system/users',
+        icon: UsersIcon,
+        adminOnly: true,
+      },
+      {
+        id: 'audit',
+        label: navigationCopy.items.audit,
+        to: '/system/audit',
+        icon: ClipboardListIcon,
+        adminOnly: true,
+      },
     ],
   },
 ];
@@ -260,9 +379,11 @@ function visibleNavigationSections(roleOrIsAdmin: boolean | NavAccountRole): Nav
 }
 
 export {
-  geoAnalyticsNavIds,
+  geoAnalysisCenterNavIds,
+  geoRunsNavIds,
   isNavItemActive,
   navigationSections,
+  publishingNavIds,
   resolveActiveNavId,
   resolveAppLayout,
   resolveBreadcrumbs,

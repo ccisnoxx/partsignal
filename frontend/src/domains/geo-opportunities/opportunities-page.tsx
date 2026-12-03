@@ -3,6 +3,7 @@ import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { MetadataDisclosure } from '@/design-system/primitives/metadata-disclosure';
 import type { components } from '@/shared/api/generated/schema';
@@ -54,9 +55,9 @@ export function OpportunitiesPage({ search, csrfToken, onSearchChange, isAdmin =
         </>
       }
       description="追溯历史证据、比较复测结果，并依据服务端动作显式处理机会。"
-      eyebrow="GEO OPPORTUNITIES"
+      eyebrow={pageEyebrows.geoOpportunities}
       meta={data ? <span>列表快照截止：{formatTime(data.as_of)}</span> : undefined}
-      title="GEO 机会工作台"
+      title="优化机会"
       titleId="opportunities-title"
       titleRef={pageHeading}
       titleTabIndex={-1}

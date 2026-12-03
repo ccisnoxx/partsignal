@@ -4,6 +4,7 @@ import { CopyIcon, PlusIcon, RotateCcwIcon, SearchIcon, SparklesIcon, XIcon } fr
 import { useState } from 'react';
 
 import { TablePagination } from '@/design-system/data-table/table-pagination';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { RingProgress } from '@/design-system/data-viz/precision-charts';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
@@ -185,7 +186,8 @@ export function ArticlesListPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="文章与发布"
+        eyebrow={pageEyebrows.articles}
+        title="文章库"
         description="统一管理外部粘贴文章与系统 AI 草稿；一篇文章可登记多个平台发布 URL，并明确区分已人工登记与已核验通过。"
         actions={
           canOperate ? (

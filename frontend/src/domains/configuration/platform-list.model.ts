@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { OverflowRowAction, PrimaryRowAction } from '@/design-system/data-table/types';
 import type { components, operations } from '@/shared/api/generated/schema';
+import { enablementStatusLabels } from '@/shared/ui-copy';
 
 type PlatformProfile = components['schemas']['PlatformProfile'];
 type PlatformProfileList = components['schemas']['PlatformProfileList'];
@@ -29,8 +30,8 @@ const readinessRegistry = {
 } satisfies Record<PlatformReadinessStatus, { label: string; tone: BadgeTone }>;
 
 const platformStatusRegistry = {
-  ENABLED: { label: 'Enabled', tone: 'success' },
-  DISABLED: { label: 'Disabled', tone: 'secondary' },
+  ENABLED: { label: enablementStatusLabels.ENABLED, tone: 'success' },
+  DISABLED: { label: enablementStatusLabels.DISABLED, tone: 'secondary' },
 } satisfies Record<PlatformProfileStatus, { label: string; tone: BadgeTone }>;
 
 function normalizeText(value: unknown) {

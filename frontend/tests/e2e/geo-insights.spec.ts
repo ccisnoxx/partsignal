@@ -5,7 +5,7 @@ const printCanonical = `/geo/insights/print?from=2026-07-15&to=2026-08-13&produc
 
 test('direct URL 映射筛选并完整呈现 read model、替代数据和精确 drill-down', async ({ page, insightsApi }, testInfo) => {
   await page.goto(`${canonical}&geoPlatform=DeepSeek`);
-  await expect(page.getByRole('heading', { name: 'GEO 洞察' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '文章关系洞察' })).toBeVisible();
   expect(insightsApi.insightRequests.at(-1)?.searchParams.get('date_from')).toBe('2026-07-15');
   expect(insightsApi.insightRequests.at(-1)?.searchParams.get('date_to')).toBe('2026-08-13');
   expect(insightsApi.insightRequests.at(-1)?.searchParams.get('geo_platform')).toBe('DeepSeek');
@@ -43,14 +43,14 @@ test('loading、首次错误重试与 empty/unavailable 状态彼此区分', asy
   await page.goto(canonical);
   await expect(page.getByText('正在读取 GEO 洞察…')).toBeVisible();
   insightsApi.releaseLoading();
-  await expect(page.getByRole('heading', { name: 'GEO 洞察' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '文章关系洞察' })).toBeVisible();
 
   insightsApi.setInsightsMode('error');
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('洞察上下文变化');
   insightsApi.setInsightsMode('success');
   await page.getByRole('button', { name: '重试' }).click();
-  await expect(page.getByRole('heading', { name: 'GEO 洞察' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '文章关系洞察' })).toBeVisible();
 
   insightsApi.setInsightsMode('empty');
   await page.reload();

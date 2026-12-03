@@ -30,6 +30,7 @@ import {
 import { contentKeys, contentTaskCreationOptionsQueryOptions } from '@/domains/content/content.api';
 import { productsKeys } from '@/domains/product/product.api';
 import type { components } from '@/shared/api/generated/schema';
+import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import {
   createGeoOptimizationContentTask,
   geoInsightsQueryOptions,
@@ -106,19 +107,19 @@ function GeoInsightsSession({
       <PageHeader
         actions={<a className={buttonVariants({ size: 'sm', variant: 'outline' })} href={geoInsightPrintHref(search)}>打印报告</a>}
         description="基于当前链尾人工观测与逐篇发布内容关系，定位值得跟进的内容与问题。"
-        eyebrow="ARTICLE INSIGHTS"
+        eyebrow={pageEyebrows.geoArticleInsights}
         meta={<span>当前周期 {data.period.current.date_from} 至 {data.period.current.date_to} · 生成于 {formatInsightGeneratedAt(data.generated_at)}</span>}
-        title="GEO 洞察"
+        title="文章关系洞察"
         titleId="geo-insights-title"
       />
 
       <SubNavTabs
-        ariaLabel="GEO 分析页面"
+        ariaLabel={navigationCopy.subNav.analysisCenter.ariaLabel}
         items={[
-          { key: 'overview', active: false, render: (props) => <a href="/geo/overview" {...props}>总览</a> },
-          { key: 'answers', active: false, render: (props) => <a href="/geo/insights/answers" {...props}>回答洞察</a> },
-          { key: 'reports', active: false, render: (props) => <a href="/geo/reports" {...props}>报告预览</a> },
-          { key: 'article-insights', active: true, render: (props) => <a href="/geo/insights" {...props}>文章关系洞察</a> },
+          { key: 'overview', active: false, render: (props) => <a href="/geo/overview" {...props}>{navigationCopy.subNav.analysisCenter.overview}</a> },
+          { key: 'answers', active: false, render: (props) => <a href="/geo/insights/answers" {...props}>{navigationCopy.subNav.analysisCenter.answers}</a> },
+          { key: 'reports', active: false, render: (props) => <a href="/geo/reports" {...props}>{navigationCopy.subNav.analysisCenter.reports}</a> },
+          { key: 'article-insights', active: true, render: (props) => <a href="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</a> },
         ]}
       />
 

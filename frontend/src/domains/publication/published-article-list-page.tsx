@@ -20,6 +20,8 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
+import { PublishingSubNav } from './publishing-sub-nav';
 import { publishedArticleListQueryOptions } from './publication.api';
 import {
   formatPublicationTime,
@@ -60,10 +62,12 @@ function PublishedArticleListPage({ onSearchChange, search }: PublishedArticleLi
     <section aria-labelledby="published-articles-title" className="space-y-5">
       <PageHeader
         description="查看首次核验通过后形成的只读发布成果、公开地址与内容健康状态。"
-        eyebrow="PUBLISHED ARCHIVE"
+        eyebrow={pageEyebrows.publishingArticles}
         title="发布成果"
         titleId="published-articles-title"
       />
+
+      <PublishingSubNav active="articles" />
 
       <PublishedArticleToolbar
         key={search.q ?? ''}

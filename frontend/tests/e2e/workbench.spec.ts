@@ -2,7 +2,7 @@ import { aggregate, expect, test } from './fixtures/workbench.fixture';
 
 test('单一 aggregate 完整绘制 Operations Inbox、canonical links 和四档布局', async ({ page, workbenchApi }, testInfo) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
   expect(workbenchApi.requests).toHaveLength(1);
 
   const counts = page.getByRole('region', { name: '需要处理' });

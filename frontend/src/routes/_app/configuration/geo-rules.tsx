@@ -7,7 +7,7 @@ import { geoRulesQueryOptions } from '@/domains/geo-rules/geo-rules.api';
 import { GeoRulesPage } from '@/domains/geo-rules/geo-rules-page';
 
 export const Route = createFileRoute('/_app/configuration/geo-rules')({
-  staticData: { navId: 'geo-rules', breadcrumb: 'GEO 规则与阈值' },
+  staticData: { navId: 'geo-rules', breadcrumb: '指标规则与阈值' },
   beforeLoad: ({ context }) => {
     if (getAuthRouteUser(context.queryClient)?.account_type !== 'ADMIN') throw notFound();
   },

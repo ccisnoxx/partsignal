@@ -7,6 +7,7 @@ import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import { MetadataDisclosure, MetadataList } from '@/design-system/primitives/metadata-disclosure';
 import type { components } from '@/shared/api/generated/schema';
+import { geoLoginStateLabels, lookupStatusLabel } from '@/shared/ui-copy';
 import {
   formatConfidenceInterval,
   formatRate,
@@ -129,20 +130,21 @@ export function CellIdentity({
         <Badge variant="outline">{modeLabels[d.collection_mode]}</Badge>
         <Badge variant="secondary">{d.mention_mode === 'BRANDED' ? '点名' : '不点名'}</Badge>
         <span className="text-xs text-text-secondary">
-          {d.language_code} / {d.region_code} · {d.login_state}
+          {d.language_code} / {d.region_code} · {lookupStatusLabel(geoLoginStateLabels, d.login_state)}
         </span>
       </div>
-      <MetadataDisclosure summary="完整维度与版本">
+      <MetadataDisclosure summary="技术详情（完整维度与版本）">
         <MetadataList
           items={[
-            { label: '单元键', value: cell.cell_key, mono: true },
-            { label: '对象', value: cell.subject_id, mono: true },
-            { label: '产品', value: cell.product_id ?? '非产品对象', mono: Boolean(cell.product_id) },
-            { label: '主题 / 版本', value: `${d.query_topic_id} / ${d.query_topic_revision}`, mono: true },
-            { label: '问题变体 / 版本', value: `${d.prompt_variant_id} / ${d.prompt_revision}`, mono: true },
-            { label: '观测面 / 版本', value: `${d.engine_surface_id} / ${d.surface_revision}`, mono: true },
-            { label: '采集配置 / 版本', value: `${d.collection_profile_id} / ${d.profile_revision}`, mono: true },
+            { label: '单元键', value: cell.cell_key, mono: true, copyable: true },
+            { label: '对象 ID', value: cell.subject_id, mono: true, copyable: true },
+            { label: '产品 ID', value: cell.product_id ?? '非产品对象', mono: Boolean(cell.product_id), copyable: Boolean(cell.product_id) },
+            { label: '主题 / 版本', value: `${d.query_topic_id} / ${d.query_topic_revision}`, mono: true, copyable: true },
+            { label: '问题变体 / 版本', value: `${d.prompt_variant_id} / ${d.prompt_revision}`, mono: true, copyable: true },
+            { label: '观测面 / 版本', value: `${d.engine_surface_id} / ${d.surface_revision}`, mono: true, copyable: true },
+            { label: '采集配置 / 版本', value: `${d.collection_profile_id} / ${d.profile_revision}`, mono: true, copyable: true },
             { label: '意图', value: d.intent_type },
+            { label: '登录状态（原始值）', value: d.login_state, mono: true },
             { label: '来源模型', value: d.source_model ?? '未知' },
             { label: '来源产品', value: d.source_product ?? '未知' },
             { label: '模型版本', value: d.model_version ?? '未知' },

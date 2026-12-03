@@ -5,7 +5,7 @@ import { catalogSearchSchema, isCanonicalCatalogSearch } from '@/domains/geo-cat
 import { productsKeys } from '@/domains/product/product.api';
 
 export const Route = createFileRoute('/_app/configuration/geo-entities')({
-  staticData: { navId: 'geo-entities', breadcrumb: '监测对象与竞品' },
+  staticData: { navId: 'geo-entities', breadcrumb: '监测对象' },
   validateSearch: catalogSearchSchema,
   search: { middlewares: [({ search, next }) => next(catalogSearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => {

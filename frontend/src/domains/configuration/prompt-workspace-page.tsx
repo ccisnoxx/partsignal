@@ -24,6 +24,7 @@ import {
 } from '@/design-system/primitives/dialog';
 import { Input } from '@/design-system/primitives/input';
 import { Skeleton } from '@/design-system/primitives/skeleton';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { StickyActionBar, type StickyAction } from '@/design-system/workspace/sticky-action-bar';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
@@ -207,7 +208,7 @@ function PromptWorkspacePage({
     const prompt = result.data;
     remove.reset();
     setDeleteTarget((current) => current ? { ...current, prompt } : current);
-    setDeleteMessage(`已加载 Revision ${prompt.revision}，请重新确认。`);
+    setDeleteMessage(`已加载版本号 ${prompt.revision}，请重新确认。`);
   }
 
   const detailActions = detail.data ? resolvePromptActions(detail.data) : undefined;
@@ -222,9 +223,9 @@ function PromptWorkspacePage({
             新建 Prompt
           </Button>
         }
-        description="维护平台共用的 Markdown Prompt；绑定关系和可用动作以服务端投影为准。"
-        eyebrow="PROMPT TEMPLATES"
-        title="Prompt 管理"
+        description="维护平台共用的 Markdown 提示词模板（Prompt）；绑定关系和可用动作以服务端投影为准。"
+        eyebrow={pageEyebrows.prompts}
+        title="提示词模板"
         titleId="prompt-workspace-title"
       />
 
@@ -251,9 +252,9 @@ function PromptWorkspacePage({
       )}
 
       <WorkspaceShell
-        ariaLabel="Prompt 管理工作区"
+        ariaLabel="提示词模板工作区"
         context={{
-          label: 'Prompt Library',
+          label: '提示词模板库',
           content: (
             <PromptLibrary
               error={list.data ? undefined : list.error}

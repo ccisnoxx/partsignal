@@ -3,7 +3,7 @@ import { expect, test } from './fixtures/ai-channels.fixture';
 test('AI Channel List 由安全 GET projection 驱动 canonical URL、筛选与分页', async ({ page, aiChannelsApi }) => {
   await page.goto('/settings/ai');
   await expect(page).toHaveURL('/settings/ai?page=1&pageSize=20');
-  await expect(page.getByRole('heading', { level: 1, name: 'AI 渠道' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'AI 服务渠道' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(7);
 
   const search = page.getByRole('searchbox', { name: '搜索 AI 渠道' });
@@ -13,13 +13,13 @@ test('AI Channel List 由安全 GET projection 驱动 canonical URL、筛选与�
   expect(aiChannelsApi.listRequests.at(-1)?.searchParams.get('q')).toBe('AI 渠道 004');
 
   await page.getByRole('button', { name: '重置' }).click();
-  await page.getByRole('combobox', { name: 'Provider' }).click();
+  await page.getByRole('combobox', { name: '服务商' }).click();
   await page.getByRole('option', { name: 'OpenAI', exact: true }).click();
   await expect(page).toHaveURL(/provider=OPENAI/);
   expect(aiChannelsApi.listRequests.at(-1)?.searchParams.get('provider_brand')).toBe('OPENAI');
 
   await page.getByRole('combobox', { name: '启用状态' }).click();
-  await page.getByRole('option', { name: 'Enabled' }).click();
+  await page.getByRole('option', { name: '已启用' }).click();
   expect(aiChannelsApi.listRequests.at(-1)?.searchParams.get('status')).toBe('ENABLED');
 
   await page.getByRole('button', { name: '重置' }).click();
@@ -143,10 +143,10 @@ test('AI Channel List 管理员边界、移动响应式和敏感字段边界成�
   const firstRow = page.getByRole('row', { name: /生产 OpenAI/ });
   if (widths[0] <= 768) {
     await expect(firstRow.getByText('模型 2/3')).toBeVisible();
-    await expect(firstRow.getByText('连接 Passed')).toBeVisible();
+    await expect(firstRow.getByText('连接 连接通过')).toBeVisible();
   } else {
     await expect(firstRow.getByText('2 / 3')).toBeVisible();
-    await expect(firstRow.getByText('Passed', { exact: true })).toBeVisible();
+    await expect(firstRow.getByText('连接通过', { exact: true })).toBeVisible();
   }
   const more = firstRow.getByRole('button', { name: /更多操作/ });
   await more.focus();

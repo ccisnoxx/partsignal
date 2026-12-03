@@ -4,7 +4,15 @@ import type { components } from '@/shared/api/generated/schema';
 import { TableShell } from '@/design-system/data-table/table-shell';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
-import { MetadataDisclosure } from '@/design-system/primitives/metadata-disclosure';
+import { MetadataDisclosure, MetadataList } from '@/design-system/primitives/metadata-disclosure';
+import {
+  dataClassificationLabels,
+  formatTechnicalStatus,
+  geoLoginStateLabels,
+  geoSubjectRoleLabels,
+  geoWebSearchPolicyLabels,
+  lookupStatusLabel,
+} from '@/shared/ui-copy';
 import { batchStatusLabels, modeLabels, runCost, runPrimaryLabels, runStatusLabels, timestamp } from './runs.model';
 import { RunAnalysis } from './run-analysis';
 import { RunQuality } from './run-quality';
@@ -117,40 +125,49 @@ function RunDetail({
         )}
       </header>
       <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
-        <Fact label="运行 ID" value={run.id} />
-        <Fact label="批次 ID" value={run.batch_id} />
         <Fact
-          label="冻结计划"
-          value={`${detail.batch.plan_name} · Revision ${detail.batch.plan_revision ?? '临时配置'}`}
+          label="监测计划与版本"
+          value={`${detail.batch.plan_name} · 版本号 ${detail.batch.plan_revision ?? '临时配置'}`}
         />
         <Fact label="批次状态" value={batchStatusLabels[detail.batch.status]} />
         <Fact label="观测面 / 采集配置" value={`${input.profile.surface.name} / ${input.profile.name}`} />
         <Fact
           label="语言 / 地区 / 登录状态"
-          value={`${input.profile.language_code} / ${input.profile.region_code} / ${input.profile.login_state}`}
+          value={`${input.profile.language_code} / ${input.profile.region_code} / ${lookupStatusLabel(geoLoginStateLabels, input.profile.login_state)}`}
         />
-        <Fact
-          label="搜索策略 / 适配器版本"
-          value={`${input.profile.web_search_policy} / ${input.profile.adapter_version}`}
-        />
-        <Fact label="数据分级 / 规则版本" value={`${input.data_classification} / ${input.rule_set_revision}`} />
         <Fact
           label="冻结监测对象"
-          value={input.subjects.map((item) => `${item.display_name} (${item.role})`).join('；')}
+          value={input.subjects.map((item) => `${item.display_name}（${lookupStatusLabel(geoSubjectRoleLabels, item.role)}）`).join('；')}
         />
-        <Fact label="来源请求 ID" value={run.provider_request_id ?? '未记录'} />
-        <Fact label="外部调用状态" value={`${externalCallLabels[run.external_call_state]} · ${run.external_call_state}`} />
-        <Fact label="输入 tokens" value={run.prompt_tokens === null ? '未报告' : String(run.prompt_tokens)} />
-        <Fact label="输出 tokens" value={run.completion_tokens === null ? '未报告' : String(run.completion_tokens)} />
-        <Fact label="总 tokens" value={run.total_tokens === null ? '未报告' : String(run.total_tokens)} />
-        <Fact label="供应商 HTTP 状态" value={run.provider_status === null ? '未报告' : String(run.provider_status)} />
-        <Fact label="Retry-After" value={run.retry_after_seconds === null ? '未报告' : `${run.retry_after_seconds} 秒`} />
         <Fact label="创建 / 采集时间" value={`${timestamp(run.created_at)} / ${timestamp(run.collected_at)}`} />
         <Fact
           label="耗时 / 费用"
           value={`${run.duration_ms === null ? '未知' : `${run.duration_ms} ms`} / ${runCost(run)}`}
         />
+        <Fact
+          label="联网策略 / 数据分级"
+          value={`${lookupStatusLabel(geoWebSearchPolicyLabels, input.profile.web_search_policy)} / ${lookupStatusLabel(dataClassificationLabels, input.data_classification)}`}
+        />
       </dl>
+      <MetadataDisclosure summary="技术详情">
+        <MetadataList
+          items={[
+            { label: '运行 ID', value: run.id, mono: true, copyable: true },
+            { label: '批次 ID', value: run.batch_id, mono: true, copyable: true },
+            { label: '来源请求 ID', value: run.provider_request_id ?? '未记录', mono: Boolean(run.provider_request_id), copyable: Boolean(run.provider_request_id) },
+            {
+              label: '外部调用状态',
+              value: formatTechnicalStatus(externalCallLabels[run.external_call_state], run.external_call_state),
+            },
+            { label: '适配器版本 / 规则版本', value: `${input.profile.adapter_version} / ${input.rule_set_revision}`, mono: true },
+            { label: '输入 tokens', value: run.prompt_tokens === null ? '未报告' : String(run.prompt_tokens), mono: true },
+            { label: '输出 tokens', value: run.completion_tokens === null ? '未报告' : String(run.completion_tokens), mono: true },
+            { label: '总 tokens', value: run.total_tokens === null ? '未报告' : String(run.total_tokens), mono: true },
+            { label: '供应商 HTTP 状态', value: run.provider_status === null ? '未报告' : String(run.provider_status), mono: true },
+            { label: 'Retry-After', value: run.retry_after_seconds === null ? '未报告' : `${run.retry_after_seconds} 秒`, mono: true },
+          ]}
+        />
+      </MetadataDisclosure>
       <p className="text-sm text-text-secondary">费用未知不计为零；三项 token 用量独立报告，缺失时不推算。发送后失败不会自动再次调用。</p>
       {retryControl}
       {cancelControl}

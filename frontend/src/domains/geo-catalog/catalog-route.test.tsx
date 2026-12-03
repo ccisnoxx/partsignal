@@ -11,7 +11,7 @@ describe('Catalog generated 文件路由', () => {
   it('非规范 URL 在 loader 前 replace，默认值及非法值不保留在地址中', async () => {
     const get = mockCatalogReads();
     const { router } = renderCatalog(`/configuration/geo-entities?page=1&page_size=20&sort=NAME_ASC&subject_type=INVALID&subject_id=${subjectId.toUpperCase()}&product_id=invalid&unknown=1`);
-    await screen.findByRole('heading', { name: '监测对象与竞品' });
+    await screen.findByRole('heading', { name: '监测对象' });
     await waitFor(() => expect(router.state.location.search).toEqual({ subject_id: subjectId }));
     expect(router.history.length).toBe(1);
     expect(get).toHaveBeenCalledWith('/api/v1/geo/subjects', expect.objectContaining({ params: { query: { page: 1, page_size: 20, sort: 'NAME_ASC' } } }));
@@ -21,7 +21,7 @@ describe('Catalog generated 文件路由', () => {
   it('筛选 URL 驱动 API 参数，Back 恢复 false、分页与选中对象', async () => {
     const get = mockCatalogReads();
     const { router } = renderCatalog(`/configuration/geo-entities?subject_id=${subjectId}&q=PS&subject_type=OWN_PRODUCT&is_active=false&sort=UPDATED_DESC&page=2&page_size=10&product_id=${productId}`);
-    await screen.findByRole('heading', { name: '监测对象与竞品' });
+    await screen.findByRole('heading', { name: '监测对象' });
     expect(get).toHaveBeenCalledWith('/api/v1/geo/subjects', expect.objectContaining({ params: { query: { q: 'PS', subject_type: 'OWN_PRODUCT', is_active: false, sort: 'UPDATED_DESC', page: 2, page_size: 10, product_id: productId } } }));
     await act(() => router.navigate({ to: '/configuration/geo-entities', search: { q: 'other' } }));
     expect(router.state.location.search.subject_id).toBeUndefined();

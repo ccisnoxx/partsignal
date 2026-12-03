@@ -4,7 +4,7 @@ const canonical = '/geo/observations?page=1&pageSize=20';
 
 test('八列紧凑列表只提供 canonical links 和服务端投影动作', async ({ page, geoApi }) => {
   await page.goto(canonical);
-  await expect(page.getByRole('heading', { level: 1, name: 'GEO 观测记录' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '历史观测记录' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(8);
   await expect(page.getByRole('link', { name: manualObservation.query_text })).toHaveAttribute(
     'href',
@@ -161,5 +161,5 @@ test('确认删除期间背景移除行仍保留 Dialog，取消后焦点回到�
   await expect(dialog).toBeVisible();
   expect(geoApi.deleteRequests).toHaveLength(0);
   await dialog.getByRole('button', { name: '取消' }).click();
-  await expect(page.getByRole('heading', { name: 'GEO 观测记录' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: '历史观测记录' })).toBeFocused();
 });

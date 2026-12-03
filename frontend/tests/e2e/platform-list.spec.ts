@@ -2,7 +2,7 @@ import { expect, test } from './fixtures/platforms.fixture';
 
 test('Platform List 由 GET projection 驱动搜索、筛选、分页与 canonical URL', async ({ page, platformsApi }) => {
   await page.goto('/settings/platforms?page=1&pageSize=20');
-  await expect(page.getByRole('heading', { level: 1, name: '平台与账号' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '平台与发布渠道' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(7);
   await expect(page.getByRole('region', { name: '全部平台摘要' })).toContainText('平台总数45');
 
@@ -20,7 +20,7 @@ test('Platform List 由 GET projection 驱动搜索、筛选、分页与 canonic
     .toBe('10000000-0000-4000-8000-000000000002');
 
   await page.getByRole('combobox', { name: '启用状态' }).click();
-  await page.getByRole('option', { name: 'Enabled' }).click();
+  await page.getByRole('option', { name: '已启用' }).click();
   expect(platformsApi.listRequests.at(-1)?.searchParams.get('status')).toBe('ENABLED');
 
   await page.getByRole('combobox', { name: '配置状态' }).click();
@@ -202,7 +202,7 @@ test('Platform List 在 375/768/1024/1440 无页面级横向溢出且移动端�
   const firstRow = page.getByRole('row', { name: /工程师社区 001/ });
   await expect(firstRow.getByRole('link', { name: /工程师社区 001/ })).toBeVisible();
   await expect(firstRow.getByText('完整')).toBeVisible();
-  await expect(firstRow.getByText('Enabled')).toBeVisible();
+  await expect(firstRow.getByText('已启用')).toBeVisible();
   const more = firstRow.getByRole('button', { name: /更多操作/ });
   await more.focus();
   await more.press('Enter');

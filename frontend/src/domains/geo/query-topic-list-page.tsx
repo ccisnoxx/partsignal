@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   columnFilteringFeature,
@@ -240,8 +241,8 @@ function QueryTopicListPage({
           </Button>
         }
         description="管理标准问题与搜索变体，并从服务端权威动作开始一次 GEO 观测。"
-        eyebrow="GEO TOPICS"
-        title="GEO 问题主题"
+        eyebrow={pageEyebrows.geoTopics}
+        title="问题主题"
         titleId="query-topic-list-title"
       />
 

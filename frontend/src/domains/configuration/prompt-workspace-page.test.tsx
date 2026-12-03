@@ -436,7 +436,7 @@ describe('PromptWorkspacePage', () => {
     const get = mockReads();
     const { router } = renderWorkspace();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Prompt 管理' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '提示词模板' })).toBeInTheDocument();
     expect(screen.getByText(/从 Prompt Library 选择/)).toBeInTheDocument();
     expect(get.mock.calls.map((call) => call[0])).toEqual(['/api/v1/platform-prompts']);
 

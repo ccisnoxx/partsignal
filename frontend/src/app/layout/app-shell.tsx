@@ -24,6 +24,7 @@ import {
   type NavAccountRole,
   type NavId,
   type NavigationItem,
+  type NavigationSection,
 } from '@/app/navigation';
 import { ThemeModeMenu } from '@/app/theme/theme-provider';
 import { Badge } from '@/design-system/primitives/badge';
@@ -51,6 +52,7 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/design-system/primitives/tooltip';
 import { BrandMark } from '@/design-system/workspace/panel';
 import { cn } from '@/shared/lib/utils';
+import { accountRoleLabels } from '@/shared/ui-copy';
 
 const SIDEBAR_STORAGE_KEY = 'partsignal:sidebar-collapsed';
 
@@ -118,10 +120,10 @@ function AppShell({ auth, children }: AppShellProps) {
   return (
     <div
       className={cn(
-        'min-h-screen bg-surface-app text-text-primary lg:grid lg:transition-[grid-template-columns] lg:duration-150',
+        'ps-app-ambient min-h-screen text-text-primary lg:grid lg:gap-3 lg:p-3 lg:transition-[grid-template-columns] lg:duration-200',
         sidebarCollapsed
-          ? 'lg:grid-cols-[3.75rem_minmax(0,1fr)]'
-          : 'lg:grid-cols-[13.5rem_minmax(0,1fr)] xl:grid-cols-[14.25rem_minmax(0,1fr)]',
+          ? 'lg:grid-cols-[4rem_minmax(0,1fr)]'
+          : 'lg:grid-cols-[14.25rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]',
       )}
     >
       <a
@@ -132,18 +134,16 @@ function AppShell({ auth, children }: AppShellProps) {
       </a>
 
       <aside
-        className="hidden bg-surface-app lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col"
+        className="glass-shell hidden overflow-hidden rounded-[var(--radius-shell)] lg:sticky lg:top-3 lg:flex lg:h-[calc(100vh-1.5rem)] lg:flex-col"
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
       >
         <Brand collapsed={sidebarCollapsed} />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <Navigation
-            accountType={accountType}
-            activeNavId={activeNavId}
-            collapsed={sidebarCollapsed}
-          />
-        </div>
-        <div className="shrink-0 p-2.5">
+        <Navigation
+          accountType={accountType}
+          activeNavId={activeNavId}
+          collapsed={sidebarCollapsed}
+        />
+        <div className="shrink-0 p-2">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -151,7 +151,7 @@ function AppShell({ auth, children }: AppShellProps) {
                   aria-expanded={!sidebarCollapsed}
                   aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
                   className={cn(
-                    'w-full text-text-tertiary hover:bg-surface-raised/90 hover:text-text-primary',
+                    'w-full rounded-[var(--radius-control)] text-text-tertiary hover:bg-surface-panel/80 hover:text-text-primary',
                     sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-2.5',
                   )}
                   onClick={toggleSidebar}
@@ -175,9 +175,9 @@ function AppShell({ auth, children }: AppShellProps) {
         </div>
       </aside>
 
-      <div className="flex min-h-screen min-w-0 flex-col lg:py-2 lg:pr-2">
-        <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-surface-canvas lg:min-h-[calc(100vh-1rem)] lg:rounded-[var(--radius-overlay)] lg:border lg:border-border-subtle/90 lg:shadow-[var(--shadow-canvas)]">
-          <header className="sticky top-0 z-40 flex h-[3.25rem] shrink-0 items-center gap-2.5 border-b border-border-subtle/85 bg-surface-canvas/85 px-4 backdrop-blur-md md:px-6 lg:rounded-t-[var(--radius-overlay)] lg:px-7">
+      <div className="flex min-h-screen min-w-0 flex-col lg:min-h-[calc(100vh-1.5rem)]">
+        <div className="flex min-h-screen min-w-0 flex-1 flex-col bg-surface-canvas lg:min-h-[calc(100vh-1.5rem)] lg:rounded-[var(--radius-shell)] lg:border lg:border-border-subtle/85 lg:shadow-[var(--shadow-canvas)]">
+          <header className="glass-shell sticky top-0 z-40 isolate flex h-[3.5rem] shrink-0 items-center gap-2.5 border-x-0 border-t-0 border-b border-border-subtle/60 px-4 shadow-none md:px-6 lg:rounded-t-[var(--radius-shell)] lg:px-7">
             <MobileNavigation
               accountType={accountType}
               activeNavId={activeNavId}
@@ -185,7 +185,7 @@ function AppShell({ auth, children }: AppShellProps) {
               onOpenChange={setMobileNavigationOpen}
             />
             <span className="flex shrink-0 items-center gap-2 font-heading text-sm font-semibold tracking-tight text-text-primary lg:hidden">
-              <BrandMark className="h-6 w-6 rounded-[6px]" />
+              <BrandMark className="h-6 w-6 rounded-[7px]" />
               <span className="hidden sm:inline">PartSignal</span>
             </span>
             <div className="min-w-0 flex-1">
@@ -195,26 +195,28 @@ function AppShell({ auth, children }: AppShellProps) {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 aria-label="打开快捷导航"
-                className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-control)] border border-border-subtle bg-surface-panel px-2.5 text-xs text-text-muted shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-border-default hover:bg-surface-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="glass-pill inline-flex h-8 items-center gap-2 rounded-full px-3 text-xs text-text-muted transition-[color,background-color,border-color,box-shadow] duration-150 hover:border-border-default hover:text-text-primary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 onClick={() => setCommandOpen(true)}
                 type="button"
               >
                 <SearchIcon aria-hidden="true" className="size-3.5 text-text-tertiary" />
-                <span className="hidden sm:inline">快捷跳转</span>
-                <kbd className="hidden rounded-[5px] bg-surface-raised px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-tertiary ring-1 ring-border-subtle md:inline-block">
+                <span className="hidden sm:inline">快捷操作</span>
+                <kbd className="hidden rounded-full bg-surface-raised/90 px-1.5 py-0.5 font-mono text-[10px] font-medium text-text-tertiary ring-1 ring-border-subtle md:inline-block">
                   ⌘K
                 </kbd>
               </button>
 
-              <ThemeModeMenu />
+              <div className="inline-flex items-center gap-1 rounded-full border border-border-subtle/80 bg-surface-panel/85 p-0.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <ThemeModeMenu className="rounded-full" />
 
-              {auth.user?.account_type === 'VIEWER' && (
-                <Badge className="hidden sm:inline-flex" dot variant="info">
-                  领导只读视角
-                </Badge>
-              )}
+                {auth.user?.account_type === 'VIEWER' && (
+                  <Badge className="hidden rounded-full sm:inline-flex" dot variant="info">
+                    领导只读视角
+                  </Badge>
+                )}
 
-              <AccountMenu auth={auth} />
+                <AccountMenu auth={auth} />
+              </div>
             </div>
           </header>
 
@@ -246,7 +248,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         collapsed ? 'justify-center px-2' : 'gap-2.5 px-4',
       )}
     >
-      <BrandMark className="h-7 w-7 rounded-[7px]" />
+      <BrandMark className="h-7 w-7 rounded-[9px]" />
       {!collapsed && (
         <span className="truncate font-heading text-[16px] font-semibold tracking-[-0.025em] text-text-primary">
           PartSignal
@@ -267,7 +269,11 @@ function Navigation({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
+  const navRef = useRef<HTMLElement>(null);
   const sections = visibleNavigationSections(accountType);
+  const primarySections = sections.filter((section) => !section.pinnedBottom);
+  const pinnedSections = sections.filter((section) => section.pinnedBottom);
+
   const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(
       sections
@@ -275,6 +281,13 @@ function Navigation({
         .map((section) => [section.id, true]),
     ),
   );
+
+  useEffect(() => {
+    const activeEl = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeNavId]);
 
   function toggleSection(sectionId: string) {
     setCollapsedSections((prev) => ({
@@ -284,60 +297,121 @@ function Navigation({
   }
 
   return (
-    <nav aria-label="主导航" className={cn('flex-1', collapsed ? 'space-y-2 p-2' : 'space-y-5 px-2.5 py-2')}>
-      {sections.map((section, sectionIndex) => {
-        const hasActiveItem = section.items.some((item) => isNavItemActive(item, activeNavId));
-        const isSectionCollapsed =
-          !collapsed && Boolean(section.collapsible) && Boolean(collapsedSections[section.id]) && !hasActiveItem;
-
-        return (
-          <section
-            aria-labelledby={collapsed ? undefined : `nav-${section.id}`}
-            className={cn(collapsed && sectionIndex > 0 && 'border-t border-border-subtle pt-2')}
+    <nav
+      aria-label="主导航"
+      className="flex min-h-0 flex-1 flex-col"
+      ref={navRef}
+    >
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto',
+          collapsed ? 'space-y-2 p-2' : 'space-y-3 px-2.5 py-1.5',
+        )}
+      >
+        {primarySections.map((section) => (
+          <NavigationSectionGroup
+            activeNavId={activeNavId}
+            collapsed={collapsed}
+            isSectionCollapsed={
+              !collapsed
+              && Boolean(section.collapsible)
+              && Boolean(collapsedSections[section.id])
+              && !section.items.some((item) => isNavItemActive(item, activeNavId))
+            }
             key={section.id}
-          >
-            {!collapsed && (
-              section.collapsible ? (
-                <button
-                  aria-expanded={!isSectionCollapsed}
-                  className="mb-1 flex w-full items-center justify-between rounded-[var(--radius-control)] px-2.5 py-1 text-left text-xs font-medium text-text-tertiary transition-colors hover:bg-surface-raised/80 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                  id={`nav-${section.id}`}
-                  onClick={() => toggleSection(section.id)}
-                  type="button"
-                >
-                  <span>{section.label}</span>
-                  {isSectionCollapsed ? (
-                    <ChevronRightIcon aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <ChevronDownIcon aria-hidden="true" className="size-3.5" />
-                  )}
-                </button>
-              ) : (
-                <h2
-                  className="mb-1 px-2.5 py-0.5 text-xs font-medium text-text-tertiary"
-                  id={`nav-${section.id}`}
-                >
-                  {section.label}
-                </h2>
-              )
-            )}
-            {!isSectionCollapsed && (
-              <ul className="space-y-0.5">
-                {section.items.map((item) => (
-                  <NavListItem
-                    active={isNavItemActive(item, activeNavId)}
-                    collapsed={collapsed}
-                    item={item}
-                    key={item.id}
-                    onNavigate={onNavigate}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-        );
-      })}
+            onNavigate={onNavigate}
+            onToggle={() => toggleSection(section.id)}
+            section={section}
+          />
+        ))}
+      </div>
+
+      {pinnedSections.length > 0 && (
+        <div
+          className={cn(
+            'shrink-0 border-t border-border-subtle/70',
+            collapsed
+              ? 'max-h-[38vh] overflow-y-auto p-2'
+              : 'max-h-[42vh] overflow-y-auto bg-surface-raised/35 px-2.5 py-2',
+          )}
+        >
+          {pinnedSections.map((section) => (
+            <NavigationSectionGroup
+              activeNavId={activeNavId}
+              collapsed={collapsed}
+              isSectionCollapsed={
+                !collapsed
+                && Boolean(section.collapsible)
+                && Boolean(collapsedSections[section.id])
+                && !section.items.some((item) => isNavItemActive(item, activeNavId))
+              }
+              key={section.id}
+              onNavigate={onNavigate}
+              onToggle={() => toggleSection(section.id)}
+              section={section}
+            />
+          ))}
+        </div>
+      )}
     </nav>
+  );
+}
+
+function NavigationSectionGroup({
+  activeNavId,
+  collapsed,
+  isSectionCollapsed,
+  onNavigate,
+  onToggle,
+  section,
+}: {
+  activeNavId?: NavId;
+  collapsed: boolean;
+  isSectionCollapsed: boolean;
+  onNavigate?: () => void;
+  onToggle: () => void;
+  section: NavigationSection;
+}) {
+  return (
+    <section aria-labelledby={collapsed ? undefined : `nav-${section.id}`}>
+      {!collapsed &&
+        (section.collapsible ? (
+          <button
+            aria-expanded={!isSectionCollapsed}
+            className="mb-1 flex w-full items-center justify-between rounded-[var(--radius-control)] px-2.5 py-1 text-left text-[11.5px] font-medium text-text-tertiary transition-colors duration-150 hover:bg-surface-panel/70 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            id={`nav-${section.id}`}
+            onClick={onToggle}
+            type="button"
+          >
+            <span>{section.label}</span>
+            {isSectionCollapsed ? (
+              <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+            ) : (
+              <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+            )}
+          </button>
+        ) : (
+          <h2
+            className="mb-1 px-2.5 py-0.5 text-[11.5px] font-medium text-text-tertiary"
+            id={`nav-${section.id}`}
+          >
+            {section.label}
+          </h2>
+        ))}
+      {!isSectionCollapsed && (
+        <ul className="space-y-0.5">
+          {section.items.map((item) => (
+            <NavListItem
+              active={isNavItemActive(item, activeNavId)}
+              collapsed={collapsed}
+              item={item}
+              key={item.id}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -354,11 +428,11 @@ function NavListItem({
 }) {
   const Icon = item.icon;
   const linkClass = cn(
-    'relative flex min-h-[2.25rem] items-center rounded-[var(--radius-control)] text-[13px] outline-none transition-[color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
-    collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5',
+    'relative flex min-h-[2rem] items-center rounded-[var(--radius-control)] text-[13px] outline-none transition-[color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-[length:var(--focus-ring-width)] focus-visible:ring-ring/50',
+    collapsed ? 'justify-center px-0 py-1.5' : 'gap-2.5 px-2.5 py-1',
     active
-      ? 'bg-surface-panel font-semibold text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/90'
-      : 'font-medium text-text-secondary hover:bg-surface-panel/65 hover:text-text-primary',
+      ? 'bg-surface-panel font-semibold text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle'
+      : 'font-medium text-text-secondary hover:bg-surface-panel/75 hover:text-text-primary',
   );
 
   const link = (
@@ -420,12 +494,12 @@ function MobileNavigation({
       <SheetTrigger render={<IconButton aria-label="打开主导航" variant="ghost" className="lg:hidden" />}>
         <MenuIcon />
       </SheetTrigger>
-      <SheetContent side="left" className="w-[min(20rem,88vw)] overflow-hidden bg-surface-app">
-        <SheetHeader className="bg-surface-canvas">
+      <SheetContent side="left" className="w-[min(20rem,88vw)] overflow-hidden">
+        <SheetHeader>
           <SheetTitle>PartSignal 导航</SheetTitle>
-          <SheetDescription>选择工作区或系统管理入口。</SheetDescription>
+          <SheetDescription>选择业务工作区或系统设置入口。</SheetDescription>
         </SheetHeader>
-        <SheetBody className="p-0">
+        <SheetBody className="flex flex-col overflow-hidden p-0">
           <Navigation
             accountType={accountType}
             activeNavId={activeNavId}
@@ -473,7 +547,7 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
   const [signOutError, setSignOutError] = useState<string | null>(null);
 
   if (auth.isLoading) {
-    return <Skeleton aria-label="正在读取账户信息" className="h-8 w-24" />;
+    return <Skeleton aria-label="正在读取账户信息" className="h-8 w-24 rounded-full" />;
   }
 
   if (auth.error) {
@@ -505,7 +579,7 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 max-w-44 gap-2 rounded-[var(--radius-control)] px-2 text-text-primary hover:bg-surface-panel hover:shadow-[var(--shadow-panel)]"
+              className="h-7.5 max-w-44 gap-2 rounded-full px-2 text-text-primary hover:bg-surface-hover"
             />
           }
         >
@@ -525,11 +599,7 @@ function AccountMenu({ auth }: { auth: AuthContextValue }) {
               <div className="flex items-center justify-between gap-2">
                 <span className="truncate text-text-primary">{auth.user.display_name}</span>
                 <Badge variant={auth.isAdmin ? 'info' : 'secondary'}>
-                  {auth.user.account_type === 'ADMIN'
-                    ? '管理员'
-                    : auth.user.account_type === 'VIEWER'
-                      ? '只读查看'
-                      : '工程师'}
+                  {accountRoleLabels[auth.user.account_type]}
                 </Badge>
               </div>
               <span className="block truncate font-normal text-text-tertiary">@{auth.user.username}</span>

@@ -64,7 +64,7 @@ describe('GeoInsightsPage', () => {
     const onSearchChange = vi.fn();
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><GeoInsightsPage csrfToken="csrf" onCreated={vi.fn()} onSearchChange={onSearchChange} search={{ from: '2026-07-15', to: '2026-08-13' }} /></QueryClientProvider>);
 
-    expect(await screen.findByRole('heading', { name: 'GEO 洞察' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '文章关系洞察' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'GEO 平台表现' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: '问题覆盖矩阵' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '打印报告' })).toHaveAttribute('href', '/geo/insights/print?from=2026-07-15&to=2026-08-13');

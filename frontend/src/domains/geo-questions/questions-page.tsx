@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { capturePrincipalContinuation, type PrincipalContinuation } from '@/app/auth/principal-epoch';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Button } from '@/design-system/primitives/button';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/design-system/primitives/sheet';
 import type { components } from '@/shared/api/generated/schema';
@@ -90,8 +91,8 @@ function QuestionsPage({ search, csrfToken, onSearchChange }: {
         </Button>
       }
       description="管理主题下的实际提问变体，显式维护点名属性、语言、地区和优先级。"
-      eyebrow="GEO QUESTIONS"
-      title="问题库"
+      eyebrow={pageEyebrows.geoQuestions}
+      title="监测问题"
       titleId="questions-title"
     />
     {Boolean(refreshError) && <QuestionNotice error>操作已完成，但列表刷新失败：{questionErrorMessage(refreshError)}<Button onClick={() => void refreshLists()} type="button" variant="outline">重新读取列表</Button></QuestionNotice>}

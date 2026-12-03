@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { RowActions } from '@/design-system/data-table/row-actions';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
+import { MetadataDisclosure, MetadataList } from '@/design-system/primitives/metadata-disclosure';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline } from '@/design-system/workspace/timeline';
+import { WorkflowLoopBar } from '@/design-system/workspace/workflow-loop-bar';
 import type { components } from '@/shared/api/generated/schema';
+import { formatTechnicalStatus, pageEyebrows, type WorkflowLoopStageKey } from '@/shared/ui-copy';
 import {
   contentTaskDetailErrorKind,
   contentTaskDetailQueryOptions,
@@ -103,6 +106,13 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
   });
   const overflow = resolveContentTaskOverflowActions(data.task, lifecycle.pendingAction);
   const readonly = data.task.archived_at !== null || data.task.status !== 'OPEN';
+  const taskStatusLabel =
+    data.task.status === 'OPEN'
+      ? '进行中'
+      : data.task.status === 'COMPLETED'
+        ? '已完成'
+        : '已取消';
+  const loopStage = resolveTaskLoopStage(data);
 
   return (
     <>
@@ -110,7 +120,7 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="type-eyebrow">CONTENT TASK</p>
+            <p className="type-eyebrow text-text-tertiary">{pageEyebrows.contentTaskDetail}</p>
             {readonly && <Badge variant="secondary">只读</Badge>}
           </div>
           <h1 className="break-all font-mono type-page-title" id="content-task-detail-title">
@@ -144,6 +154,22 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
         </div>
       )}
 
+      <WorkflowLoopBar
+        currentStage={loopStage}
+        nextTask={primary.label}
+        stageLinks={{
+          facts: `/products/${encodeURIComponent(data.product.id)}/facts/versions/${encodeURIComponent(data.fact.id)}`,
+          content: `/content/tasks/${encodeURIComponent(data.task.id)}/editor`,
+          review: `/content/tasks/${encodeURIComponent(data.task.id)}/review`,
+          publishing: data.publishing?.work.id
+            ? `/publishing/work/${encodeURIComponent(data.publishing.work.id)}`
+            : '/publishing/work',
+          monitoring: '/geo/today',
+          optimization: '/geo/opportunities',
+          retest: '/geo/runs',
+        }}
+      />
+
       <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
         <div id="summary">
           <DetailSection title="摘要" description="当前阶段、下一步与任务状态。">
@@ -158,13 +184,11 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
               </SummaryItem>
               <SummaryItem label="任务状态">
                 <Badge variant={data.task.status === 'OPEN' ? 'info' : 'secondary'}>
-                  {data.task.status === 'OPEN'
-                    ? '进行中'
-                    : data.task.status === 'COMPLETED' ? '已完成' : '已取消'}
+                  {taskStatusLabel}
                 </Badge>
               </SummaryItem>
-              <SummaryItem label="修订号">
-                <span className="font-mono">{data.task.revision}</span>
+              <SummaryItem label="版本号">
+                <span className="font-mono">v{data.task.revision}</span>
               </SummaryItem>
               <div className="flex items-end">
                 <WorkAssignmentDialogButton
@@ -175,14 +199,35 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
                 />
               </div>
             </div>
-            <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+            <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
               <Metadata label="创建时间" value={<TaskTime value={data.task.created_at} />} />
               <Metadata
                 label="归档时间"
                 value={data.task.archived_at ? <TaskTime value={data.task.archived_at} /> : <EmptyValue />}
               />
-              <Metadata label="创建人 ID" value={data.task.created_by} mono />
             </dl>
+            <div className="mt-4">
+              <MetadataDisclosure summary="技术详情">
+                <MetadataList
+                  items={[
+                    { label: '任务 ID', value: data.task.id, mono: true, copyable: true },
+                    { label: '创建人 ID', value: data.task.created_by, mono: true, copyable: true },
+                    { label: '修订版本号', value: String(data.task.revision), mono: true },
+                    {
+                      label: '任务状态（原始值）',
+                      value: formatTechnicalStatus(taskStatusLabel, data.task.status),
+                    },
+                    {
+                      label: '工作阶段（原始值）',
+                      value: formatTechnicalStatus(
+                        contentWorkflowStageRegistry[data.task.workflow_stage].label,
+                        data.task.workflow_stage,
+                      ),
+                    },
+                  ]}
+                />
+              </MetadataDisclosure>
+            </div>
           </DetailSection>
         </div>
 
@@ -531,6 +576,21 @@ function assertNever(value: never): never {
 }
 
 const linkClass = 'rounded-sm text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+
+function resolveTaskLoopStage(detail: ContentTaskDetail): WorkflowLoopStageKey {
+  switch (detail.task.workflow_stage) {
+    case 'REVIEW_PENDING':
+    case 'CHANGES_REQUESTED':
+      return 'review';
+    case 'APPROVED':
+    case 'PUBLISHING':
+      return 'publishing';
+    case 'VERIFIED':
+      return detail.source?.geo_optimization ? 'retest' : 'monitoring';
+    default:
+      return 'content';
+  }
+}
 
 export { ContentTaskDetailPage };
 export type { ContentTaskDetailPageProps };

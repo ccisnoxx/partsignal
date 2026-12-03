@@ -172,8 +172,16 @@ async function openContentEditor(page: Page, partNumber: string) {
   await expect(page).toHaveURL(/\/content\/tasks\/[0-9a-f-]+\/editor$/i);
 }
 
+async function ensureSettingsNavExpanded(page: Page) {
+  const toggle = page.getByRole('button', { name: '系统设置' });
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click();
+  }
+}
+
 async function openPrompt(page: Page, promptName: string) {
-  await page.getByRole('link', { name: 'Prompt 管理', exact: true }).click();
+  await ensureSettingsNavExpanded(page);
+  await page.getByRole('link', { name: '提示词模板', exact: true }).click();
   const search = page.getByRole('searchbox', { name: '搜索 Prompt 名称' });
   await search.fill(promptName);
   const prompt = page.getByRole('button', { name: new RegExp(promptName) });
@@ -182,7 +190,8 @@ async function openPrompt(page: Page, promptName: string) {
 }
 
 async function openChannel(page: Page, channelName: string) {
-  await page.getByRole('link', { name: 'AI 渠道', exact: true }).click();
+  await ensureSettingsNavExpanded(page);
+  await page.getByRole('link', { name: 'AI 服务渠道', exact: true }).click();
   const search = page.getByRole('searchbox', { name: '搜索 AI 渠道' });
   await search.fill(channelName);
   await search.press('Enter');
@@ -268,7 +277,8 @@ test('AI Channel Configuration 真实栈闭环', async ({ page }) => {
   await expect(emptyGeneration.getByText('当前没有可用模型。')).toBeVisible();
   await emptyGeneration.getByRole('button', { name: '取消' }).click();
 
-  await page.getByRole('link', { name: 'AI 渠道', exact: true }).click();
+  await ensureSettingsNavExpanded(page);
+  await page.getByRole('link', { name: 'AI 服务渠道', exact: true }).click();
   await page.getByRole('button', { name: '创建渠道' }).click();
   const create = page.getByRole('dialog', { name: '创建 AI 渠道' });
   const createdName = `E2E 配置渠道 ${suffix}`;

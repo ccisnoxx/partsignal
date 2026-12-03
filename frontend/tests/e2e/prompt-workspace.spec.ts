@@ -19,9 +19,13 @@ test('管理员从导航进入 Prompt Workspace，并完成 create/update/delete
   if (testInfo.project.name === 'foundation-mobile') {
     await page.getByRole('button', { name: '打开主导航' }).click();
   }
-  await page.getByRole('link', { name: 'Prompt 管理' }).click();
+  const settingsToggle = page.getByRole('button', { name: '系统设置' });
+  if ((await settingsToggle.getAttribute('aria-expanded')) === 'false') {
+    await settingsToggle.click();
+  }
+  await page.getByRole('link', { name: '提示词模板' }).click();
   await expect(page).toHaveURL('/settings/prompts');
-  await expect(page.getByRole('heading', { level: 1, name: 'Prompt 管理' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '提示词模板' })).toBeVisible();
   await expect(page.getByText(/从 Prompt Library 选择/)).toBeVisible();
 
   await page.getByRole('button', { name: '新建 Prompt' }).click();
@@ -201,7 +205,7 @@ test('q-only 导航保留草稿，切换 Prompt 被阻断，四档宽度无页�
   await expect(name).toHaveValue('技术文章 Prompt');
   await name.fill('未保存 E2E 草稿');
   if (testInfo.project.name === 'foundation-mobile') {
-    await page.getByRole('tab', { name: 'Prompt Library' }).click();
+    await page.getByRole('tab', { name: '提示词模板库' }).click();
   }
   await page.getByRole('searchbox', { name: '搜索 Prompt 名称' }).fill('技术');
   await expect(page).toHaveURL(`/settings/prompts?q=%E6%8A%80%E6%9C%AF&promptId=${firstPromptId}`);
@@ -211,7 +215,7 @@ test('q-only 导航保留草稿，切换 Prompt 被阻断，四档宽度无页�
   await expect(name).toHaveValue('未保存 E2E 草稿');
 
   if (testInfo.project.name === 'foundation-mobile') {
-    await page.getByRole('tab', { name: 'Prompt Library' }).click();
+    await page.getByRole('tab', { name: '提示词模板库' }).click();
   }
   await page.getByRole('searchbox', { name: '搜索 Prompt 名称' }).fill('');
   await page.getByRole('button', { name: /产品简报 Prompt/ }).click();

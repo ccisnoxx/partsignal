@@ -7,7 +7,6 @@ type PageHeaderProps = {
   badges?: ReactNode;
   className?: string;
   description?: ReactNode;
-  /** 保留可选签名以兼容既有路由调用；瑞士编辑风默认直接以主标题起首，不渲染装饰性眉标。 */
   eyebrow?: ReactNode;
   meta?: ReactNode;
   title: ReactNode;
@@ -22,6 +21,7 @@ function PageHeader({
   badges,
   className,
   description,
+  eyebrow,
   meta,
   title,
   titleClassName,
@@ -37,6 +37,7 @@ function PageHeader({
       )}
     >
       <div className="min-w-0 flex-1 space-y-1.5">
+        {eyebrow && <p className="type-eyebrow text-text-tertiary">{eyebrow}</p>}
         <div className="flex flex-wrap items-center gap-2.5">
           <h1
             className={cn('type-page-title text-text-primary outline-none', titleClassName)}

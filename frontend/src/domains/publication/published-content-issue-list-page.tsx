@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@/design-system/primitives/select';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
+import { PublishingSubNav } from './publishing-sub-nav';
 import { publishedContentIssueListQueryOptions } from './publication.api';
 import {
   issueKindLabels,
@@ -65,10 +67,12 @@ function PublishedContentIssueListPage({
     <section aria-labelledby="published-content-issues-title" className="space-y-5">
       <PageHeader
         description="处理公开页面异常、跟进修复任务，并查看不可变的解决历史。"
-        eyebrow="CONTENT ISSUES"
-        title="发布内容问题"
+        eyebrow={pageEyebrows.publishingIssues}
+        title="发布后问题"
         titleId="published-content-issues-title"
       />
+
+      <PublishingSubNav active="issues" />
 
       <TableToolbar>
         <label className="text-sm font-medium" htmlFor="published-content-issue-status">

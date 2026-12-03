@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FormProvider, useForm, type FieldPath } from 'react-hook-form';
 
 import { capturePrincipalContinuation } from '@/app/auth/principal-epoch';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { EmptyTable } from '@/design-system/data-table/empty-table';
 import { RowActions } from '@/design-system/data-table/row-actions';
 import { TableShell } from '@/design-system/data-table/table-shell';
@@ -189,7 +190,7 @@ function PlatformTypesPage({ csrfToken }: PlatformTypesPageProps) {
           </Button>
         }
         description="管理平台与账号使用的分类；平台数量与可用操作均由服务端提供。"
-        eyebrow="PLATFORM TYPES"
+        eyebrow={pageEyebrows.platformTypes}
         title="平台类型"
         titleId="platform-types-title"
       />

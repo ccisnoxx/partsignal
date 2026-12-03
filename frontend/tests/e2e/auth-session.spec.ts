@@ -224,7 +224,7 @@ test('Auth production artifact 完成强制改密、自助改密、ENGINEER 403 
   await page.getByLabel(/^新密码/).fill(firstNewPassword);
   await page.getByRole('button', { name: '确认修改' }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { level: 1, name: '运营工作台' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
 
   await page.getByRole('button', { name: /内容工程师/ }).click();
   await page.getByRole('menuitem', { name: '修改密码' }).click();

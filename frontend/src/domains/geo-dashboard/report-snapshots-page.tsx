@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
@@ -126,7 +127,7 @@ export function ReportSnapshotsPage({ canOperate, csrfToken }: Props) {
           </Link>
         }
         description="保留每次汇报时的口径、数字与证据，后续补录不会改写已冻结版本；如需更正，请基于旧版创建带理由的新版本。"
-        eyebrow="FROZEN REPORTS"
+        eyebrow={pageEyebrows.frozenReports}
         title="冻结周报与历史快照"
       />
 

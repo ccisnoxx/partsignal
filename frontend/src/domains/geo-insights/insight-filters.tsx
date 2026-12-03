@@ -57,7 +57,7 @@ export function InsightFilters({ search, onApply }: { search: BaseSearch; onAppl
   ];
 
   return <FormProvider {...form}><form aria-label="GEO 洞察筛选" onSubmit={form.handleSubmit(apply)} className="space-y-4 rounded-xl border border-border-subtle bg-surface-panel p-4 shadow-[var(--shadow-panel)]">
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {(['date_from', 'date_to'] as const).map((name) => <FormField<Draft, typeof name> key={name} name={name} label={name === 'date_from' ? '开始时间（含）' : '结束时间（不含）'} required description="ISO 8601，须含时区，例如 2026-10-01T00:00:00Z" render={({ field, inputId, ...aria }) => <Input {...field} id={inputId} aria-invalid={aria['aria-invalid']} aria-describedby={aria['aria-describedby']} aria-required />}/>)}
       {select('mention_mode', '点名属性', [{ value: 'ALL', label: '全部点名属性（分维度展示）' }, { value: 'UNBRANDED', label: '不点名' }, { value: 'BRANDED', label: '点名' }])}
       {select('review_policy', '复核口径', [{ value: 'EFFECTIVE', label: '有效分析（含有效复核）' }, { value: 'REVIEWED_ONLY', label: '仅有效复核' }])}

@@ -22,6 +22,8 @@ import {
 } from '@/design-system/primitives/select';
 import { Skeleton } from '@/design-system/primitives/skeleton';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows } from '@/shared/ui-copy';
+import { PublishingSubNav } from './publishing-sub-nav';
 import {
   publicationKeys,
   publicationReadyItemsQueryOptions,
@@ -124,11 +126,13 @@ function PublicationWorkPage({
   return (
     <section className="space-y-6" aria-labelledby="publication-work-title">
       <PageHeader
-        description="从已批准内容开始发布，并查看进行中或已关闭的发布工作与服务端任务。"
-        eyebrow="PUBLISHING PIPELINE"
-        title="发布工作"
+        description="从已批准内容开始发布，并查看进行中或已关闭的发布任务与服务端状态。"
+        eyebrow={pageEyebrows.publishingWork}
+        title="发布任务"
         titleId="publication-work-title"
       />
+
+      <PublishingSubNav active="work" />
 
       {createdWorkId && (
         <InlineBanner tone="success">

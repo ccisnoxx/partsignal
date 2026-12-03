@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { capturePrincipalContinuation, type PrincipalContinuation } from '@/app/auth/principal-epoch';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { Button } from '@/design-system/primitives/button';
 import type { components } from '@/shared/api/generated/schema';
 import { cn } from '@/shared/lib/utils';
@@ -68,8 +69,8 @@ function CatalogPage({ search, csrfToken, isAdmin, onSearchChange, onConsumersCh
     <PageHeader
       actions={isAdmin ? <Button onClick={() => onSearchChange(catalogSearchSchema.parse({ ...search, subject_id: undefined, new: 1 }))} type="button">新建监测对象</Button> : undefined}
       description="维护自有品牌、产品、竞品和参考型号，以及后续监测使用的身份字典。"
-      eyebrow="GEO CATALOG"
-      title="监测对象与竞品"
+      eyebrow={pageEyebrows.geoCatalog}
+      title="监测对象"
       titleId="catalog-title"
     />
     {!isAdmin && <CatalogNotice>ENGINEER 只读：可以搜索和查看监测对象，配置由管理员维护。</CatalogNotice>}

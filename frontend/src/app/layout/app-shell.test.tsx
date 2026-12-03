@@ -207,8 +207,10 @@ describe('AppShell', () => {
     renderRoute('/', auth);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('button', { name: '系统管理' }));
-    expect(await screen.findByRole('link', { name: '用户管理' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: '系统设置' }));
+    expect(await screen.findByRole('link', { name: '用户与权限' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '平台与发布渠道' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'AI 服务渠道' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /系统管理员/ }));
     expect(await screen.findByRole('menuitem', { name: '修改密码' })).toHaveAttribute('href', '/account/security');
     await user.click(await screen.findByRole('menuitem', { name: '退出登录' }));
@@ -216,16 +218,17 @@ describe('AppShell', () => {
     expect(auth.signOut).toHaveBeenCalledOnce();
   });
 
-  it('VIEWER 仅显示 3 个只读日常入口并在首页自动跳转至效果总览', async () => {
+  it('VIEWER 仅显示 4 个只读入口并在首页自动跳转至效果总览', async () => {
     vi.spyOn(api, 'GET').mockImplementation(() => new Promise(() => undefined));
     const router = renderRoute('/', authValue(viewer));
 
     const mainNavigation = await screen.findByRole('navigation', { name: '主导航' });
     expect(within(mainNavigation).getByRole('link', { name: '效果总览' })).toBeInTheDocument();
-    expect(within(mainNavigation).getByRole('link', { name: '文章与发布' })).toBeInTheDocument();
+    expect(within(mainNavigation).getByRole('link', { name: '分析中心' })).toBeInTheDocument();
+    expect(within(mainNavigation).getByRole('link', { name: '文章库' })).toBeInTheDocument();
     expect(within(mainNavigation).getByRole('link', { name: '产品资料' })).toBeInTheDocument();
     expect(within(mainNavigation).queryByRole('link', { name: '今日监测' })).not.toBeInTheDocument();
-    expect(within(mainNavigation).queryByRole('link', { name: '设置' })).not.toBeInTheDocument();
+    expect(within(mainNavigation).queryByRole('link', { name: '平台与发布渠道' })).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/geo/dashboard'));
   });
 
@@ -266,19 +269,20 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: '跳到主内容' })).not.toBeInTheDocument();
   });
 
-  it('桌面侧栏支持收起与展开，并在所有 GEO 分析子路由高亮分析与报告入口', async () => {
+  it('桌面侧栏支持收起与展开，并在分析中心子路由仅高亮分析中心而非效果总览', async () => {
     vi.spyOn(api, 'GET').mockImplementation(() => new Promise(() => undefined));
     renderRoute('/geo/insights/answers');
     const user = userEvent.setup();
 
     const mainNavigation = await screen.findByRole('navigation', { name: '主导航' });
-    expect(within(mainNavigation).getByRole('link', { name: '效果总览' })).toHaveAttribute('aria-current', 'page');
+    expect(within(mainNavigation).getByRole('link', { name: '分析中心' })).toHaveAttribute('aria-current', 'page');
+    expect(within(mainNavigation).getByRole('link', { name: '效果总览' })).not.toHaveAttribute('aria-current');
 
     const toggle = screen.getByRole('button', { name: '收起侧边栏' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await user.click(toggle);
     expect(screen.getByRole('button', { name: '展开侧边栏' })).toHaveAttribute('aria-expanded', 'false');
-    expect(within(mainNavigation).getByRole('link', { name: '效果总览' })).toHaveAttribute('aria-current', 'page');
+    expect(within(mainNavigation).getByRole('link', { name: '分析中心' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('快捷导航命令面板支持 ⌘K 打开、过滤角色可见入口并跳转', async () => {
@@ -290,9 +294,9 @@ describe('AppShell', () => {
     await user.keyboard('{Control>}k{/Control}');
 
     const searchInput = await screen.findByRole('combobox', { name: '搜索页面或命令' });
-    expect(screen.queryByRole('option', { name: /用户管理/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /用户与权限/ })).not.toBeInTheDocument();
 
-    await user.type(searchInput, '文章与发布');
+    await user.type(searchInput, '文章库');
     await user.keyboard('{Enter}');
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/articles'));

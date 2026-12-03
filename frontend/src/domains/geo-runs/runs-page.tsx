@@ -4,9 +4,11 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/lib/utils';
+import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import { BatchCreate } from './batch-create';
 import { ManualEditor } from './manual-editor';
 import {
@@ -111,21 +113,87 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
             </Button>
           </>
         }
-        description="回答级批次、API 自动采集、人工录入与不可变采集证据。"
-        eyebrow="RUN CENTER"
-        title="运行中心"
+        description="回答级采集批次、API 自动采集、人工录入与不可变采集证据。"
+        eyebrow={pageEyebrows.geoRuns}
+        title="采集运行"
         titleId="runs-title"
       />
       {message && <InlineBanner tone="success">{message}</InlineBanner>}
       <div className="flex flex-wrap items-center justify-between gap-3">
+        <SubNavTabs
+          ariaLabel={navigationCopy.subNav.geoRuns.ariaLabel}
+          items={[
+            {
+              key: 'batches',
+              active: !runs,
+              render: (props) => (
+                <button
+                  onClick={() => change({ view: undefined, batch_id: undefined, status: undefined, page: 1 })}
+                  type="button"
+                  {...props}
+                >
+                  {navigationCopy.subNav.geoRuns.batches}
+                </button>
+              ),
+            },
+            {
+              key: 'pending',
+              active: runs && search.status === 'PENDING',
+              render: (props) => (
+                <button
+                  onClick={() => change({ view: 'runs', status: 'PENDING', page: 1 })}
+                  type="button"
+                  {...props}
+                >
+                  {navigationCopy.subNav.geoRuns.pending}
+                </button>
+              ),
+            },
+            {
+              key: 'running',
+              active: runs && search.status === 'RUNNING',
+              render: (props) => (
+                <button
+                  onClick={() => change({ view: 'runs', status: 'RUNNING', page: 1 })}
+                  type="button"
+                  {...props}
+                >
+                  {navigationCopy.subNav.geoRuns.running}
+                </button>
+              ),
+            },
+            {
+              key: 'failed',
+              active: runs && search.status === 'FAILED',
+              render: (props) => (
+                <button
+                  onClick={() => change({ view: 'runs', status: 'FAILED', page: 1 })}
+                  type="button"
+                  {...props}
+                >
+                  {navigationCopy.subNav.geoRuns.failed}
+                </button>
+              ),
+            },
+            {
+              key: 'observations',
+              active: false,
+              render: (props) => (
+                <a href="/geo/observations" {...props}>
+                  {navigationCopy.subNav.geoRuns.observations}
+                </a>
+              ),
+            },
+          ]}
+        />
         <div
-          aria-label="运行中心视图"
-          className="inline-flex rounded-lg border border-border-subtle bg-surface-raised p-0.5"
+          aria-label="采集运行视图切换"
+          className="inline-flex rounded-full border border-border-subtle bg-surface-raised/85 p-0.5"
           role="group"
         >
           <Button
             aria-pressed={!runs}
-            className={cn(!runs && 'bg-surface-panel shadow-xs')}
+            className={cn('rounded-full', !runs && 'bg-surface-control-active shadow-xs')}
             onClick={() => change({ view: undefined, batch_id: undefined, page: 1 })}
             size="sm"
             type="button"
@@ -135,8 +203,8 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
           </Button>
           <Button
             aria-pressed={runs}
-            className={cn(runs && 'bg-surface-panel shadow-xs')}
-            onClick={() => change({ view: 'runs', page: 1 })}
+            className={cn('rounded-full', runs && 'bg-surface-control-active shadow-xs')}
+            onClick={() => change({ view: 'runs', status: undefined, page: 1 })}
             size="sm"
             type="button"
             variant={runs ? 'secondary' : 'ghost'}

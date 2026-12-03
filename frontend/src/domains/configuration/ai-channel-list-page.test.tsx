@@ -128,9 +128,9 @@ describe('AIChannelListPage', () => {
     } as never);
 
     renderAIChannels();
-    expect(await screen.findByRole('heading', { name: 'AI 渠道' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'AI 服务渠道' })).toBeInTheDocument();
     expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
-      '渠道', 'Provider / Protocol', '状态', '模型', '连接', '配置', '操作',
+      '渠道', '服务商 / 协议', '状态', '模型', '连接', '配置', '操作',
     ]);
     expect(screen.getByRole('link', { name: '生产 OpenAI' })).toHaveAttribute(
       'href',
@@ -138,8 +138,8 @@ describe('AIChannelListPage', () => {
     );
     expect(within(screen.getByRole('row', { name: /生产 OpenAI/ })).getByText('2 / 3'))
       .toBeInTheDocument();
-    expect(screen.getAllByText('Passed').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Needs setup').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('连接通过').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('待配置').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: '创建渠道' })).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('api-key-sentinel');
     expect(document.body).not.toHaveTextContent('provider.example.invalid');
@@ -181,7 +181,7 @@ describe('AIChannelListPage', () => {
     });
 
     await userEvent.click(screen.getByRole('combobox', { name: '启用状态' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Disabled' }));
+    await userEvent.click(await screen.findByRole('option', { name: '已停用' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ status: 'DISABLED', page: 1 }));
   });
 

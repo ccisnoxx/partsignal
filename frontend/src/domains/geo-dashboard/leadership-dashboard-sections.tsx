@@ -228,9 +228,9 @@ export function LeadershipDashboardView({
         </InlineBanner>
       )}
 
-      {/* 4 个核心效果指标（精密信号分隔指标带 + 内嵌微趋势 / 环形覆盖率） */}
+      {/* 4 个核心效果指标（Prism Glass 重点指标带，打印视图保持纯色高对比） */}
       <section aria-label="核心效果指标" className="space-y-2.5">
-        <MetricStrip columns={4}>
+        <MetricStrip columns={4} variant={isPrint ? 'solid' : 'glass'}>
           <MetricStripItem
             accent="primary"
             footer={
@@ -395,6 +395,7 @@ export function LeadershipDashboardView({
             <EmptyState
               className="py-10"
               description="当前筛选周期内尚未沉淀有效自然提及或引用样本。"
+              nextStep="可放宽统计周期、切换全部平台，或前往「今日监测」完成最新采样。"
               title="暂无趋势数据"
             />
           ) : (
@@ -514,6 +515,7 @@ export function LeadershipDashboardView({
             <EmptyState
               className="py-10"
               description="当前筛选周期内尚未采集到各平台有效样本。"
+              nextStep="可调整日期范围或前往「采集运行」查看采样批次进度。"
               title="暂无分平台样本"
             />
           ) : (

@@ -5,7 +5,7 @@ import { reportOptions } from '@/domains/geo-reports/reports.api';
 import { reportSearchSchema, isCanonicalReportSearch } from '@/domains/geo-reports/reports.model';
 
 export const Route = createFileRoute('/_app/geo/reports/')({
-  staticData: { navId: 'geo-reports', breadcrumb: '报告' },
+  staticData: { navId: 'geo-reports', breadcrumb: '报告中心' },
   validateSearch: reportSearchSchema,
   search: { middlewares: [({ search, next }) => next(reportSearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => {

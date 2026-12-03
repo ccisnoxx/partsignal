@@ -4,7 +4,7 @@ import { overviewOptions } from '@/domains/geo-insights/insights.api';
 import { insightSearchSchema, isCanonicalInsightSearch } from '@/domains/geo-insights/drilldown.model';
 
 export const Route = createFileRoute('/_app/geo/overview')({
-  staticData: { navId: 'geo-overview', breadcrumb: '总览' },
+  staticData: { navId: 'geo-overview', breadcrumb: '分析中心' },
   validateSearch: insightSearchSchema,
   search: { middlewares: [({ search, next }) => next(insightSearchSchema.parse(search))] },
   beforeLoad: ({ location, search }) => {

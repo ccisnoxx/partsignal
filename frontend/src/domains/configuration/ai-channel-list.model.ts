@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 import type { OverflowRowAction, PrimaryRowAction } from '@/design-system/data-table/types';
 import type { components, operations } from '@/shared/api/generated/schema';
+import {
+  aiConfigurationStatusLabels,
+  aiConnectionStatusLabels,
+  enablementStatusLabels,
+} from '@/shared/ui-copy';
 
 type AIChannelSummary = components['schemas']['AIChannelSummary'];
 type AIChannelList = components['schemas']['AIChannelList'];
@@ -33,19 +38,19 @@ const providerRegistry = {
 } satisfies Record<AIProviderBrand, string>;
 
 const channelStatusRegistry = {
-  ENABLED: { label: 'Enabled', tone: 'success' },
-  DISABLED: { label: 'Disabled', tone: 'secondary' },
+  ENABLED: { label: enablementStatusLabels.ENABLED, tone: 'success' },
+  DISABLED: { label: enablementStatusLabels.DISABLED, tone: 'secondary' },
 } satisfies Record<AIChannelStatus, { label: string; tone: BadgeTone }>;
 
 const connectionStatusRegistry = {
-  PASSED: { label: 'Passed', tone: 'success' },
-  FAILED: { label: 'Failed', tone: 'destructive' },
-  UNTESTED: { label: 'Untested', tone: 'secondary' },
+  PASSED: { label: aiConnectionStatusLabels.PASSED, tone: 'success' },
+  FAILED: { label: aiConnectionStatusLabels.FAILED, tone: 'destructive' },
+  UNTESTED: { label: aiConnectionStatusLabels.UNTESTED, tone: 'secondary' },
 } satisfies Record<AIChannelSummary['latest_test_status'], { label: string; tone: BadgeTone }>;
 
 const configurationStatusRegistry = {
-  READY: { label: 'Ready', tone: 'success' },
-  NEEDS_SETUP: { label: 'Needs setup', tone: 'warning' },
+  READY: { label: aiConfigurationStatusLabels.READY, tone: 'success' },
+  NEEDS_SETUP: { label: aiConfigurationStatusLabels.NEEDS_SETUP, tone: 'warning' },
 } satisfies Record<AIChannelSummary['configuration_status'], { label: string; tone: BadgeTone }>;
 
 function normalizeText(value: unknown) {

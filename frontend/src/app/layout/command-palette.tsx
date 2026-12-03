@@ -1,9 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import {
+  AlertTriangleIcon,
+  ClipboardCheckIcon,
   CornerDownLeftIcon,
+  LayersIcon,
   MonitorIcon,
   MoonIcon,
+  PlusCircleIcon,
   SearchIcon,
+  SendIcon,
   SunIcon,
   type LucideIcon,
 } from 'lucide-react';
@@ -18,6 +23,11 @@ import {
   DialogTitle,
 } from '@/design-system/primitives/dialog';
 import { cn } from '@/shared/lib/utils';
+import { appearanceCopy } from '@/shared/ui-copy';
+
+type CommandRouteTarget =
+  | NavigationItem['to']
+  | '/content/tasks/new';
 
 type CommandEntry =
   | {
@@ -26,7 +36,8 @@ type CommandEntry =
       label: string;
       group: string;
       hint: string;
-      to: NavigationItem['to'];
+      to: CommandRouteTarget;
+      search?: Record<string, unknown>;
       icon: LucideIcon;
       keywords: string;
     }
@@ -39,6 +50,15 @@ type CommandEntry =
       mode: ThemeMode;
       icon: LucideIcon;
       keywords: string;
+    }
+  | {
+      kind: 'reduce-transparency';
+      id: string;
+      label: string;
+      group: string;
+      hint: string;
+      icon: LucideIcon;
+      keywords: string;
     };
 
 type CommandPaletteProps = {
@@ -49,7 +69,12 @@ type CommandPaletteProps = {
 
 function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
-  const { mode: activeThemeMode, setMode } = useTheme();
+  const {
+    mode: activeThemeMode,
+    setMode,
+    reduceTransparency,
+    toggleReduceTransparency,
+  } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -57,6 +82,53 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
 
   const entries = useMemo<CommandEntry[]>(() => {
     const sections = visibleNavigationSections(accountType);
+    const quickActionEntries: CommandEntry[] =
+      accountType === 'VIEWER'
+        ? []
+        : [
+            {
+              kind: 'route',
+              id: 'action-new-content-task',
+              label: '创建内容任务',
+              group: '快捷操作',
+              hint: '/content/tasks/new',
+              to: '/content/tasks/new',
+              icon: PlusCircleIcon,
+              keywords: '创建内容任务 新建任务 写作 create task',
+            },
+            {
+              kind: 'route',
+              id: 'action-register-publishing',
+              label: '进入发布管理登记结果',
+              group: '快捷操作',
+              hint: '/publishing/work',
+              to: '/publishing/work',
+              icon: SendIcon,
+              keywords: '发布管理 登记发布结果 发布任务 publish',
+            },
+            {
+              kind: 'route',
+              id: 'action-start-monitoring',
+              label: '启动今日监测录入',
+              group: '快捷操作',
+              hint: '/geo/today',
+              to: '/geo/today',
+              icon: ClipboardCheckIcon,
+              keywords: '今日监测 启动监测 人工录入 monitor today',
+            },
+            {
+              kind: 'route',
+              id: 'action-failed-runs',
+              label: '查看失败采集运行',
+              group: '快捷操作',
+              hint: '失败与恢复',
+              to: '/geo/runs',
+              search: { view: 'runs', status: 'FAILED' },
+              icon: AlertTriangleIcon,
+              keywords: '失败任务 失败采集 运行失败 重试 failed runs',
+            },
+          ];
+
     const routeEntries: CommandEntry[] = sections.flatMap((section) =>
       section.items.map((item) => ({
         kind: 'route' as const,
@@ -75,7 +147,7 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
         id: 'theme-light',
         label: '切换为浅色外观',
         group: '外观偏好',
-        hint: activeThemeMode === 'light' ? '当前已启用' : 'Light',
+        hint: activeThemeMode === 'light' ? '当前已启用' : '浅色',
         mode: 'light',
         icon: SunIcon,
         keywords: '浅色 日间 主题 外观 light theme',
@@ -85,7 +157,7 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
         id: 'theme-dark',
         label: '切换为深色外观',
         group: '外观偏好',
-        hint: activeThemeMode === 'dark' ? '当前已启用' : 'Dark',
+        hint: activeThemeMode === 'dark' ? '当前已启用' : '深色',
         mode: 'dark',
         icon: MoonIcon,
         keywords: '深色 暗黑 夜间 主题 外观 dark theme',
@@ -95,14 +167,25 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
         id: 'theme-system',
         label: '外观跟随系统',
         group: '外观偏好',
-        hint: activeThemeMode === 'system' ? '当前已启用' : 'System',
+        hint: activeThemeMode === 'system' ? '当前已启用' : '系统',
         mode: 'system',
         icon: MonitorIcon,
         keywords: '系统 自动 主题 外观 system auto theme',
       },
+      {
+        kind: 'reduce-transparency',
+        id: 'toggle-reduce-transparency',
+        label: reduceTransparency ? '关闭减少透明效果' : '开启减少透明效果',
+        group: '外观偏好',
+        hint: reduceTransparency
+          ? appearanceCopy.reduceTransparency.enabledHint
+          : appearanceCopy.reduceTransparency.disabledHint,
+        icon: LayersIcon,
+        keywords: '减少透明 透明 玻璃 可读性 对比度 reduce transparency glass',
+      },
     ];
-    return [...routeEntries, ...themeEntries];
-  }, [accountType, activeThemeMode]);
+    return [...quickActionEntries, ...routeEntries, ...themeEntries];
+  }, [accountType, activeThemeMode, reduceTransparency]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -146,7 +229,15 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
   function executeEntry(entry: CommandEntry) {
     handleOpenChange(false);
     if (entry.kind === 'route') {
-      void navigate({ to: entry.to });
+      if (entry.search) {
+        void navigate({ to: entry.to, search: entry.search as never });
+      } else {
+        void navigate({ to: entry.to });
+      }
+      return;
+    }
+    if (entry.kind === 'reduce-transparency') {
+      toggleReduceTransparency();
       return;
     }
     setMode(entry.mode);
@@ -165,16 +256,16 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
   return (
     <Dialog onOpenChange={handleOpenChange} open={open}>
       <DialogContent
-        className="top-[18%] max-w-[36rem] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[36rem]"
+        className="top-[16%] max-w-[38rem] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-[38rem]"
         initialFocus={inputRef}
         showCloseButton={false}
       >
-        <DialogTitle className="sr-only">快捷导航与命令面板</DialogTitle>
+        <DialogTitle className="sr-only">快捷操作与导航命令面板</DialogTitle>
         <DialogDescription className="sr-only">
-          输入页面名称、路径或外观命令，使用方向键选择并按回车跳转。
+          输入页面名称、常用操作或外观命令，使用方向键选择并按回车执行。
         </DialogDescription>
 
-        <div className="flex items-center gap-2.5 border-b border-border-subtle px-4 py-3">
+        <div className="flex items-center gap-2.5 border-b border-border-subtle/85 px-4 py-3.5">
           <SearchIcon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
           <input
             aria-activedescendant={activeOptionId}
@@ -215,18 +306,18 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                 if (activeEntry) executeEntry(activeEntry);
               }
             }}
-            placeholder="跳转页面或切换外观…"
+            placeholder="搜索页面、常用操作或外观设置…"
             ref={inputRef}
             role="combobox"
             type="text"
             value={query}
           />
-          <kbd className="hidden shrink-0 rounded-[5px] border border-border-default bg-surface-raised px-1.5 py-0.5 font-mono text-[11px] text-text-tertiary sm:inline-block">
+          <kbd className="hidden shrink-0 rounded-full border border-border-default bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-text-tertiary sm:inline-block">
             ESC
           </kbd>
         </div>
 
-        <div className="max-h-[22rem] overflow-y-auto p-2">
+        <div className="max-h-[24rem] overflow-y-auto p-2">
           <div aria-label="匹配命令列表" id={listboxId} role="listbox">
             {grouped.map(([group, items], groupIndex) => {
               const groupLabelId = `${listboxId}-group-${groupIndex}`;
@@ -251,10 +342,10 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
                         <button
                           aria-selected={active}
                           className={cn(
-                            'flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-2.5 py-2 text-left text-[13px] transition-colors outline-none',
+                            'flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-2.5 py-2 text-left text-[13px] transition-colors duration-150 outline-none',
                             active
                               ? 'bg-surface-selected text-text-primary'
-                              : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary',
+                              : 'text-text-secondary hover:bg-surface-raised/85 hover:text-text-primary',
                           )}
                           id={optionId(entry.id)}
                           key={entry.id}
@@ -298,8 +389,8 @@ function CommandPalette({ accountType, open, onOpenChange }: CommandPaletteProps
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-border-subtle bg-surface-raised/60 px-4 py-2 text-[11px] text-text-tertiary">
-          <span>仅展示当前角色已授权入口</span>
+        <div className="flex items-center justify-between border-t border-border-subtle/85 bg-surface-raised/60 px-4 py-2 text-[11px] text-text-tertiary">
+          <span>仅展示当前角色已授权入口与快捷操作</span>
           <span className="hidden items-center gap-2 sm:inline-flex">
             <span>↑↓ 选择</span>
             <span>↵ 确认</span>

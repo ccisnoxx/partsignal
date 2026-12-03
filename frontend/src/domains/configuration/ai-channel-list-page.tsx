@@ -69,6 +69,7 @@ import {
 } from './ai-channel-workspace.model';
 import { Input } from '@/design-system/primitives/input';
 import { Textarea } from '@/design-system/primitives/textarea';
+import { enablementStatusLabels, pageEyebrows } from '@/shared/ui-copy';
 
 const columnRoles = [
   'primary', 'metadata', 'status', 'numeric', 'status', 'status', 'actions',
@@ -218,9 +219,9 @@ function AIChannelListPage({
     <section aria-labelledby="ai-channel-list-title" className="min-w-0 space-y-4">
       <PageHeader
         actions={<Button onClick={() => setCreateOpen(true)} ref={createTrigger} type="button">创建渠道</Button>}
-        description="查看渠道、模型与连接状态，并按服务端提供的动作继续管理。"
-        eyebrow="AI CHANNELS"
-        title="AI 渠道"
+        description="查看 AI 服务渠道、模型与连接状态，并按服务端提供的动作继续管理。"
+        eyebrow={pageEyebrows.aiChannels}
+        title="AI 服务渠道"
         titleId="ai-channel-list-title"
         titleRef={titleRef}
         titleTabIndex={-1}
@@ -255,7 +256,7 @@ function AIChannelListPage({
         <thead>
           <tr>
             <th data-column-role="primary" scope="col">渠道</th>
-            <th data-column-priority="tablet" data-column-role="metadata" scope="col">Provider / Protocol</th>
+            <th data-column-priority="tablet" data-column-role="metadata" scope="col">服务商 / 协议</th>
             <th data-column-role="status" scope="col">状态</th>
             <th data-column-priority="tablet" data-column-role="numeric" scope="col">模型</th>
             <th data-column-priority="tablet" data-column-role="status" scope="col">连接</th>
@@ -287,9 +288,13 @@ function AIChannelListPage({
               >
                 清除筛选
               </Button>
-            ) : undefined}
+            ) : (
+              <Button onClick={() => setCreateOpen(true)} type="button">
+                创建第一个渠道
+              </Button>
+            )}
             colSpan={columnRoles.length}
-            description={filtered ? '没有符合当前条件的 AI 渠道。' : '当前还没有 AI 渠道。'}
+            description={filtered ? '没有符合当前条件的 AI 服务渠道，可尝试清除筛选条件。' : '当前还没有 AI 服务渠道，点击「创建渠道」接入第一个模型服务商。'}
             kind={filtered ? 'filtered-empty' : 'empty'}
             title={filtered ? '未找到匹配渠道' : '暂无 AI 渠道'}
           />
@@ -346,7 +351,7 @@ function AIChannelListPage({
       )}
 
       <InlineBanner tone="neutral">
-        外发与密钥边界：第三方 AI 出站严格遵守 PUBLIC 分级底线；API Key 与敏感自定义请求头保存后仅展示配置状态，绝不回显明文。
+        外发与密钥边界：第三方 AI 出站严格遵守公开数据（PUBLIC）分级底线；API Key 与敏感自定义请求头保存后仅展示配置状态，绝不回显明文。
       </InlineBanner>
 
       <ChannelCommandDialog
@@ -486,7 +491,7 @@ function AIChannelCreateDialog({
             />
             <FormField<AIChannelCreateFormValues, 'providerBrand'>
               id="ai-channel-create-provider"
-              label="Provider"
+              label="服务商"
               name="providerBrand"
               required
               render={(context) => (
@@ -554,16 +559,16 @@ function AIChannelFilters({
             ariaLabel="启用状态"
             items={[
               { value: 'ALL', label: '全部状态' },
-              { value: 'ENABLED', label: 'Enabled' },
-              { value: 'DISABLED', label: 'Disabled' },
+              { value: 'ENABLED', label: enablementStatusLabels.ENABLED },
+              { value: 'DISABLED', label: enablementStatusLabels.DISABLED },
             ]}
             onChange={(value) => onChange({ status: value === 'ALL' ? undefined : value as AIChannelSearch['status'] })}
             value={search.status ?? 'ALL'}
           />
           <ChannelFilterSelect
-            ariaLabel="Provider"
+            ariaLabel="服务商"
             items={[
-              { value: 'ALL', label: '全部 Provider' },
+              { value: 'ALL', label: '全部服务商' },
               ...Object.entries(providerRegistry).map(([value, label]) => ({ value, label })),
             ]}
             onChange={(value) => onChange({ provider: value === 'ALL' ? undefined : value as AIChannelSearch['provider'] })}

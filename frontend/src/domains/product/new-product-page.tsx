@@ -8,6 +8,7 @@ import {
   type PrincipalContinuation,
 } from '@/app/auth/principal-epoch';
 import { DirtyGuard } from '@/design-system/forms/dirty-guard';
+import { pageEyebrows } from '@/shared/ui-copy';
 import { FormField } from '@/design-system/forms/form-field';
 import {
   ErrorSummary,
@@ -96,7 +97,7 @@ function NewProductPage({ csrfToken, onCancel, onCreated }: NewProductPageProps)
     <section className="space-y-6" aria-labelledby="new-product-title">
       <PageHeader
         description="创建产品身份后，将自动进入产品详情页以继续录入事实 Markdown 或挂接产品手册附件。"
-        eyebrow="PRODUCT CATALOG"
+        eyebrow={pageEyebrows.products}
         title="新建产品"
         titleId="new-product-title"
       />

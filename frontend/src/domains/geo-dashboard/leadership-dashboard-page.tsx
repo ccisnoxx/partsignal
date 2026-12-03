@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from '@tanstack/react-router';
 import {
   ClockIcon,
+  CompassIcon,
   HistoryIcon,
   MoreHorizontalIcon,
   PlusIcon,
@@ -44,6 +45,7 @@ import { Textarea } from '@/design-system/primitives/textarea';
 import { KeyValueList, MetricGrid, Panel } from '@/design-system/workspace/panel';
 import { BUSINESS_TIMEZONE, BUSINESS_TIMEZONE_LABEL } from '@/shared/lib/business-time';
 import { cn } from '@/shared/lib/utils';
+import { pageEyebrows } from '@/shared/ui-copy';
 import {
   createReportSnapshot,
   dashboardKeys,
@@ -244,6 +246,24 @@ export function LeadershipDashboardPage({
       <PageHeader
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {!canOperate && (
+              <>
+                <Link
+                  className={buttonVariants({ variant: 'outline' })}
+                  to="/geo/dashboard/snapshots"
+                >
+                  <ClockIcon aria-hidden="true" className="size-4" />
+                  周报快照
+                </Link>
+                <Link
+                  className={buttonVariants({ variant: 'outline' })}
+                  to="/geo/overview"
+                >
+                  <CompassIcon aria-hidden="true" className="size-4" />
+                  分析中心
+                </Link>
+              </>
+            )}
             <Link
               className={buttonVariants({ variant: 'outline' })}
               search={{
@@ -260,27 +280,33 @@ export function LeadershipDashboardPage({
               <PrinterIcon aria-hidden="true" className="size-4" />
               打印视图
             </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button aria-label="更多总览视图" size="icon" type="button" variant="outline" />
-                }
-              >
-                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
-                <DropdownMenuGroup>
-                  <DropdownMenuItem render={<Link to="/geo/dashboard/snapshots" />}>
-                    <ClockIcon aria-hidden="true" />
-                    冻结快照记录
-                  </DropdownMenuItem>
-                  <DropdownMenuItem render={<Link to="/geo/observations" />}>
-                    <HistoryIcon aria-hidden="true" />
-                    历史观测（只读）
-                  </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {canOperate && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button aria-label="更多总览视图" size="icon" type="button" variant="outline" />
+                  }
+                >
+                  <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem render={<Link to="/geo/overview" />}>
+                      <CompassIcon aria-hidden="true" />
+                      分析中心
+                    </DropdownMenuItem>
+                    <DropdownMenuItem render={<Link to="/geo/dashboard/snapshots" />}>
+                      <ClockIcon aria-hidden="true" />
+                      冻结快照记录
+                    </DropdownMenuItem>
+                    <DropdownMenuItem render={<Link to="/geo/observations" />}>
+                      <HistoryIcon aria-hidden="true" />
+                      历史观测归档（只读）
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {canOperate && (
               <Button
                 onClick={() => {
@@ -303,7 +329,8 @@ export function LeadershipDashboardPage({
             </Badge>
           ) : undefined
         }
-        description="聚焦自然提及与文章引用，按实际采集时间聚合核心问题覆盖与首次被引文章，支持点击下钻原始证据与周报冻结。"
+        description="聚焦生成式搜索优化（GEO）自然提及与文章引用，按实际采集时间聚合核心问题覆盖与首次被引文章，支持下钻原始证据与周报冻结。"
+        eyebrow={pageEyebrows.geoDashboard}
         meta={
           dashboardQuery.data ? (
             <>
@@ -338,7 +365,7 @@ export function LeadershipDashboardPage({
 
       <section
         aria-label="看板筛选"
-        className="flex flex-wrap items-end gap-x-4 gap-y-3 rounded-[var(--radius-panel)] border border-border-subtle/95 bg-surface-panel px-4 py-3.5 shadow-[var(--shadow-panel)] sm:px-5"
+        className="glass-panel flex flex-wrap items-end gap-x-4 gap-y-3 rounded-[var(--radius-panel)] px-4 py-3.5 sm:px-5"
       >
         <div className="grid w-full grid-cols-2 gap-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
           <div className="space-y-1">
@@ -412,12 +439,12 @@ export function LeadershipDashboardPage({
 
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">趋势粒度</span>
-            <div className="inline-flex h-9 w-full items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5 sm:w-auto">
+            <div className="inline-flex h-9 w-full items-center rounded-full border border-border-subtle bg-surface-raised/90 p-0.5 sm:w-auto">
               {(['DAY', 'WEEK'] as const).map((mode) => (
                 <button
                   aria-pressed={granularity === mode}
                   className={cn(
-                    'flex-1 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
+                    'flex-1 rounded-full px-3 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
                     granularity === mode
                       ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                       : 'text-text-muted hover:text-text-primary',
@@ -436,12 +463,12 @@ export function LeadershipDashboardPage({
         <div className="flex w-full flex-col gap-2.5 border-t border-border-subtle/80 pt-3 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-end xl:border-t-0 xl:border-l xl:pt-0 xl:pl-4">
           <div className="space-y-1">
             <span className="block text-[11px] font-medium text-text-tertiary">快捷周期</span>
-            <div className="inline-flex h-9 w-full items-center rounded-[var(--radius-control)] border border-border-subtle bg-surface-raised p-0.5 sm:w-auto">
+            <div className="inline-flex h-9 w-full items-center rounded-full border border-border-subtle bg-surface-raised/90 p-0.5 sm:w-auto">
               {([7, 30] as const).map((days) => (
                 <button
                   aria-pressed={activePreset === days}
                   className={cn(
-                    'flex-1 rounded-[6px] px-2.5 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
+                    'flex-1 rounded-full px-3 py-1 text-xs font-medium transition-[color,background-color,box-shadow] duration-150 sm:flex-none',
                     activePreset === days
                       ? 'bg-surface-control-active text-text-primary shadow-[var(--shadow-panel)] ring-1 ring-border-subtle/80'
                       : 'text-text-muted hover:text-text-primary',
@@ -518,7 +545,7 @@ export function LeadershipDashboardPage({
             {activeFilterChips.map((chip) => (
               <button
                 aria-label={`移除筛选 ${chip.label}`}
-                className="inline-flex items-center gap-1 rounded-[6px] border border-info-border/75 bg-info-surface px-2 py-0.5 text-[11.5px] font-medium text-info transition-colors hover:bg-info/15 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="inline-flex items-center gap-1 rounded-full border border-info-border/75 bg-info-surface px-2.5 py-0.5 text-[11.5px] font-medium text-info transition-colors hover:bg-info/15 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                 key={chip.key}
                 onClick={chip.onRemove}
                 type="button"

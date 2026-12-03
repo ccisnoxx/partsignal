@@ -33,7 +33,9 @@ import { Skeleton } from '@/design-system/primitives/skeleton';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline } from '@/design-system/workspace/timeline';
+import { WorkflowLoopBar } from '@/design-system/workspace/workflow-loop-bar';
 import type { components } from '@/shared/api/generated/schema';
+import { pageEyebrows, type WorkflowLoopStageKey } from '@/shared/ui-copy';
 import {
   deleteProduct,
   productDetailQueryOptions,
@@ -152,12 +154,20 @@ function ProductDetailPage({
   }
 
   const conditionsVisible = conditionsOpen && Boolean(product.deletion?.blockers.length);
+  const loopStage: WorkflowLoopStageKey =
+    detail.data.geo.observation_count > 0
+      ? 'monitoring'
+      : detail.data.publishing.published_article_count > 0
+        ? 'publishing'
+        : detail.data.content.task_count > 0
+          ? 'content'
+          : 'facts';
 
   return (
     <article className="min-w-0 space-y-4" aria-labelledby="product-detail-title">
       <header className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <p className="type-eyebrow">PRODUCT KNOWLEDGE</p>
+          <p className="type-eyebrow text-text-tertiary">{pageEyebrows.products}</p>
           <h1 className="break-words font-mono type-page-title" id="product-detail-title">
             {product.part_number}
           </h1>
@@ -181,6 +191,19 @@ function ProductDetailPage({
           </div>
         </div>
       </header>
+
+      <WorkflowLoopBar
+        currentStage={loopStage}
+        nextTask={canOperate ? primary.label : undefined}
+        stageLinks={{
+          facts: `/products/${encodeURIComponent(product.id)}/facts`,
+          content: `/content/tasks?q=${encodeURIComponent(product.part_number)}`,
+          publishing: '/publishing/work',
+          monitoring: `/geo/dashboard?product_id=${encodeURIComponent(product.id)}`,
+          optimization: '/geo/opportunities',
+          retest: '/geo/runs',
+        }}
+      />
 
       {remove.error && (
         <InlineError error={remove.error} onClose={() => remove.reset()} />

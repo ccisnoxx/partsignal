@@ -5,6 +5,7 @@ import { CommandPalette } from './command-palette';
 
 const mockNavigate = vi.fn();
 const mockSetMode = vi.fn();
+const mockToggleReduceTransparency = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -15,12 +16,16 @@ vi.mock('@/app/theme/theme-provider', () => ({
     mode: 'system',
     resolvedTheme: 'light',
     setMode: mockSetMode,
+    reduceTransparency: false,
+    setReduceTransparency: vi.fn(),
+    toggleReduceTransparency: mockToggleReduceTransparency,
   }),
 }));
 
 beforeEach(() => {
   mockNavigate.mockReset();
   mockSetMode.mockReset();
+  mockToggleReduceTransparency.mockReset();
 });
 
 describe('CommandPalette combobox accessibility and scroll management', () => {

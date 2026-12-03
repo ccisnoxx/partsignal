@@ -28,6 +28,7 @@ import type { ColumnRole } from '@/design-system/data-table/types';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
+import { AppLink } from '@/shared/router/app-link';
 import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/design-system/primitives/dialog';
@@ -225,12 +226,9 @@ function GeoObservationListPage({
     <section aria-labelledby="geo-observation-list-title" className="min-w-0 space-y-4">
       <PageHeader
         actions={(
-          <div className="flex flex-wrap gap-2">
-            <a className={buttonVariants({ variant: 'outline' })} href="/geo/today">前往今日监测</a>
-            <a className={buttonVariants()} href="/geo/observations/new">新建 Observation</a>
-          </div>
+          <AppLink className={buttonVariants()} href="/geo/today">前往今日监测</AppLink>
         )}
-        description="查看历史人工观测记录的发现、提及和准确性结果；历史写入入口已冻结，新人工监测请前往「今日监测」。"
+        description="查看历史人工观测记录的发现、提及和准确性结果；历史入口已停止新增与追加更正，新人工监测请统一前往「今日监测」。"
         eyebrow={pageEyebrows.geoObservations}
         title="历史观测记录"
         titleId="geo-observation-list-title"
@@ -245,53 +243,35 @@ function GeoObservationListPage({
             key: 'batches',
             active: false,
             render: (props) => (
-              <a href="/geo/runs" {...props}>
+              <AppLink href="/geo/runs" {...props}>
                 {navigationCopy.subNav.geoRuns.batches}
-              </a>
+              </AppLink>
             ),
           },
           {
-            key: 'pending',
+            key: 'runs',
             active: false,
             render: (props) => (
-              <a href="/geo/runs?view=runs&status=PENDING" {...props}>
-                {navigationCopy.subNav.geoRuns.pending}
-              </a>
-            ),
-          },
-          {
-            key: 'running',
-            active: false,
-            render: (props) => (
-              <a href="/geo/runs?view=runs&status=RUNNING" {...props}>
-                {navigationCopy.subNav.geoRuns.running}
-              </a>
-            ),
-          },
-          {
-            key: 'failed',
-            active: false,
-            render: (props) => (
-              <a href="/geo/runs?view=runs&status=FAILED" {...props}>
-                {navigationCopy.subNav.geoRuns.failed}
-              </a>
+              <AppLink href="/geo/runs?view=runs" {...props}>
+                {navigationCopy.subNav.geoRuns.runs}
+              </AppLink>
             ),
           },
           {
             key: 'observations',
             active: true,
             render: (props) => (
-              <a href="/geo/observations" {...props}>
+              <AppLink href="/geo/observations" {...props}>
                 {navigationCopy.subNav.geoRuns.observations}
-              </a>
+              </AppLink>
             ),
           },
         ]}
       />
 
       <InlineBanner role="status" tone="warning">
-        只读历史归档：历史 <code>MANUAL_ARTICLE_SEARCH</code> 人工观测已冻结为只读归档，服务端拒绝新写入（HTTP 410）。新的人工监测请统一在{' '}
-        <a className="font-medium text-primary underline underline-offset-4" href="/geo/today">今日监测</a> 写入回答级 <code>GeoObservationRun</code>。
+        历史入口已停止新增与追加更正（服务端返回 HTTP 410）；已有历史观测仅供查阅，管理员可在满足条件时删除完整更正链。新的人工监测请统一前往{' '}
+        <AppLink className="font-medium text-primary underline underline-offset-4" href="/geo/today">今日监测</AppLink> 录入回答级监测记录。
       </InlineBanner>
 
       {conflict && (
@@ -315,7 +295,7 @@ function GeoObservationListPage({
           actions={<Button onClick={() => changeSearch({ queryTopicId: undefined })} size="sm" variant="outline">清除此引用筛选</Button>}
           tone="info"
         >
-          Query Topic Observation 筛选：{search.queryTopicId}
+          问题主题筛选：{search.queryTopicId}
         </InlineBanner>
       )}
 

@@ -290,11 +290,11 @@ function GeoObservationDetailSession({ csrfToken, observationId, onDeleted }: Ge
           </div>
         </DetailSection>
 
-        <DetailSection title="Evidence" description="仅展示当前所选节点直接拥有的证据；历史节点证据在时间线中保留归属。">
+        <DetailSection title="观测证据" description="仅展示当前所选节点直接拥有的证据；历史节点证据在时间线中保留归属。">
           <EvidenceList evidence={view.evidence} />
         </DetailSection>
 
-        <DetailSection title="Notes">
+        <DetailSection title="备注">
           <p className="whitespace-pre-wrap break-words text-sm text-text-secondary">
             {view.notes || '无备注'}
           </p>
@@ -304,7 +304,7 @@ function GeoObservationDetailSession({ csrfToken, observationId, onDeleted }: Ge
           <DetailSection
             className="scroll-mt-4"
             description="服务端按 root→tail 返回完整追加式历史；页面不按时间或 supersedes_id 重排。"
-            title="Correction history"
+            title="更正历史"
           >
             <div id="correction-history">
               <Timeline items={manualTimeline(detail.data)} />
@@ -312,7 +312,7 @@ function GeoObservationDetailSession({ csrfToken, observationId, onDeleted }: Ge
           </DetailSection>
         )}
 
-        <DetailSection title="关联 Published Articles">
+        <DetailSection title="关联已发布文章">
           <PublicationList detail={detail.data} />
         </DetailSection>
       </div>
@@ -329,7 +329,7 @@ function detailView(detail: GeoObservationDetail) {
       createdAt: observation.created_at,
       current: false,
       evidence: detail.evidence,
-      kindLabel: 'Legacy model result',
+      kindLabel: '旧版模型观测',
       notes: observation.notes,
       platform: [observation.model_name, observation.model_version].filter(Boolean).join(' · '),
       primaryTask: observation.primary_task,
@@ -533,12 +533,12 @@ function DetailSkeleton({ observationId }: { observationId: string }) {
   return (
     <article aria-busy="true" className="min-w-0 space-y-4">
       <header className="space-y-2">
-        <p className="type-label text-text-muted">GEO Observation Detail</p>
+        <p className="type-label text-text-muted">历史观测详情</p>
         <h1 className="type-page-title">正在加载观测详情</h1>
         <p className="break-all font-mono text-sm text-text-secondary">{observationId}</p>
       </header>
       <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
-        {['摘要', '观测记录', '结果事实', 'Evidence', 'Notes', '关联 Published Articles'].map((title) => (
+        {['摘要', '观测记录', '结果事实', '观测证据', '备注', '关联已发布文章'].map((title) => (
           <DetailSection key={title} title={title}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Skeleton className="h-14" />

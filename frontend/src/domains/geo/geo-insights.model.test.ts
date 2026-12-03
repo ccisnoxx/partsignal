@@ -67,7 +67,7 @@ describe('GEO Insights URL 与动作模型', () => {
       status: 'UNCOVERED', observation_count: 1, mentioned_observation_count: 0,
       coverage_rate: { numerator: 0, denominator: 1, value: 0 },
       primary_task: 'ADD_OBSERVATION', optimization_action: null,
-    }, period)).toBe(`/geo/observations/new?queryTopicId=${topicId}&geoPlatform=DeepSeek`);
+    }, period)).toBe('/geo/today');
     const action = { rule_code: 'CONTENT_DECLINE' as const, ...period, published_article_id: articleId, query_topic_id: null, geo_platform: null };
     expect(toGeoOptimizationCreate(action, {
       product_id: productId, platform_profile_id: platformId, fact_version_id: factId,

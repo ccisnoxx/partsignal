@@ -14,7 +14,7 @@ test('direct URL 映射筛选并完整呈现 read model、替代数据和精确 
   await page.getByText('查看精确数据').first().click();
   await expect(page.getByRole('region', { name: '发现率每日精确数据' })).toBeVisible();
   await expect(page.getByRole('link', { name: '查看观测' })).toHaveAttribute('href', '/geo/observations?from=2026-07-15&to=2026-08-13&page=1&pageSize=20&geoPlatform=DeepSeek');
-  await expect(page.getByRole('link', { name: '补充观测' })).toHaveAttribute('href', `/geo/observations/new?queryTopicId=${ids.topic}&geoPlatform=DeepSeek`);
+  await expect(page.getByRole('link', { name: '补充观测' })).toHaveAttribute('href', '/geo/today');
   await expect(page.getByText('提及率下降')).toBeVisible();
   await expect(page.getByRole('link', { name: '优先优化内容' })).toHaveCount(0);
   const widths = testInfo.project.name === 'foundation-mobile' ? [375, 768] : [1024, 1440];

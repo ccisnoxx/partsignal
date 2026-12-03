@@ -96,4 +96,15 @@ describe('CommandPalette combobox accessibility and scroll management', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(combobox.value).toBe('');
   });
+
+  it('右侧提示展示所属业务分组而非原始路由路径，同时仍支持按路径关键词检索', () => {
+    render(<CommandPalette accountType="ENGINEER" onOpenChange={vi.fn()} open />);
+
+    expect(screen.queryByText('/content/tasks/new')).not.toBeInTheDocument();
+    expect(screen.queryByText('/publishing/work')).not.toBeInTheDocument();
+
+    const combobox = screen.getByRole('combobox', { name: '搜索页面或命令' });
+    fireEvent.change(combobox, { target: { value: '/publishing/work' } });
+    expect(screen.getAllByRole('option').length).toBeGreaterThanOrEqual(1);
+  });
 });

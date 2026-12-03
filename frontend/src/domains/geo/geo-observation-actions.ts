@@ -61,7 +61,7 @@ function resolveGeoObservationPrimaryAction(
   if (task === 'CORRECT_OBSERVATION') {
     return hrefPrimary(
       'correct-observation',
-      '更正 Observation',
+      '更正观测记录',
       `/geo/observations/${observationId}/correct`,
     );
   }

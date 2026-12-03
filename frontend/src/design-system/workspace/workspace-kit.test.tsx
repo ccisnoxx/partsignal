@@ -255,7 +255,15 @@ describe('Workspace Kit', () => {
         <WorkflowLoopBar
           blocker="等待人工核验"
           currentStage="publishing"
+          mode="focus"
           nextTask="登记发布链接"
+          title="今日处理重点"
+        />
+        <WorkflowLoopBar
+          completedStages={['facts']}
+          currentStage="publishing"
+          mode="progress"
+          title="任务业务进度"
         />
       </div>,
     );
@@ -278,8 +286,16 @@ describe('Workspace Kit', () => {
       'data-metric-tone',
       'primary',
     );
-    expect(screen.getByRole('region', { name: '业务闭环路径' })).toHaveTextContent('登记发布链接');
-    expect(screen.getByText('发布').closest('[aria-current="step"]')).toBeInTheDocument();
+    const focusBar = screen.getByRole('region', { name: '今日处理重点' });
+    expect(focusBar).toHaveTextContent('登记发布链接');
+    expect(focusBar.querySelector('[aria-current="step"]')).toHaveTextContent('发布');
+    expect(focusBar.querySelectorAll('.text-success')).toHaveLength(0);
     expect(screen.getByText(/等待人工核验/)).toBeInTheDocument();
+
+    const progressBar = screen.getByRole('region', { name: '任务业务进度' });
+    // 仅显式传入的 facts 标为已完成，不自动将位于当前阶段之前的 content/review 标为已完成。
+    const completedPills = progressBar.querySelectorAll('.text-success');
+    expect(completedPills).toHaveLength(1);
+    expect(completedPills[0]).toHaveTextContent('产品事实');
   });
 });

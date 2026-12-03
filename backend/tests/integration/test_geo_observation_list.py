@@ -301,7 +301,7 @@ def test_geo_observation_list_is_compact_server_filtered_and_actor_projected() -
             assert current.related_achievement_count == 3
             assert current.evidence_count == 2
             assert current.recorder.id == actor.id
-            assert current.available_actions == ["CORRECT", "DELETE"]
+            assert current.available_actions == ["DELETE"]
 
             second_page = list_geo_observation_items(
                 db,
@@ -365,7 +365,7 @@ def test_geo_observation_list_is_compact_server_filtered_and_actor_projected() -
                 page_size=10,
                 sort="OBSERVED_DESC",
             )
-            assert engineer_page.items[0].available_actions == ["CORRECT"]
+            assert engineer_page.items[0].available_actions == []
 
             old_list = list_geo_observations(
                 db,

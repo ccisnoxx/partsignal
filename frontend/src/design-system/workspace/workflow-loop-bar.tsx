@@ -2,13 +2,17 @@ import { ArrowRightIcon, CheckIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/utils';
+import { AppLink } from '@/shared/router/app-link';
 import { workflowLoopStages, type WorkflowLoopStageKey } from '@/shared/ui-copy';
+
+type WorkflowLoopBarMode = 'focus' | 'progress';
 
 type WorkflowLoopBarProps = {
   blocker?: ReactNode;
   className?: string;
   completedStages?: readonly WorkflowLoopStageKey[];
   currentStage: WorkflowLoopStageKey;
+  mode?: WorkflowLoopBarMode;
   nextTask?: ReactNode;
   stageLinks?: Partial<Record<WorkflowLoopStageKey, string>>;
   title?: string;
@@ -16,19 +20,20 @@ type WorkflowLoopBarProps = {
 
 /**
  * 业务闭环导航条：纯展示组件，不自行推导服务端动作资格。
- * 呈现「产品事实 → 内容任务 → 审核 → 发布 → 监测 → 优化 → 复测」的当前阶段与下一步指引。
+ * - `focus` 模式（默认）：只高亮当前关注/优先处理环节，不展示完成勾选，避免在非严格线性场景中误导前置环节已完成；
+ * - `progress` 模式：仅严格依据显式传入的 `completedStages` 标示已完成，绝不按阶段顺序自动推导完成态。
  */
 function WorkflowLoopBar({
   blocker,
   className,
   completedStages = [],
   currentStage,
+  mode = 'focus',
   nextTask,
   stageLinks,
-  title = '业务闭环路径',
+  title = mode === 'focus' ? '今日处理重点' : '业务闭环进度',
 }: WorkflowLoopBarProps) {
   const completedSet = new Set<WorkflowLoopStageKey>(completedStages);
-  const currentIndex = workflowLoopStages.findIndex((stage) => stage.key === currentStage);
 
   return (
     <section
@@ -49,7 +54,7 @@ function WorkflowLoopBar({
       <ol className="flex flex-wrap items-center gap-1.5">
         {workflowLoopStages.map((stage, index) => {
           const isCurrent = stage.key === currentStage;
-          const isCompleted = completedSet.has(stage.key) || (!isCurrent && currentIndex > index);
+          const isCompleted = mode === 'progress' && !isCurrent && completedSet.has(stage.key);
           const href = stageLinks?.[stage.key];
 
           const pillClass = cn(
@@ -65,14 +70,14 @@ function WorkflowLoopBar({
           return (
             <li className="flex items-center gap-1.5" key={stage.key}>
               {href ? (
-                <a
+                <AppLink
                   aria-current={isCurrent ? 'step' : undefined}
                   className={pillClass}
                   href={href}
                 >
                   {isCompleted && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
                   <span>{stage.label}</span>
-                </a>
+                </AppLink>
               ) : (
                 <span
                   aria-current={isCurrent ? 'step' : undefined}
@@ -99,4 +104,4 @@ function WorkflowLoopBar({
 }
 
 export { WorkflowLoopBar };
-export type { WorkflowLoopBarProps };
+export type { WorkflowLoopBarMode, WorkflowLoopBarProps };

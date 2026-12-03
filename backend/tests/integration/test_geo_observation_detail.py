@@ -190,7 +190,6 @@ def test_geo_observation_detail_projects_legacy_and_complete_manual_chain() -> N
                 len(item.observation.attachment_file_ids) for item in detail.correction_history
             ] == [1, 2, 3]
             assert detail.correction_history[-1].observation.available_actions == [
-                "CORRECT",
                 "DELETE",
             ]
             assert all(
@@ -208,9 +207,7 @@ def test_geo_observation_detail_projects_legacy_and_complete_manual_chain() -> N
 
             actor.account_type = "ENGINEER"
             engineer_detail = get_geo_observation_detail(db, chain[-1].id, actor=actor)
-            assert engineer_detail.correction_history[-1].observation.available_actions == [
-                "CORRECT"
-            ]
+            assert engineer_detail.correction_history[-1].observation.available_actions == []
 
 
 @pytest.mark.integration

@@ -351,7 +351,7 @@ test('人工批次三次采样、URL、dirty、草稿刷新、截图、引用与
   expect(final.summary.status_counts.collected).toBe(0);
   expect(final.summary.status_counts.needs_review).toBe(3);
   expect(final.summary.cost.unknown_attempt_count).toBe(3);
-  await page.getByRole('button', { name: '批次视图', exact: true }).click();
+  await page.getByRole('link', { name: '批次', exact: true }).click();
   await expect(page.getByRole('heading', { name: '运行中心', exact: true })).toBeVisible();
   await page.waitForLoadState('networkidle');
   expect(

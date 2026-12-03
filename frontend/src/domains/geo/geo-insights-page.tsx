@@ -10,6 +10,7 @@ import {
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
+import { AppLink } from '@/shared/router/app-link';
 import { Button, buttonVariants } from '@/design-system/primitives/button';
 import {
   Dialog,
@@ -116,10 +117,10 @@ function GeoInsightsSession({
       <SubNavTabs
         ariaLabel={navigationCopy.subNav.analysisCenter.ariaLabel}
         items={[
-          { key: 'overview', active: false, render: (props) => <a href="/geo/overview" {...props}>{navigationCopy.subNav.analysisCenter.overview}</a> },
-          { key: 'answers', active: false, render: (props) => <a href="/geo/insights/answers" {...props}>{navigationCopy.subNav.analysisCenter.answers}</a> },
-          { key: 'reports', active: false, render: (props) => <a href="/geo/reports" {...props}>{navigationCopy.subNav.analysisCenter.reports}</a> },
-          { key: 'article-insights', active: true, render: (props) => <a href="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</a> },
+          { key: 'overview', active: false, render: (props) => <AppLink href="/geo/overview" {...props}>{navigationCopy.subNav.analysisCenter.overview}</AppLink> },
+          { key: 'answers', active: false, render: (props) => <AppLink href="/geo/insights/answers" {...props}>{navigationCopy.subNav.analysisCenter.answers}</AppLink> },
+          { key: 'reports', active: false, render: (props) => <AppLink href="/geo/reports" {...props}>{navigationCopy.subNav.analysisCenter.reports}</AppLink> },
+          { key: 'article-insights', active: true, render: (props) => <AppLink href="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</AppLink> },
         ]}
       />
 

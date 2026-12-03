@@ -86,7 +86,7 @@ test('Legacy 只展示合同真实存在的 recommendation、citation 与 frozen
     .toHaveAttribute('href', legacyDetail.observation.citations[0].url);
   await expect(page.getByRole('link', { name: legacyDetail.published_articles[0].title }))
     .toHaveAttribute('href', `/publishing/articles/${detailIds.article}`);
-  await expect(page.getByRole('heading', { name: 'Correction history' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '更正历史' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /更多操作/ })).toHaveCount(0);
 });
 

@@ -78,7 +78,7 @@ export function InsightPageFrame({
           {
             key: 'article-insights',
             active: resolvedTab === 'article-insights',
-            render: (props) => <a href="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</a>,
+            render: (props) => <Link to="/geo/insights" {...props}>{navigationCopy.subNav.analysisCenter.articleInsights}</Link>,
           },
         ]}
       />

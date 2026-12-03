@@ -73,7 +73,7 @@ describe('GeoInsightsPage', () => {
     expect(screen.getAllByText('较上一周期 +100%')).toHaveLength(3);
     await userEvent.click(screen.getAllByText('查看精确数据')[0]!);
     expect(screen.getByRole('region', { name: '发现率每日精确数据' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '补充观测' })).toHaveAttribute('href', `/geo/observations/new?queryTopicId=${topicId}&geoPlatform=DeepSeek`);
+    expect(screen.getByRole('link', { name: '补充观测' })).toHaveAttribute('href', '/geo/today');
 
     await userEvent.click(screen.getByRole('combobox', { name: 'GEO 平台' }));
     await userEvent.click(await screen.findByRole('option', { name: 'DeepSeek' }));

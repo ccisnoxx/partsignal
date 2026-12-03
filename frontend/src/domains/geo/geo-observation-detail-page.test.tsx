@@ -248,7 +248,7 @@ describe('GeoObservationDetailPage', () => {
     expect(screen.getByText('旧模型完整回答摘要。')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'https://example.com/source' }))
       .toHaveAttribute('href', 'https://example.com/source');
-    expect(screen.queryByRole('heading', { name: 'Correction history' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '更正历史' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /更多操作/ })).not.toBeInTheDocument();
   });
 

@@ -114,7 +114,7 @@ function queryTopicObservationHref(topic: QueryTopicListItem) {
   if (topic.primary_task !== 'USE_FOR_OBSERVATION') {
     throw new Error(`Query Topic API 返回了未知 primary_task：${topic.primary_task as string}`);
   }
-  return `/geo/observations/new?queryTopicId=${encodeURIComponent(topic.id)}`;
+  return '/geo/today';
 }
 
 function queryTopicReferenceHrefs(topicId: string) {

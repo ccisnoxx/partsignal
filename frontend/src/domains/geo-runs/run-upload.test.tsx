@@ -108,7 +108,7 @@ describe('人工采集截图生命周期', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: '重试截图校验' }));
     await waitFor(() => expect(uploaded).toHaveBeenCalledWith({ ...fileRecord, status: 'VERIFIED' }));
-    expect(blocking).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(blocking).toHaveBeenLastCalledWith(false));
     expect(put).toHaveBeenCalledTimes(1);
     expect((post.mock.calls as unknown[][]).map((call) => call[0])).toEqual([
       '/api/v1/files/upload-intents',
@@ -245,7 +245,7 @@ describe('人工采集截图生命周期', () => {
     expect(put).toHaveBeenCalledOnce();
     expect(post).toHaveBeenCalledTimes(3);
     await userEvent.click(screen.getByRole('button', { name: '放弃本地截图整理' }));
-    expect(blocking).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(blocking).toHaveBeenLastCalledWith(false));
   });
   it.each(['complete', 'read_verified'] as const)('%s确认VERIFIED后才关联并清理本地整理，合并阻塞最终解除', async (mode) => {
     const post = vi.spyOn(api, 'POST').mockResolvedValueOnce(response(intent));

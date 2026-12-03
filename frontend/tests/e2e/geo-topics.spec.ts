@@ -6,7 +6,7 @@ test('五列只消费服务端动作，primary 携带 canonical handoff，引用
   page,
 }) => {
   await page.goto(canonical);
-  await expect(page.getByRole('heading', { level: 1, name: 'GEO 问题主题' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '问题主题' })).toBeVisible();
   await expect(page.locator('thead th')).toHaveCount(5);
   await expect(page.getByText(blockedTopic.canonical_question)).toBeVisible();
   const blockedRow = page.getByRole('row').filter({ hasText: blockedTopic.canonical_question });
@@ -18,7 +18,7 @@ test('五列只消费服务端动作，primary 携带 canonical handoff，引用
   await expect(page.getByText('Observation 3')).toBeVisible();
   await expect(blockedRow.getByRole('link', { name: '开始观测' })).toHaveAttribute(
     'href',
-    `/geo/observations/new?queryTopicId=${topicIds.blocked}`,
+    '/geo/today',
   );
   await expect(page.getByText('查看详情')).toHaveCount(0);
 
@@ -215,11 +215,11 @@ test('loading、empty、filtered-empty、error/retry 与四档根宽度状态诚
   await page.goto('/geo/topics?q=missing&sort=QUESTION_ASC&page=1&pageSize=20');
   await expect(page.getByText('未找到匹配主题')).toBeVisible();
   await page.goto(canonical);
-  await expect(page.getByText('暂无 Query Topic')).toBeVisible();
+  await expect(page.getByText('暂无问题主题')).toBeVisible();
 
   geoTopicsApi.setListMode('error');
   await page.goto('/geo/topics?q=%E4%BD%8E%E5%99%AA%E5%A3%B0&sort=QUESTION_ASC&page=1&pageSize=20');
-  await expect(page.getByText('Query Topic 列表加载失败')).toBeVisible();
+  await expect(page.getByText('问题主题列表加载失败')).toBeVisible();
   await expect(page.getByText(/req-topic-list/)).toBeVisible();
   geoTopicsApi.setListMode('success');
   await page.getByRole('button', { name: '重试' }).click();

@@ -4,10 +4,12 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { TablePagination } from '@/design-system/data-table/table-pagination';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { SegmentedFilter } from '@/design-system/layout/segmented-filter';
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
 import { Badge } from '@/design-system/primitives/badge';
 import { Button } from '@/design-system/primitives/button';
 import { cn } from '@/shared/lib/utils';
+import { AppLink } from '@/shared/router/app-link';
 import { navigationCopy, pageEyebrows } from '@/shared/ui-copy';
 import { BatchCreate } from './batch-create';
 import { ManualEditor } from './manual-editor';
@@ -119,100 +121,112 @@ function RunsPage({ search, csrfToken, onSearchChange }: Props) {
         titleId="runs-title"
       />
       {message && <InlineBanner tone="success">{message}</InlineBanner>}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SubNavTabs
-          ariaLabel={navigationCopy.subNav.geoRuns.ariaLabel}
+      <SubNavTabs
+        ariaLabel={navigationCopy.subNav.geoRuns.ariaLabel}
+        items={[
+          {
+            key: 'batches',
+            active: !runs,
+            render: (props) => (
+              <AppLink
+                href="/geo/runs"
+                onClick={(event) => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                    event.preventDefault();
+                    change({ view: undefined, batch_id: undefined, status: undefined, page: 1 });
+                  }
+                }}
+                {...props}
+              >
+                {navigationCopy.subNav.geoRuns.batches}
+              </AppLink>
+            ),
+          },
+          {
+            key: 'runs',
+            active: runs,
+            render: (props) => (
+              <AppLink
+                href="/geo/runs?view=runs"
+                onClick={(event) => {
+                  if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+                    event.preventDefault();
+                    change({ view: 'runs', page: 1 });
+                  }
+                }}
+                {...props}
+              >
+                {navigationCopy.subNav.geoRuns.runs}
+              </AppLink>
+            ),
+          },
+          {
+            key: 'observations',
+            active: false,
+            render: (props) => (
+              <AppLink href="/geo/observations" {...props}>
+                {navigationCopy.subNav.geoRuns.observations}
+              </AppLink>
+            ),
+          },
+        ]}
+      />
+
+      {runs && (
+        <SegmentedFilter
+          ariaLabel={navigationCopy.subNav.geoRunQuickFilters.ariaLabel}
           items={[
             {
-              key: 'batches',
-              active: !runs,
-              render: (props) => (
-                <button
-                  onClick={() => change({ view: undefined, batch_id: undefined, status: undefined, page: 1 })}
-                  type="button"
-                  {...props}
-                >
-                  {navigationCopy.subNav.geoRuns.batches}
-                </button>
-              ),
+              key: 'all',
+              label: navigationCopy.subNav.geoRunQuickFilters.all,
+              active: !search.status,
+              onSelect: () => change({ view: 'runs', status: undefined, page: 1 }),
             },
             {
-              key: 'pending',
-              active: runs && search.status === 'PENDING',
-              render: (props) => (
-                <button
-                  onClick={() => change({ view: 'runs', status: 'PENDING', page: 1 })}
-                  type="button"
-                  {...props}
-                >
-                  {navigationCopy.subNav.geoRuns.pending}
-                </button>
-              ),
+              key: 'PENDING',
+              label: navigationCopy.subNav.geoRunQuickFilters.pending,
+              active: search.status === 'PENDING',
+              onSelect: () => change({ view: 'runs', status: 'PENDING', page: 1 }),
             },
             {
-              key: 'running',
-              active: runs && search.status === 'RUNNING',
-              render: (props) => (
-                <button
-                  onClick={() => change({ view: 'runs', status: 'RUNNING', page: 1 })}
-                  type="button"
-                  {...props}
-                >
-                  {navigationCopy.subNav.geoRuns.running}
-                </button>
-              ),
+              key: 'RUNNING',
+              label: navigationCopy.subNav.geoRunQuickFilters.running,
+              active: search.status === 'RUNNING',
+              onSelect: () => change({ view: 'runs', status: 'RUNNING', page: 1 }),
             },
             {
-              key: 'failed',
-              active: runs && search.status === 'FAILED',
-              render: (props) => (
-                <button
-                  onClick={() => change({ view: 'runs', status: 'FAILED', page: 1 })}
-                  type="button"
-                  {...props}
-                >
-                  {navigationCopy.subNav.geoRuns.failed}
-                </button>
-              ),
+              key: 'NEEDS_REVIEW',
+              label: navigationCopy.subNav.geoRunQuickFilters.needsReview,
+              active: search.status === 'NEEDS_REVIEW',
+              onSelect: () => change({ view: 'runs', status: 'NEEDS_REVIEW', page: 1 }),
             },
             {
-              key: 'observations',
-              active: false,
-              render: (props) => (
-                <a href="/geo/observations" {...props}>
-                  {navigationCopy.subNav.geoRuns.observations}
-                </a>
-              ),
+              key: 'COMPLETED',
+              label: navigationCopy.subNav.geoRunQuickFilters.completed,
+              active: search.status === 'COMPLETED',
+              onSelect: () => change({ view: 'runs', status: 'COMPLETED', page: 1 }),
+            },
+            {
+              key: 'FAILED',
+              label: navigationCopy.subNav.geoRunQuickFilters.failed,
+              active: search.status === 'FAILED',
+              onSelect: () => change({ view: 'runs', status: 'FAILED', page: 1 }),
+            },
+            {
+              key: 'BUDGET_BLOCKED',
+              label: navigationCopy.subNav.geoRunQuickFilters.budgetBlocked,
+              active: search.status === 'BUDGET_BLOCKED',
+              onSelect: () => change({ view: 'runs', status: 'BUDGET_BLOCKED', page: 1 }),
+            },
+            {
+              key: 'CANCELLED',
+              label: navigationCopy.subNav.geoRunQuickFilters.cancelled,
+              active: search.status === 'CANCELLED',
+              onSelect: () => change({ view: 'runs', status: 'CANCELLED', page: 1 }),
             },
           ]}
         />
-        <div
-          aria-label="采集运行视图切换"
-          className="inline-flex rounded-full border border-border-subtle bg-surface-raised/85 p-0.5"
-          role="group"
-        >
-          <Button
-            aria-pressed={!runs}
-            className={cn('rounded-full', !runs && 'bg-surface-control-active shadow-xs')}
-            onClick={() => change({ view: undefined, batch_id: undefined, page: 1 })}
-            size="sm"
-            type="button"
-            variant={!runs ? 'secondary' : 'ghost'}
-          >
-            批次视图
-          </Button>
-          <Button
-            aria-pressed={runs}
-            className={cn('rounded-full', runs && 'bg-surface-control-active shadow-xs')}
-            onClick={() => change({ view: 'runs', status: undefined, page: 1 })}
-            size="sm"
-            type="button"
-            variant={runs ? 'secondary' : 'ghost'}
-          >
-            运行视图
-          </Button>
-        </div>
-      </div>
+      )}
 
       <div className={cn('grid min-w-0 items-start gap-5', hasSidePanel && '@[60rem]:grid-cols-[minmax(0,1fr)_34rem]')}>
         <div className="min-w-0 space-y-4">

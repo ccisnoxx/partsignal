@@ -96,6 +96,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
 
       <WorkflowLoopBar
         currentStage={loopState.currentStage}
+        mode="focus"
         nextTask={loopState.nextTask}
         stageLinks={{
           facts: data.actionable_counts.fact_reviews.href,
@@ -106,6 +107,7 @@ function WorkbenchContent({ data }: { data: WorkbenchAggregate }) {
           optimization: '/geo/opportunities',
           retest: '/geo/runs',
         }}
+        title="今日处理重点"
       />
 
       <WorkbenchInboxSection />

@@ -9,7 +9,18 @@ import { DetailSection } from '@/design-system/workspace/detail-section';
 import { Timeline } from '@/design-system/workspace/timeline';
 import { WorkflowLoopBar } from '@/design-system/workspace/workflow-loop-bar';
 import type { components } from '@/shared/api/generated/schema';
-import { formatTechnicalStatus, pageEyebrows, type WorkflowLoopStageKey } from '@/shared/ui-copy';
+import {
+  contentTaskStatusLabels,
+  dataClassificationLabels,
+  factStatusLabels,
+  formatTechnicalStatus,
+  generationStatusLabels,
+  issueStatusLabels,
+  pageEyebrows,
+  productStatusLabels,
+  publicationStatusLabels,
+  type WorkflowLoopStageKey,
+} from '@/shared/ui-copy';
 import {
   contentTaskDetailErrorKind,
   contentTaskDetailQueryOptions,
@@ -28,58 +39,18 @@ import {
 import { contentVersionStatusRegistry } from './content-version.model';
 
 type ContentTaskDetail = components['schemas']['ContentTaskDetail'];
-type FactStatus = ContentTaskDetail['fact']['status'];
-type GenerationStatus = NonNullable<ContentTaskDetail['generation']>['status'];
-type PublicationStatus = NonNullable<ContentTaskDetail['publishing']>['work']['status'];
 type ReviewAction = NonNullable<
   NonNullable<ContentTaskDetail['review']>['latest_result']
 >['action'];
 type SourceBasis = NonNullable<
   NonNullable<ContentTaskDetail['source']>['geo_optimization']
 >['basis'];
-type IssueStatus = NonNullable<
-  NonNullable<ContentTaskDetail['source']>['published_content_issue']
->['status'];
 
 type ContentTaskDetailPageProps = {
   csrfToken: string | null;
   onDeleted: () => Promise<void>;
   taskId: string;
 };
-
-const factStatusLabels = {
-  PENDING_REVIEW: '待审核',
-  CHANGES_REQUESTED: '待修订',
-  APPROVED: '已批准',
-  RETIRED: '已停用',
-} satisfies Record<FactStatus, string>;
-const productStatusLabels = {
-  ACTIVE: '使用中',
-  RETIRED: '已停用',
-} satisfies Record<ContentTaskDetail['product']['status'], string>;
-const confidentialityLabels = {
-  PUBLIC: '公开',
-  INTERNAL: '内部',
-  RESTRICTED: '受限',
-} satisfies Record<ContentTaskDetail['fact']['classification'], string>;
-const issueStatusLabels = {
-  OPEN: '待处理',
-  RESOLVED: '已解决',
-} satisfies Record<IssueStatus, string>;
-const generationStatusLabels = {
-  PENDING: '等待执行',
-  RUNNING: '执行中',
-  SUCCEEDED: '已完成',
-  FAILED: '失败',
-} satisfies Record<GenerationStatus, string>;
-const publicationStatusLabels = {
-  PREPARING: '准备中',
-  PLATFORM_REVIEW: '平台审核中',
-  AWAITING_VERIFICATION: '等待核验',
-  ACTION_REQUIRED: '需要处理',
-  COMPLETED: '已完成',
-  CLOSED: '已关闭',
-} satisfies Record<PublicationStatus, string>;
 
 function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDetailPageProps) {
   const detail = useQuery(contentTaskDetailQueryOptions(taskId));
@@ -106,13 +77,9 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
   });
   const overflow = resolveContentTaskOverflowActions(data.task, lifecycle.pendingAction);
   const readonly = data.task.archived_at !== null || data.task.status !== 'OPEN';
-  const taskStatusLabel =
-    data.task.status === 'OPEN'
-      ? '进行中'
-      : data.task.status === 'COMPLETED'
-        ? '已完成'
-        : '已取消';
+  const taskStatusLabel = contentTaskStatusLabels[data.task.status];
   const loopStage = resolveTaskLoopStage(data);
+  const completedLoopStages = resolveTaskCompletedStages(data);
 
   return (
     <>
@@ -155,7 +122,9 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
       )}
 
       <WorkflowLoopBar
+        completedStages={completedLoopStages}
         currentStage={loopStage}
+        mode="progress"
         nextTask={primary.label}
         stageLinks={{
           facts: `/products/${encodeURIComponent(data.product.id)}/facts/versions/${encodeURIComponent(data.fact.id)}`,
@@ -168,6 +137,7 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
           optimization: '/geo/opportunities',
           retest: '/geo/runs',
         }}
+        title="任务业务进度"
       />
 
       <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border-subtle bg-surface-panel shadow-[var(--shadow-panel)]">
@@ -246,7 +216,9 @@ function ContentTaskDetailPage({ csrfToken, onDeleted, taskId }: ContentTaskDeta
               >
                 v{data.fact.version} · {factStatusLabels[data.fact.status]}
               </a>
-              <p className="mt-1 text-xs text-text-muted">分级：{confidentialityLabels[data.fact.classification]}</p>
+              <p className="mt-1 text-xs text-text-muted">
+                分级：{dataClassificationLabels[data.fact.classification]}（{data.fact.classification}）
+              </p>
             </ContextCard>
             <ContextCard title="目标平台">
               <div className="flex items-center gap-2">
@@ -590,6 +562,15 @@ function resolveTaskLoopStage(detail: ContentTaskDetail): WorkflowLoopStageKey {
     default:
       return 'content';
   }
+}
+
+function resolveTaskCompletedStages(detail: ContentTaskDetail): WorkflowLoopStageKey[] {
+  const completed: WorkflowLoopStageKey[] = [];
+  if (detail.fact.status === 'APPROVED') completed.push('facts');
+  if (detail.current_content) completed.push('content');
+  if (detail.review?.latest_result?.action === 'approve') completed.push('review');
+  if (detail.publishing?.work.status === 'COMPLETED') completed.push('publishing');
+  return completed;
 }
 
 export { ContentTaskDetailPage };

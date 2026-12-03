@@ -511,14 +511,193 @@ async function installMockApi(page: Page, user: AuthUser | null) {
       });
       return;
     }
+    if (pathname === '/api/v1/content-tasks/10000000-0000-4000-8000-000000000001/editor-context') {
+      const editorContext = {
+        task: {
+          id: '10000000-0000-4000-8000-000000000001',
+          identifier: 'CT-20261201',
+          status: 'OPEN',
+          workflow_stage: 'DRAFT',
+          primary_task: 'EDIT_AND_SUBMIT_REVIEW',
+          available_actions: ['CANCEL'],
+          deletion: null,
+          revision: 3,
+          created_by: adminUser.id,
+          created_at: '2026-12-01T06:00:00Z',
+          archived_at: null,
+        },
+        product: {
+          id: '10000000-0000-4000-8000-000000000002',
+          brand: 'PartSignal',
+          part_number: 'OPA2333',
+          category: '放大器',
+          status: 'ACTIVE',
+        },
+        platform: { id: null, name: '知乎专栏', website_url: null, logo: null },
+        campaign: null,
+        brief: null,
+        locked_fact_version: {
+          id: '10000000-0000-4000-8000-000000000003',
+          version: 2,
+          status: 'APPROVED',
+          classification: 'PUBLIC',
+          body_markdown: '## 锁定产品事实\n\n失调电压典型值 2 µV，适合精密传感采集前端。',
+        },
+        current_content: {
+          id: '20000000-0000-4000-8000-000000000001',
+          task_id: '10000000-0000-4000-8000-000000000001',
+          fact_version_id: '10000000-0000-4000-8000-000000000003',
+          source_job_id: null,
+          based_on_id: null,
+          version: 2,
+          source_type: 'HUMAN',
+          title: 'OPA2333 精密零漂移运放选型指南',
+          summary: '面向工业传感与称重前端的低失调选型说明',
+          body_markdown: '# OPA2333 选型指南\n\n适用于微弱信号放大与高精度采集场景。',
+          tags: ['运放', '精密采集'],
+          content_hash: 'a'.repeat(64),
+          status: 'DRAFT',
+          workflow_stage: 'CURRENT_DRAFT',
+          primary_task: 'EDIT_AND_SUBMIT_REVIEW',
+          available_actions: ['SUBMIT_REVIEW', 'SAVE', 'DELETE'],
+          revision: 2,
+          quality_issues: [],
+          created_by: adminUser.id,
+          created_at: '2026-12-01T07:00:00Z',
+        },
+        comparison_content: null,
+        diff: null,
+        latest_generation: null,
+        current_lineage: null,
+        source: null,
+      } satisfies components['schemas']['ContentEditorContext'];
+      await route.fulfill({ status: 200, json: editorContext });
+      return;
+    }
+    if (pathname === '/api/v1/geo/observation-batches') {
+      await route.fulfill({
+        status: 200,
+        json: { items: [], total: 0, page: 1, page_size: 20, as_of: '2026-12-01T08:00:00Z' },
+      });
+      return;
+    }
+    if (pathname === '/api/v1/geo/observation-runs') {
+      await route.fulfill({
+        status: 200,
+        json: { items: [], total: 0, page: 1, page_size: 20, as_of: '2026-12-01T08:00:00Z' },
+      });
+      return;
+    }
+    if (pathname === '/api/v1/geo/daily-checklist') {
+      await route.fulfill({
+        status: 200,
+        json: {
+          target_date: '2026-12-01',
+          timezone: 'Asia/Shanghai',
+          summary: {
+            planned_total: 0,
+            completed_count: 0,
+            pending_count: 0,
+            needs_review_count: 0,
+            failed_count: 0,
+            cancelled_count: 0,
+          },
+          items: [],
+          core_plans: [],
+          profiles: [],
+          prompts: [],
+          users: [],
+          publications: [],
+        },
+      });
+      return;
+    }
+    if (pathname === '/api/v1/geo-observations/list-items') {
+      await route.fulfill({ status: 200, json: { items: [], total: 0, page: 1, page_size: 20 } });
+      return;
+    }
     await route.fulfill({ status: 200, json: { items: [], total: 0, page: 1, page_size: 20 } });
   });
 }
 
+const ASSERT_SCREENSHOTS = process.env.PARTSIGNAL_ASSERT_SCREENSHOTS === '1';
+
 async function captureIfEnabled(page: Page, name: string) {
+  if (ASSERT_SCREENSHOTS) {
+    await expect(page).toHaveScreenshot(`${name}.png`, {
+      fullPage: true,
+      animations: 'disabled',
+      maxDiffPixelRatio: 0.02,
+    });
+  }
   if (!VISUAL_OUT_DIR) return;
   mkdirSync(VISUAL_OUT_DIR, { recursive: true });
   await page.screenshot({ path: join(VISUAL_OUT_DIR, `${name}.png`), fullPage: false });
+}
+
+/**
+ * 计算页面实际渲染的前景/合成背景 WCAG 2.1 对比度（支持半透明玻璃与多层祖先叠色）。
+ */
+async function expectContrastAtLeast(
+  locator: ReturnType<Page['locator']>,
+  minRatio: number,
+  label: string,
+) {
+  const ratio = await locator.evaluate((el) => {
+    const parseColor = (raw: string): [number, number, number, number] | null => {
+      const match = raw.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+      if (!match) return null;
+      return [
+        Number(match[1]),
+        Number(match[2]),
+        Number(match[3]),
+        match[4] === undefined ? 1 : Number(match[4]),
+      ];
+    };
+    const composite = (
+      fg: [number, number, number, number],
+      bg: [number, number, number, number],
+    ): [number, number, number, number] => {
+      const a = fg[3] + bg[3] * (1 - fg[3]);
+      if (a === 0) return [255, 255, 255, 1];
+      return [
+        (fg[0] * fg[3] + bg[0] * bg[3] * (1 - fg[3])) / a,
+        (fg[1] * fg[3] + bg[1] * bg[3] * (1 - fg[3])) / a,
+        (fg[2] * fg[3] + bg[2] * bg[3] * (1 - fg[3])) / a,
+        a,
+      ];
+    };
+    const luminance = (rgb: [number, number, number]) => {
+      const channels = rgb.map((c) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!;
+    };
+
+    const chain: [number, number, number, number][] = [];
+    let current: Element | null = el;
+    while (current) {
+      const parsed = parseColor(window.getComputedStyle(current).backgroundColor);
+      if (parsed && parsed[3] > 0) chain.push(parsed);
+      current = current.parentElement;
+    }
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    let effectiveBg: [number, number, number, number] = isDark ? [11, 15, 23, 1] : [245, 247, 251, 1];
+    for (let i = chain.length - 1; i >= 0; i -= 1) {
+      effectiveBg = composite(chain[i]!, effectiveBg);
+    }
+
+    const fgRaw = parseColor(window.getComputedStyle(el).color) ?? (isDark ? [248, 250, 252, 1] : [15, 23, 42, 1]);
+    const effectiveFg = composite(fgRaw, effectiveBg);
+    const l1 = luminance([effectiveFg[0], effectiveFg[1], effectiveFg[2]]);
+    const l2 = luminance([effectiveBg[0], effectiveBg[1], effectiveBg[2]]);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  });
+
+  expect(ratio, `${label} WCAG 2.1 对比度应 >= ${minRatio}，实际为 ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(
+    minRatio,
+  );
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -545,7 +724,9 @@ test.describe('Prism Glass 信息架构、中文化与多尺寸验收', () => {
     await installMockApi(page, adminUser);
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
-    await expect(page.getByRole('region', { name: '业务闭环路径' })).toBeVisible();
+    const focusBar = page.getByRole('region', { name: '今日处理重点' });
+    await expect(focusBar).toBeVisible();
+    await expect(focusBar.locator('.text-success')).toHaveCount(0);
     const nav = page.getByRole('navigation', { name: '主导航' });
     await expect(nav.getByRole('link', { name: '今日工作' })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('link', { name: '分析中心' })).toBeVisible();
@@ -591,7 +772,7 @@ test.describe('Prism Glass 信息架构、中文化与多尺寸验收', () => {
     await expectNoHorizontalOverflow(page);
     await captureIfEnabled(page, '06-publishing-1440');
 
-    // 7. AI 服务渠道（中文状态与表头）
+    // 7. AI 服务渠道（中文状态与表头 + 浅色 WCAG 对比度自动核验）
     await page.goto('/settings/ai');
     await expect(page.getByRole('heading', { level: 1, name: 'AI 服务渠道' })).toBeVisible();
     await expect(nav.getByRole('link', { name: 'AI 服务渠道' })).toHaveAttribute('aria-current', 'page');
@@ -599,10 +780,13 @@ test.describe('Prism Glass 信息架构、中文化与多尺寸验收', () => {
     await expect(page.getByText('已启用', { exact: true })).toBeVisible();
     await expect(page.getByText('连接通过', { exact: true })).toBeVisible();
     await expect(page.getByText('已就绪', { exact: true })).toBeVisible();
+    await expectContrastAtLeast(page.getByRole('heading', { level: 1, name: 'AI 服务渠道' }), 4.5, '浅色页标题');
+    await expectContrastAtLeast(nav.getByRole('link', { name: 'AI 服务渠道' }), 4.5, '浅色激活导航');
+    await expectContrastAtLeast(page.getByRole('columnheader', { name: '服务商 / 协议' }), 4.5, '浅色表头');
     await expectNoHorizontalOverflow(page);
     await captureIfEnabled(page, '07-ai-channels-1440');
 
-    // 8. 深色主题
+    // 8. 深色主题 + WCAG 对比度自动核验
     await page.goto('/geo/dashboard');
     await expect(page.getByRole('heading', { level: 1, name: 'GEO 效果总览' })).toBeVisible();
     await page.getByRole('button', { name: /切换界面外观/ }).click();
@@ -610,13 +794,16 @@ test.describe('Prism Glass 信息架构、中文化与多尺寸验收', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(220);
+    await expectContrastAtLeast(page.getByRole('heading', { level: 1, name: 'GEO 效果总览' }), 4.5, '深色页标题');
+    await expectContrastAtLeast(nav.getByRole('link', { name: '效果总览' }), 4.5, '深色激活导航');
     await captureIfEnabled(page, '08-dark-theme-1440');
 
-    // 9. 减少透明效果模式（玻璃材质退化为不透明）
+    // 9. 减少透明效果模式（玻璃材质退化为不透明 + WCAG 对比度）
     await page.getByRole('button', { name: /切换界面外观/ }).click();
     await page.getByRole('menuitemcheckbox', { name: '减少透明效果' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-reduce-transparency', 'true');
     await page.waitForTimeout(220);
+    await expectContrastAtLeast(page.getByRole('heading', { level: 1, name: 'GEO 效果总览' }), 4.5, '减少透明页标题');
     const sidebarBlur = await page
       .locator('aside.glass-shell')
       .evaluate((el) => window.getComputedStyle(el).backdropFilter);
@@ -658,5 +845,85 @@ test.describe('Prism Glass 信息架构、中文化与多尺寸验收', () => {
       await expectNoHorizontalOverflow(page);
       await captureIfEnabled(page, `10-viewer-dashboard-${vp.name}`);
     }
+  });
+
+  test('采集运行三标签与分段筛选、历史观测重定向及多页面响应式/深色弹窗验证', async ({ page }) => {
+    await installMockApi(page, adminUser);
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 1. 采集运行：三项顶层二级导航，无重复视图切换，运行记录内提供 aria-pressed 状态筛选
+    await page.goto('/geo/runs');
+    await expect(page.getByRole('heading', { level: 1, name: '采集运行' })).toBeVisible();
+    const runsSubNav = page.getByRole('navigation', { name: '采集运行视图' });
+    await expect(runsSubNav.getByRole('link', { name: '批次', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(runsSubNav.getByRole('link', { name: '运行记录', exact: true })).toBeVisible();
+    await expect(runsSubNav.getByRole('link', { name: '历史观测', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '批次视图' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '运行视图' })).toHaveCount(0);
+
+    await runsSubNav.getByRole('link', { name: '运行记录', exact: true }).click();
+    await expect(page).toHaveURL(/\/geo\/runs\?.*view=runs/);
+    const statusFilter = page.getByRole('group', { name: '运行状态筛选' });
+    await expect(statusFilter.getByRole('button', { name: '全部' })).toHaveAttribute('aria-pressed', 'true');
+    await statusFilter.getByRole('button', { name: '失败记录' }).click();
+    await expect(page).toHaveURL(/status=FAILED/);
+    await expect(statusFilter.getByRole('button', { name: '失败记录' })).toHaveAttribute('aria-pressed', 'true');
+
+    // 2. 点击历史观测：客户端无刷新导航，不渲染死入口“新建 Observation”
+    await runsSubNav.getByRole('link', { name: '历史观测', exact: true }).click();
+    await expect(page).toHaveURL(/\/geo\/observations/);
+    await expect(page.getByRole('heading', { level: 1, name: '历史观测记录' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '新建 Observation' })).toHaveCount(0);
+
+    // 3. 旧 /geo/observations/new 路由自动重定向至 /geo/today
+    await page.goto('/geo/observations/new');
+    await expect(page).toHaveURL(/\/geo\/today$/);
+
+    // 4. 390px 移动端多关键页面 + 主导航抽屉
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const target of ['/content/tasks', '/geo/runs?view=runs', '/publishing/work']) {
+      await page.goto(target);
+      await expectNoHorizontalOverflow(page);
+    }
+    await page.getByRole('button', { name: '打开主导航' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('dialog').getByRole('link', { name: '发布管理' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 5. 768px 平板端 AI 服务渠道
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/settings/ai');
+    await expect(page.getByRole('heading', { level: 1, name: 'AI 服务渠道' })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 6. 1280×800 内容编辑器工作区无横向溢出
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/content/tasks/10000000-0000-4000-8000-000000000001/editor');
+    await expect(page.getByRole('textbox', { name: /标题/ }).first()).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+
+    // 7. 1280×720 矮屏笔记本下侧栏双区滚动与激活项可见性验证
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/settings/ai');
+    const laptopNav = page.getByRole('navigation', { name: '主导航' });
+    const activeAiLink = laptopNav.getByRole('link', { name: 'AI 服务渠道' });
+    await expect(activeAiLink).toHaveAttribute('aria-current', 'page');
+    await expect(activeAiLink).toBeInViewport();
+    await expectNoHorizontalOverflow(page);
+
+    // 8. 1440px 深色模式下的数据表格与 Dialog 浮层及 WCAG 对比度核验
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: /切换界面外观/ }).click();
+    await page.getByRole('menuitemradio', { name: '深色' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('columnheader', { name: '服务商 / 协议' })).toBeVisible();
+    await expectContrastAtLeast(page.getByRole('columnheader', { name: '服务商 / 协议' }), 4.5, '深色表头');
+    await expectContrastAtLeast(page.getByRole('link', { name: '生产 OpenAI 主渠道' }), 4.5, '深色表格链接');
+    await page.getByRole('button', { name: '创建渠道' }).click();
+    const createDialog = page.getByRole('dialog', { name: '创建 AI 渠道' });
+    await expect(createDialog).toBeVisible();
+    await expectContrastAtLeast(createDialog.getByRole('heading', { name: '创建 AI 渠道' }), 4.5, '深色弹窗标题');
+    await expectNoHorizontalOverflow(page);
+    await page.keyboard.press('Escape');
   });
 });

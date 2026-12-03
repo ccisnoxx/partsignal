@@ -51,7 +51,7 @@ describe('Query Topic 列表 URL 与动作模型', () => {
 
   it('只按服务端 primary_task 生成 handoff，并固定三类 resolve links', () => {
     expect(queryTopicObservationHref(topic)).toBe(
-      `/geo/observations/new?queryTopicId=${topic.id}`,
+      '/geo/today',
     );
     expect(queryTopicReferenceHrefs(topic.id)).toEqual({
       contentTasks: `/content/tasks?queryTopicId=${topic.id}&queryTopicReference=CONTENT_TASK&archiveStatus=ALL&page=1&pageSize=20`,

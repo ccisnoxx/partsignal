@@ -46,6 +46,32 @@ export const dataClassificationLabels = {
   RESTRICTED: '受限数据',
 } as const;
 
+export const factStatusLabels = {
+  PENDING_REVIEW: '待审核',
+  CHANGES_REQUESTED: '待修订',
+  APPROVED: '已批准',
+  RETIRED: '已停用',
+} as const satisfies Record<components['schemas']['ContentTaskDetail']['fact']['status'], string>;
+
+export const productStatusLabels = {
+  ACTIVE: '使用中',
+  RETIRED: '已停用',
+} as const satisfies Record<components['schemas']['ContentTaskDetail']['product']['status'], string>;
+
+export const issueStatusLabels = {
+  OPEN: '待处理',
+  RESOLVED: '已解决',
+} as const satisfies Record<
+  NonNullable<NonNullable<components['schemas']['ContentTaskDetail']['source']>['published_content_issue']>['status'],
+  string
+>;
+
+export function formatDataClassificationLabel(
+  classification: keyof typeof dataClassificationLabels,
+): string {
+  return `${dataClassificationLabels[classification]}（${classification}）`;
+}
+
 export const geoRunStatusLabels = {
   PENDING: '待采集',
   RUNNING: '采集中',

@@ -292,7 +292,7 @@ function QueryTopicListPage({
             colSpan={columns.length}
             description={errorMessage(topics.error)}
             kind="error"
-            title="Query Topic 列表加载失败"
+            title="问题主题列表加载失败"
           />
         ) : total === 0 ? (
           <EmptyTable
@@ -300,9 +300,9 @@ function QueryTopicListPage({
               <Button onClick={() => changeSearch({ q: undefined })} variant="outline">清除搜索</Button>
             ) : undefined}
             colSpan={columns.length}
-            description={search.q ? '没有符合当前搜索条件的 Query Topic。' : '当前还没有 Query Topic。'}
+            description={search.q ? '没有符合当前搜索条件的问题主题。' : '当前还没有问题主题。'}
             kind={search.q ? 'filtered-empty' : 'empty'}
-            title={search.q ? '未找到匹配主题' : '暂无 Query Topic'}
+            title={search.q ? '未找到匹配主题' : '暂无问题主题'}
           />
         ) : rows.length === 0 ? (
           <EmptyTable

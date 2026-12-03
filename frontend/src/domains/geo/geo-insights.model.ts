@@ -188,10 +188,7 @@ function coverageInsightHref(
       if (item.optimization_action !== null) {
         throw new Error('GEO Coverage 补样本动作不能携带优化来源');
       }
-      return `/geo/observations/new?${new URLSearchParams({
-        queryTopicId: item.query_topic_id,
-        geoPlatform: item.geo_platform,
-      }).toString()}`;
+      return '/geo/today';
     case 'CREATE_OPTIMIZATION_TASK':
       if (item.optimization_action === null) {
         throw new Error('GEO Coverage 缺少服务端优化来源');

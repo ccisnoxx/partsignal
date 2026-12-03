@@ -1,34 +1,19 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-import { NewGeoObservationPage } from '@/domains/geo/new-geo-observation-page';
 import { newGeoObservationSearchSchema } from '@/domains/geo/new-geo-observation.model';
 
+/**
+ * 旧版人工观测新建路由已由后端永久冻结（HTTP 410 LEGACY_OBSERVATION_ENTRY_FROZEN）。
+ * 保留路由并将旧书签/旧链接直接重定向至统一录入入口「今日监测」。
+ */
 export const Route = createFileRoute('/_app/geo/observations/new')({
   validateSearch: newGeoObservationSearchSchema,
-  search: {
-    middlewares: [({ search, next }) => next(newGeoObservationSearchSchema.parse(search))],
+  beforeLoad: () => {
+    throw redirect({
+      to: '/geo/today',
+      replace: true,
+    });
   },
-  staticData: { breadcrumb: '新建观测' },
-  component: NewGeoObservationRoute,
+  staticData: { breadcrumb: '今日监测' },
+  component: () => null,
 });
-
-function NewGeoObservationRoute() {
-  const search = Route.useSearch();
-  const { auth } = Route.useRouteContext();
-  const navigate = Route.useNavigate();
-  return (
-    <NewGeoObservationPage
-      csrfToken={auth.csrfToken}
-      onCancel={() => void navigate({
-        to: '/geo/observations',
-        search: { page: 1, pageSize: 20 },
-      })}
-      onCreated={(observationId) => void navigate({
-        to: '/geo/observations/$observationId',
-        params: { observationId },
-      })}
-      queryTopicId={search.queryTopicId}
-      geoPlatform={search.geoPlatform}
-    />
-  );
-}

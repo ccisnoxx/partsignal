@@ -19,7 +19,7 @@ export const domainTerms = {
 
 export const accountRoleLabels = {
   ADMIN: '管理员',
-  ENGINEER: '工程师',
+  ENGINEER: '运营/工程人员',
   VIEWER: '只读查看',
 } as const;
 
@@ -60,7 +60,7 @@ export const pageEyebrows = {
 export const workflowLoopStages = [
   { key: 'facts', label: '产品事实', defaultHref: '/products' },
   { key: 'content', label: '内容任务', defaultHref: '/content/tasks' },
-  { key: 'review', label: '审核', defaultHref: '/content/tasks?workflowStage=READY_FOR_REVIEW' },
+  { key: 'review', label: '审核', defaultHref: '/content/tasks?workflowStage=REVIEW_PENDING' },
   { key: 'publishing', label: '发布', defaultHref: '/publishing/work' },
   { key: 'monitoring', label: '监测', defaultHref: '/geo/today' },
   { key: 'optimization', label: '优化', defaultHref: '/geo/opportunities' },

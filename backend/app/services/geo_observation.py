@@ -395,12 +395,15 @@ def _geo_observation_actions(
     actor: User,
     is_current: bool,
 ) -> list[GeoObservationAction]:
-    """从当前链尾、观测类型与操作者投影唯一动作集合。"""
+    """从当前链尾、观测类型与操作者投影唯一动作集合。
+
+    旧版 MANUAL_ARTICLE_SEARCH 的新建与追加更正均由 POST /geo-observations
+    无条件返回 410 LEGACY_OBSERVATION_ENTRY_FROZEN，因此不再投影必败的
+    CORRECT 动作，仅保留管理员清理完整更正链的 DELETE 动作。
+    """
     if not is_current or observation.observation_kind != "MANUAL_ARTICLE_SEARCH":
         return []
     actions: list[GeoObservationAction] = []
-    if actor.account_type in {"ADMIN", "ENGINEER"}:
-        actions.append("CORRECT")
     if actor.account_type == "ADMIN":
         actions.append("DELETE")
     return actions

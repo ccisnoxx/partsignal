@@ -76,6 +76,16 @@ function readSystemReduceTransparency(): boolean {
   return window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
 }
 
+function hasExplicitStoredReduceTransparency(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const raw = window.localStorage.getItem(REDUCE_TRANSPARENCY_STORAGE_KEY);
+    return raw === '1' || raw === '0';
+  } catch {
+    return false;
+  }
+}
+
 function readStoredReduceTransparency(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -165,10 +175,22 @@ function ThemeProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return undefined;
     }
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = () => setSystemTheme(media.matches ? 'dark' : 'light');
-    media.addEventListener('change', handleChange);
-    return () => media.removeEventListener('change', handleChange);
+    const colorMedia = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleColorChange = () => setSystemTheme(colorMedia.matches ? 'dark' : 'light');
+    colorMedia.addEventListener('change', handleColorChange);
+
+    const transparencyMedia = window.matchMedia('(prefers-reduced-transparency: reduce)');
+    const handleTransparencyChange = () => {
+      if (!hasExplicitStoredReduceTransparency()) {
+        setReduceTransparencyState(transparencyMedia.matches);
+      }
+    };
+    transparencyMedia.addEventListener('change', handleTransparencyChange);
+
+    return () => {
+      colorMedia.removeEventListener('change', handleColorChange);
+      transparencyMedia.removeEventListener('change', handleTransparencyChange);
+    };
   }, []);
 
   useEffect(() => {

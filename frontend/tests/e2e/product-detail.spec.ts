@@ -98,9 +98,9 @@ test('按既定顺序展示 facts/content/publishing/GEO compact summary 与服�
   const sections = page.locator('main section').filter({ has: page.locator('h2') });
   await expect(sections).toHaveCount(8);
   await expect(sections.locator('h2')).toHaveText([
-    '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
+    '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近动态',
   ]);
-  await expect(page.getByText('下一步')).toBeVisible();
+  await expect(page.getByText('下一步', { exact: true })).toBeVisible();
   await expect(page.getByText('其他操作')).toBeVisible();
   await expect(page.getByText('CREATE_CONTENT_TASK')).toHaveCount(0);
   await expect(page.getByText('UPDATE', { exact: true })).toHaveCount(0);
@@ -110,7 +110,7 @@ test('按既定顺序展示 facts/content/publishing/GEO compact summary 与服�
   await expect(page.getByRole('heading', { name: '发布成果' }).locator('xpath=ancestor::section[1]')).toContainText('1');
   await expect(page.getByText('75%')).toBeVisible();
 
-  const activity = page.getByRole('heading', { name: '最近 Activity' }).locator('xpath=ancestor::section[1]');
+  const activity = page.getByRole('heading', { name: '最近动态' }).locator('xpath=ancestor::section[1]');
   const labels = activity.locator('ol > li > div > p');
   await expect(labels).toHaveText(['记录 GEO 观测', '创建内容任务']);
   await expect(activity.getByRole('link', { name: '查看GEO 观测' })).toHaveAttribute('href', '/geo/observations/40000000-0000-4000-8000-000000000001');
@@ -136,7 +136,7 @@ test('空摘要只显示“暂无”，primary/overflow 只随服务端 token �
   });
   await page.goto(`/products/${productId}`);
   await expect(page.getByRole('link', { name: '修订' })).toBeVisible();
-  await expect(page.getByText('暂无 Activity')).toBeVisible();
+  await expect(page.getByText('暂无动态')).toBeVisible();
   await expect(page.getByText('暂无')).toHaveCount(9);
   await page.getByRole('button', { name: /更多操作/ }).click();
   await expect(page.getByRole('menuitem', { name: '编辑产品' })).toBeVisible();

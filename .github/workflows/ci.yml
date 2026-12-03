@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "contracts/**"
+      - "Makefile"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "contracts/**"
+      - "Makefile"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  contract-check:
+    name: OpenAPI & Schema Contract Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: |
+          uv sync --project backend --all-extras --frozen
+          npm --prefix frontend ci
+      - name: Verify OpenAPI runtime and generated frontend schema
+        run: |
+          uv run --project backend python -m app.tools.contract_check contracts/openapi.yaml
+          npm --prefix frontend run api:check
+
+  backend-fast:
+    name: Backend Lint, Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+      - name: Sync backend dependencies
+        run: uv sync --project backend --all-extras --frozen
+      - name: Ruff lint
+        run: uv run --project backend ruff check backend
+      - name: Mypy strict typecheck
+        run: uv run --project backend mypy --config-file backend/pyproject.toml backend/app
+      - name: Backend unit tests
+        run: uv run --project backend pytest backend/tests/unit
+
+  frontend-fast:
+    name: Frontend Lint, Typecheck, Unit & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: ESLint
+        run: npm --prefix frontend run lint
+      - name: TypeScript typecheck
+        run: npm --prefix frontend run typecheck
+      - name: Vitest unit tests
+        run: npm --prefix frontend run test
+      - name: Production bundle build
+        run: npm --prefix frontend run build

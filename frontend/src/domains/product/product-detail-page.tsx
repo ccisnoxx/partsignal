@@ -194,6 +194,7 @@ function ProductDetailPage({
 
       <WorkflowLoopBar
         currentStage={loopStage}
+        mode="focus"
         nextTask={canOperate ? primary.label : undefined}
         stageLinks={{
           facts: `/products/${encodeURIComponent(product.id)}/facts`,
@@ -203,6 +204,7 @@ function ProductDetailPage({
           optimization: '/geo/opportunities',
           retest: '/geo/runs',
         }}
+        title="产品业务链路快捷入口"
       />
 
       {remove.error && (
@@ -326,9 +328,9 @@ function ProductDetailPage({
           </dl>
         </DetailSection>
 
-        <DetailSection title="最近 Activity" description="按服务端权威时间顺序展示最近十项。">
+        <DetailSection title="最近动态" description="按服务端权威时间顺序展示最近十项。">
           <Timeline
-            emptyMessage="暂无 Activity"
+            emptyMessage="暂无动态"
             items={detail.data.activity.map((item) => ({
               id: item.id,
               title: item.label,
@@ -352,7 +354,7 @@ function ProductDetailPage({
       </div>
 
       <InlineBanner tone="neutral">
-        外发底线：只有标记为 <strong>PUBLIC</strong> 的产品事实正文才允许通过外部 AI 复制包或系统 AI 渠道外发；规格书附件默认保持 INTERNAL 仅限内部查阅下载。
+        外发底线：只有标记为 <strong>公开数据（PUBLIC）</strong> 的产品事实正文才允许通过外部 AI 复制包或系统 AI 渠道外发；规格书附件默认保持 <strong>内部数据（INTERNAL）</strong>，仅限内部查阅下载。
       </InlineBanner>
 
       {updateOpen && (
@@ -394,7 +396,7 @@ function ProductDetailSkeleton({ productId }: { productId: string }) {
         <p className="break-all font-mono text-sm text-text-secondary">{productId}</p>
       </header>
       <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-panel">
-        {['摘要', '基本信息', '事实', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity'].map((title) => (
+        {['摘要', '基本信息', '事实', '内容任务', '发布成果', 'GEO 摘要', '最近动态'].map((title) => (
           <DetailSection key={title} title={title}>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Skeleton className="h-14" />

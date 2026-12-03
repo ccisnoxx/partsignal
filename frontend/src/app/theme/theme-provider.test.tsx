@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   REDUCE_TRANSPARENCY_STORAGE_KEY,
@@ -68,5 +68,66 @@ describe('ThemeProvider', () => {
     await user.click(transparencyItem);
     expect(document.documentElement.dataset.reduceTransparency).toBe('false');
     expect(window.localStorage.getItem(REDUCE_TRANSPARENCY_STORAGE_KEY)).toBe('0');
+  });
+
+  it('系统减少透明偏好变化时在未手工设置前自动同步，显式保存后保持本地优先', async () => {
+    const listeners = new Map<string, Set<() => void>>();
+    const mediaState: Record<string, boolean> = {
+      '(prefers-color-scheme: dark)': false,
+      '(prefers-reduced-transparency: reduce)': false,
+    };
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: vi.fn((query: string) => {
+        const queryListeners = listeners.get(query) ?? new Set<() => void>();
+        listeners.set(query, queryListeners);
+        return {
+          get matches() {
+            return Boolean(mediaState[query]);
+          },
+          media: query,
+          onchange: null,
+          addEventListener: (_event: string, listener: () => void) => queryListeners.add(listener),
+          removeEventListener: (_event: string, listener: () => void) => queryListeners.delete(listener),
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => true,
+        } as unknown as MediaQueryList;
+      }),
+    });
+
+    try {
+      const user = userEvent.setup();
+      render(
+        <ThemeProvider>
+          <ThemeProbe />
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByTestId('reduce-transparency')).toHaveTextContent('false');
+      act(() => {
+        mediaState['(prefers-reduced-transparency: reduce)'] = true;
+        listeners.get('(prefers-reduced-transparency: reduce)')?.forEach((fn) => fn());
+      });
+      expect(screen.getByTestId('reduce-transparency')).toHaveTextContent('true');
+      expect(document.documentElement.dataset.reduceTransparency).toBe('true');
+
+      // 用户显式关闭并写入 localStorage 后，系统偏好再变化不得覆盖本地选择
+      await user.click(screen.getByRole('button', { name: '切换减少透明效果' }));
+      expect(window.localStorage.getItem(REDUCE_TRANSPARENCY_STORAGE_KEY)).toBe('0');
+      act(() => {
+        mediaState['(prefers-reduced-transparency: reduce)'] = true;
+        listeners.get('(prefers-reduced-transparency: reduce)')?.forEach((fn) => fn());
+      });
+      expect(screen.getByTestId('reduce-transparency')).toHaveTextContent('false');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: originalMatchMedia,
+      });
+    }
   });
 });

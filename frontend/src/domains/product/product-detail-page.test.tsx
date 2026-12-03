@@ -181,7 +181,7 @@ describe('ProductDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'PS-001', level: 1 })).toBeInTheDocument();
     const detailArticle = screen.getByRole('article', { name: 'PS-001' });
     expect(within(detailArticle).getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近 Activity',
+      '摘要', '基本信息', '事实', '产品手册与附件', '内容任务', '发布成果', 'GEO 摘要', '最近动态',
     ]);
     expect(screen.getByText('下一步')).toBeInTheDocument();
     expect(screen.getByText('其他操作')).toBeInTheDocument();
@@ -253,7 +253,7 @@ describe('ProductDetailPage', () => {
     renderDetail();
     expect(await screen.findByRole('heading', { name: '产品详情加载失败' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
-    expect(await screen.findByText('暂无 Activity')).toBeInTheDocument();
+    expect(await screen.findByText('暂无动态')).toBeInTheDocument();
     expect(detailAttempts).toBe(2);
     expect(get).toHaveBeenCalledWith('/api/v1/products/{product_id}/materials', {
       params: { path: { product_id: productId } },

@@ -11,6 +11,7 @@ import {
 } from '@/design-system/data-viz/data-viz';
 import { InlineBanner } from '@/design-system/feedback/inline-banner';
 import { PageHeader } from '@/design-system/layout/page-header';
+import { SegmentedFilter } from '@/design-system/layout/segmented-filter';
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
 import { Button } from '@/design-system/primitives/button';
 import { MetadataDisclosure, MetadataList } from '@/design-system/primitives/metadata-disclosure';
@@ -65,6 +66,31 @@ describe('Design System 新增基础组件', () => {
     expect(screen.getByRole('navigation', { name: 'GEO 分析导航' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '总览' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: '回答洞察' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('SegmentedFilter 使用 group + aria-pressed 区分列表筛选与路由导航语义', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <SegmentedFilter
+        ariaLabel="运行状态筛选"
+        items={[
+          { key: 'all', label: '全部', active: true, onSelect: vi.fn() },
+          { key: 'failed', label: '失败记录', active: false, onSelect },
+        ]}
+      />,
+    );
+
+    const group = screen.getByRole('group', { name: '运行状态筛选' });
+    expect(group).toBeInTheDocument();
+    const allBtn = screen.getByRole('button', { name: '全部' });
+    const failedBtn = screen.getByRole('button', { name: '失败记录' });
+    expect(allBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(allBtn).not.toHaveAttribute('aria-current');
+    expect(failedBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(failedBtn);
+    expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
   it('InlineBanner 按 tone 分配语义 role 与重试操作', () => {

@@ -49,7 +49,7 @@ describe('原始文本证据上传', () => {
     const file = original();
     select(file);
     await waitFor(() => expect(uploaded).toHaveBeenCalledExactlyOnceWith(verified));
-    expect(blocking).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(blocking).toHaveBeenLastCalledWith(false));
     expect(post).toHaveBeenNthCalledWith(1, '/api/v1/files/upload-intents', expect.objectContaining({
       body: { category: 'EVIDENCE', access_level: 'INTERNAL', content_type: 'text/plain', original_filename: file.name, size: record.size, sha256: record.sha256 },
     }));
@@ -76,7 +76,7 @@ describe('原始文本证据上传', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('上传意图与所选文件不一致');
     expect(put).not.toHaveBeenCalled();
     expect(uploaded).not.toHaveBeenCalled();
-    expect(blocking).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(blocking).toHaveBeenLastCalledWith(false));
   });
   it('complete失败保留旧意图与阻塞，只显式重试校验，不再传字节', async () => {
     const post = vi.spyOn(api, 'POST').mockResolvedValueOnce(response(intent)).mockResolvedValueOnce(failure()).mockResolvedValueOnce(response(verified));
@@ -114,7 +114,7 @@ describe('原始文本证据上传', () => {
     vi.mocked(api.GET).mockResolvedValue(response(verified));
     await userEvent.click(screen.getByRole('button', { name: '重试原始文本证据校验' }));
     await waitFor(() => expect(uploaded).toHaveBeenCalledExactlyOnceWith(verified));
-    expect(blocking).toHaveBeenLastCalledWith(false);
+    await waitFor(() => expect(blocking).toHaveBeenLastCalledWith(false));
     expect(post).toHaveBeenCalledTimes(2);
     expect(put).toHaveBeenCalledOnce();
   });

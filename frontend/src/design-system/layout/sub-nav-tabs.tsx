@@ -4,7 +4,6 @@ import { cn } from '@/shared/lib/utils';
 
 type SubNavTabItem = {
   active?: boolean;
-  badge?: ReactNode;
   key: string;
   render: (props: { className: string; 'aria-current'?: 'page' }) => ReactNode;
 };

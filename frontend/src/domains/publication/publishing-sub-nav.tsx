@@ -1,4 +1,5 @@
 import { SubNavTabs } from '@/design-system/layout/sub-nav-tabs';
+import { AppLink } from '@/shared/router/app-link';
 import { navigationCopy } from '@/shared/ui-copy';
 
 type PublishingTab = 'work' | 'articles' | 'issues';
@@ -12,27 +13,27 @@ function PublishingSubNav({ active }: { active: PublishingTab }) {
           key: 'work',
           active: active === 'work',
           render: (props) => (
-            <a href="/publishing/work" {...props}>
+            <AppLink href="/publishing/work" {...props}>
               {navigationCopy.subNav.publishing.work}
-            </a>
+            </AppLink>
           ),
         },
         {
           key: 'articles',
           active: active === 'articles',
           render: (props) => (
-            <a href="/publishing/articles" {...props}>
+            <AppLink href="/publishing/articles" {...props}>
               {navigationCopy.subNav.publishing.articles}
-            </a>
+            </AppLink>
           ),
         },
         {
           key: 'issues',
           active: active === 'issues',
           render: (props) => (
-            <a href="/publishing/issues" {...props}>
+            <AppLink href="/publishing/issues" {...props}>
               {navigationCopy.subNav.publishing.issues}
-            </a>
+            </AppLink>
           ),
         },
       ]}

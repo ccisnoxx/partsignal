@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -69,7 +68,7 @@ from tests.integration.geo_retests_support import (
 from tests.integration.geo_retests_support import (
     retest_case as retest_case,
 )
-from tests.integration.test_content_planning_layer import _seed_entities, temporary_database
+from tests.integration.test_content_planning_layer import _seed_entities
 
 __all__ = ["plans_api", "questions_api", "questions_engine", "retest_case"]
 
@@ -639,10 +638,13 @@ def test_0079_unified_cost_accounting_downgrade_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """验证 0079_unified_cost_accounting 迁移严格执行仅前滚契约（downgrade 显式拒绝 55000）。"""
-    with temporary_database() as temp_url:
+    from tests.integration.test_migrations import temporary_database as empty_migration_database
+
+    with empty_migration_database("partsignal_0079_downgrade") as (raw_url, _env, backend_dir):
+        temp_url = raw_url.replace("postgresql://", "postgresql+psycopg://", 1)
         monkeypatch.setattr(settings, "database_url", temp_url)
-        cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-        cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[2] / "alembic"))
+        cfg = Config(str(backend_dir / "alembic.ini"))
+        cfg.set_main_option("script_location", str(backend_dir / "alembic"))
         command.upgrade(cfg, "0079_unified_cost_accounting")
 
         engine = create_engine(temp_url, future=True)

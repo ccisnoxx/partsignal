@@ -35,7 +35,7 @@ test('五次覆盖缺口 → 确认与内容发布 → 五次严格复测恢复 
     cancellations.push({ phase: 'geo707', method: 'GET', origin: apiOrigin, pathname, reason: 'net::ERR_ABORTED' });
   };
   // 明确的旧查询取消与人工导航；未知 API、未确认成功的写请求和静态资源失败仍使测试失败。
-  [runs, '/api/v1/geo/observation-batches', opportunities, '/api/v1/content-tasks', '/api/v1/publication-works', '/api/v1/publication-ready-items', '/api/v1/publication-workbench-summary'].forEach(allowRead);
+  [runs, '/api/v1/geo/observation-batches', '/api/v1/geo/monitoring-plans', opportunities, '/api/v1/content-tasks', '/api/v1/publication-works', '/api/v1/publication-ready-items', '/api/v1/publication-workbench-summary'].forEach(allowRead);
   const runtime = createRealStackRuntimeAudit({ apiOrigin, getPhase: () => 'geo707', allowedCancellations: cancellations });
   runtime.watch(page);
   // 与既有真实上传验收一致：只在真正收到204后接受Chromium空响应结束事件，仍核验文件摘要与VERIFIED。

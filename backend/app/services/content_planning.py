@@ -35,9 +35,12 @@ from app.schemas.configuration import (
     QueryTopicUpdate,
 )
 from app.schemas.content import ContentBriefInput, ContentTaskCreate, ContentTaskTarget
-from app.services.platform_configuration import lock_active_platform, lock_platform_prompt_bindings
+from app.services.platform_configuration import lock_active_platform
 from app.services.platform_logo_files import lock_platform_logo_change
-from app.services.prompt_version_queries import latest_published_prompt_version
+from app.services.prompt_version_queries import (
+    latest_published_prompt_version,
+    lock_platform_prompt_bindings,
+)
 
 _QUERY_TOPIC_BLOCKERS = (
     ("CONTENT_TASK", "内容任务"),

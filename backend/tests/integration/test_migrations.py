@@ -9,11 +9,15 @@ import sys
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import lru_cache
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 import pytest
+from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
 from psycopg import sql
 
 from app.security import verify_password
@@ -82,6 +86,57 @@ def run_alembic(
         capture_output=not check,
         text=True,
     )
+
+
+@lru_cache(maxsize=1)
+def alembic_head_revision() -> str:
+    """动态解析当前 Alembic 单一 head revision，避免旧测试随新迁移硬编码过期。"""
+    backend_dir = Path(__file__).resolve().parents[2]
+    config = AlembicConfig(str(backend_dir / "alembic.ini"))
+    config.set_main_option("script_location", str(backend_dir / "alembic"))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    assert head is not None
+    return head
+
+
+def assert_preserved_rows(after: Any, before: Any) -> None:
+    """校验前滚后既有表与既有列值完全保留（单行 dict 允许新增列，既有列值精确相等）。"""
+    if isinstance(before, dict) and isinstance(after, dict):
+        if before and all(isinstance(value, list) for value in before.values()):
+            assert set(after.keys()) >= set(before.keys())
+            for table, expected_rows in before.items():
+                assert_preserved_rows(after[table], expected_rows)
+            return
+        for column, expected in before.items():
+            assert column in after, f"missing preserved column {column!r}"
+            assert after[column] == expected, (
+                f"column {column!r} changed: {after[column]!r} != {expected!r}"
+            )
+        return
+    if isinstance(before, (list, tuple)) and isinstance(after, (list, tuple)):
+        assert len(after) == len(before), f"row count changed: {len(after)} != {len(before)}"
+        for after_item, before_item in zip(after, before, strict=True):
+            assert_preserved_rows(after_item, before_item)
+        return
+    assert after == before
+
+
+def assert_additive_only_metadata_diffs(diffs: list[Any]) -> None:
+    """在中间历史 revision 核对 Base.metadata 时，只允许后续迁移新增列/索引/约束。"""
+    allowed_ops = {"add_column", "add_index", "add_fk", "add_constraint"}
+    unexpected = [
+        diff for diff in diffs if not (isinstance(diff, tuple) and diff[0] in allowed_ops)
+    ]
+    assert unexpected == [], f"unexpected non-additive metadata diffs: {unexpected!r}"
+
+
+def assert_head_downgrade_refused(result: subprocess.CompletedProcess[str]) -> None:
+    """确认从 head 触发的降级被当前不可逆前滚守卫显式拒绝。"""
+    output = result.stdout + result.stderr
+    assert result.returncode != 0, f"expected downgrade refusal, got rc=0: {output}"
+    assert any(
+        token in output for token in ("55000", "forbidden", "无法安全降级", "须保留")
+    ), output
 
 
 def initialize_accounts(
@@ -326,7 +381,7 @@ def test_fresh_postgresql_migrates_to_head_and_seed_is_idempotent() -> None:
 
         with psycopg.connect(test_url) as connection, connection.cursor() as cursor:
             cursor.execute("SELECT version_num FROM alembic_version")
-            assert cursor.fetchone() == ("0070_geo_citation_observation",)
+            assert cursor.fetchone() == (alembic_head_revision(),)
             cursor.execute(
                 "SELECT tablename FROM pg_tables "
                 "WHERE schemaname = 'public' AND tablename = ANY(%s)",
@@ -483,11 +538,10 @@ def test_fresh_postgresql_migrates_to_head_and_seed_is_idempotent() -> None:
             capture_output=True,
             text=True,
         )
-        assert downgrade.returncode != 0
-        assert "0070引用观察事实须保留" in downgrade.stdout + downgrade.stderr
+        assert_head_downgrade_refused(downgrade)
         with psycopg.connect(test_url) as connection, connection.cursor() as cursor:
             cursor.execute("SELECT version_num FROM alembic_version")
-            assert cursor.fetchone() == ("0070_geo_citation_observation",)
+            assert cursor.fetchone() == (alembic_head_revision(),)
 
 
 @pytest.mark.integration

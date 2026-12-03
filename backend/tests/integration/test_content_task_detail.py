@@ -460,4 +460,4 @@ def test_content_task_detail_uses_pointer_stable_sources_and_fixed_query_count(
         assert response.status_code == 200
         assert captured["isolation"] == "repeatable read"
         assert missing.status_code == 404
-        assert viewer_response.status_code == 200
+        assert viewer_response.status_code == 403

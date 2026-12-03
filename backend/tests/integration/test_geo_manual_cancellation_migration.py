@@ -20,6 +20,7 @@ from tests.integration.geo_plans_support import (
 from tests.integration.geo_plans_support import (
     questions_engine as questions_engine,
 )
+from tests.integration.test_migrations import alembic_head_revision
 
 pytestmark = pytest.mark.integration
 
@@ -48,5 +49,5 @@ def test_metadata_and_unsafe_downgrade(plans_api):
         assert caught.value.orig.sqlstate == "55000"
         assert (
             conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0070_geo_citation_observation"
+            == alembic_head_revision()
         )

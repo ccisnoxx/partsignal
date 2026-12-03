@@ -249,6 +249,7 @@ def test_0074_assignments_sla_freeze_triggers_handoff_and_inbox(
                 request_id="req-2d-submit-handoff",
                 action="submit-review",
                 next_assignee_id=owner.id,
+                acknowledge_warnings=True,
             )
             assert submitted.status == "PENDING_REVIEW"
             after_submit = get_work_assignment(

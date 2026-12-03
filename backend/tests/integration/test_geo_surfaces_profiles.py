@@ -24,7 +24,11 @@ from app.models.identity import User
 from app.schemas.geo_surfaces import GeoCollectionProfileOut, GeoEngineSurfaceOut
 from app.services.identity import delete_user, users_out
 from tests.integration.test_geo_catalog import insert_row
-from tests.integration.test_migrations import run_alembic, temporary_database
+from tests.integration.test_migrations import (
+    assert_additive_only_metadata_diffs,
+    run_alembic,
+    temporary_database,
+)
 from tests.unit.test_geo_surface_contract import capabilities, profile_payload, surface_payload
 
 pytestmark = pytest.mark.integration
@@ -214,7 +218,7 @@ def test_old_head_forward_preserves_rows_metadata_and_downgrade_stops(
                     ),
                 },
             )
-            assert compare_metadata(context, Base.metadata) == []
+            assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))
     finally:
         engine.dispose()
     import subprocess

@@ -21,6 +21,7 @@ from tests.integration.geo_plans_support import PREFIX
 from tests.integration.geo_plans_support import plans_api as plans_api
 from tests.integration.geo_plans_support import questions_api as questions_api
 from tests.integration.geo_plans_support import questions_engine as questions_engine
+from tests.integration.test_migrations import alembic_head_revision
 from tests.unit.test_geo_run_contract import contract as contract
 from tests.unit.test_geo_run_contract import validate
 
@@ -329,7 +330,7 @@ def test_additive_schema_metadata_and_unsafe_downgrade_stops(api):
         assert caught.value.orig.sqlstate == "55000"
         assert (
             conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0070_geo_citation_observation"
+            == alembic_head_revision()
         )
         assert "geo_plan_schedule_windows" in inspect(conn).get_table_names()
 

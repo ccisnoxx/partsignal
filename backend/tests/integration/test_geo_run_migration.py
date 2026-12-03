@@ -24,6 +24,7 @@ from tests.integration.geo_runs_support import (
     run_database,
 )
 from tests.integration.test_geo_monitoring_plans import existing_rows, insert_plan
+from tests.integration.test_migrations import assert_additive_only_metadata_diffs
 from tests.unit.test_geo_run_contract import plan_snapshot
 
 pytestmark = pytest.mark.integration
@@ -75,7 +76,7 @@ def test_forward_preserves_nonempty_old_geo_and_matches_metadata(run_database: R
                     ),
                 },
             )
-            assert compare_metadata(context, Base.metadata) == []
+            assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))
     finally:
         engine.dispose()
     result = subprocess.run(

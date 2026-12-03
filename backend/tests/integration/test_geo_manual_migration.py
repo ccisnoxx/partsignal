@@ -13,7 +13,12 @@ from app.db import Base
 from tests.integration.geo_answers_support import AnswerDatabase, collect, new_run, snapshot
 from tests.integration.geo_runs_support import plan_database as plan_database
 from tests.integration.geo_runs_support import run_database as run_database
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import (
+    alembic_head_revision,
+    assert_head_downgrade_refused,
+    assert_preserved_rows,
+    run_alembic,
+)
 
 pytestmark = pytest.mark.integration
 __all__ = ["plan_database", "run_database"]
@@ -80,18 +85,15 @@ def test_0051_preserves_nonempty_0050_evidence_and_safe_stop(run_database):
         capture_output=True,
         text=True,
     )
-    assert (
-        stopped.returncode != 0
-        and "0066 管理员评估回执须保留" in stopped.stdout + stopped.stderr
-    )
+    assert_head_downgrade_refused(stopped)
     with psycopg.connect(db.url) as conn:
         assert (
             conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "0066_geo_manual_evaluation"
+            == alembic_head_revision()
         )
-        assert (
+        assert_preserved_rows(
             conn.execute(
                 "SELECT to_jsonb(a) FROM geo_answer_snapshots a WHERE id=%s", (answer,)
-            ).fetchone()[0]
-            == before
+            ).fetchone()[0],
+            before,
         )

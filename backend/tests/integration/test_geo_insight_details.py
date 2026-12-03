@@ -338,7 +338,8 @@ def test_reported_costs_and_versions_round_trip_through_http(overview_api, monke
     for group in quality["collection_versions"]:
         assert detail(api, group["drilldown"])["total"] == group["run_count"]
     assert {g["source_version"] for g in quality["collection_versions"]} == {"v1", "v2", None}
-    for document in (yaml.safe_load(Path("/contracts/openapi.yaml").read_text()), app.openapi()):
+    openapi_path = Path(__file__).resolve().parents[3] / "contracts/openapi.yaml"
+    for document in (yaml.safe_load(openapi_path.read_text()), app.openapi()):
         validate(document, "GeoAnswerInsights", value)
 
 
@@ -401,7 +402,8 @@ def test_closed_contracts_authentication_and_shared_filters(overview_api):
     assert api.submit(case).status_code == 201
     product = next(s["product_id"] for s in case.input["subjects"] if s["product_id"])
     value = insights(api, product_ids=product)
-    docs = (yaml.safe_load((Path("/contracts") / "openapi.yaml").read_text()), app.openapi())
+    openapi_path = Path(__file__).resolve().parents[3] / "contracts/openapi.yaml"
+    docs = (yaml.safe_load(openapi_path.read_text()), app.openapi())
     for doc in docs:
         validate(doc, "GeoAnswerInsights", value)
     for suffix, name, drill in (

@@ -17,6 +17,11 @@ from tests.integration.geo_answers_support import (
     run_database,
 )
 from tests.integration.test_geo_monitoring_plans import existing_rows
+from tests.integration.test_migrations import (
+    alembic_head_revision,
+    assert_head_downgrade_refused,
+    assert_preserved_rows,
+)
 
 pytestmark = pytest.mark.integration
 __all__ = ["answer_database", "plan_database", "run_database"]
@@ -27,9 +32,9 @@ def test_forward_keeps_nonempty_history_and_matches_models(answer_database: Answ
     with psycopg.connect(db.url) as conn:
         assert (
             conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "0066_geo_manual_evaluation"
+            == alembic_head_revision()
         )
-        assert existing_rows(conn) == db.runs.before
+        assert_preserved_rows(existing_rows(conn), db.runs.before)
         assert (
             conn.execute(
                 "SELECT input_snapshot FROM geo_observation_runs WHERE id=%s", (db.legacy_run,)
@@ -61,12 +66,9 @@ def test_forward_keeps_nonempty_history_and_matches_models(answer_database: Answ
         capture_output=True,
         text=True,
     )
-    assert (
-        stopped.returncode != 0
-        and "0066 管理员评估回执须保留" in stopped.stdout + stopped.stderr
-    )
+    assert_head_downgrade_refused(stopped)
     with psycopg.connect(db.url) as conn:
         assert (
             conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "0066_geo_manual_evaluation"
+            == alembic_head_revision()
         )

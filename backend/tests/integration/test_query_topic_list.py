@@ -109,6 +109,7 @@ def test_query_topic_list_is_server_filtered_paged_and_reference_authoritative()
             assert filtered.items[0].primary_task == "USE_FOR_OBSERVATION"
             assert filtered.items[0].available_actions == ["UPDATE"]
             assert filtered.items[0].references.model_dump() == {
+                "campaign_count": 0,
                 "content_task_count": 1,
                 "geo_optimization_count": 1,
                 "observation_count": 1,
@@ -213,4 +214,6 @@ def test_query_topic_create_update_audit_and_revision_conflict() -> None:
                 )
             )
             assert audit is not None
-            assert audit.details == {"facts": {"revision": updated.revision}}
+            assert audit.details == {
+                "facts": {"revision": updated.revision, "is_active": True}
+            }

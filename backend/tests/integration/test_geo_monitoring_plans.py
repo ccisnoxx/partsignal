@@ -20,7 +20,11 @@ from sqlalchemy import create_engine
 
 from app.db import Base
 from tests.integration.test_geo_catalog import insert_row
-from tests.integration.test_migrations import run_alembic, temporary_database
+from tests.integration.test_migrations import (
+    assert_additive_only_metadata_diffs,
+    run_alembic,
+    temporary_database,
+)
 from tests.unit.test_geo_surface_contract import capabilities
 
 pytestmark = pytest.mark.integration
@@ -238,7 +242,7 @@ def test_forward_preserves_existing_data_and_metadata(plan_database: PlanDatabas
                     ),
                 },
             )
-            assert compare_metadata(context, Base.metadata) == []
+            assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))
     finally:
         engine.dispose()
     result = subprocess.run(

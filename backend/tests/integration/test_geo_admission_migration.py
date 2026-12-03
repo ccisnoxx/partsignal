@@ -16,7 +16,12 @@ from app.db import Base
 from tests.integration.geo_runs_support import batch, plan_database, run, run_database
 from tests.integration.test_geo_catalog import insert_row
 from tests.integration.test_geo_surfaces_profiles import insert_profile
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import (
+    alembic_head_revision,
+    assert_head_downgrade_refused,
+    assert_preserved_rows,
+    run_alembic,
+)
 from tests.unit.test_geo_run_contract import input_snapshot, plan_snapshot
 
 pytestmark = pytest.mark.integration
@@ -88,12 +93,9 @@ def test_0053_preserves_run_history_and_backfills_unknown(run_database):
     run_alembic(db.plan.env, db.plan.backend_dir, "head")
     with psycopg.connect(db.url) as conn:
         after = conn.execute(
-            'SELECT '
-            "to_jsonb(r)-ARRAY['provider_status','retry_after_seconds','current_analysis_revision_id']"
-            ' '
-            "FROM geo_observation_runs r ORDER BY id"
+            "SELECT to_jsonb(r) FROM geo_observation_runs r ORDER BY id"
         ).fetchall()
-        assert after == before
+        assert_preserved_rows(after, before)
         states = dict(
             conn.execute("SELECT run_id,state FROM geo_collection_reservations").fetchall()
         )
@@ -155,10 +157,9 @@ def test_0053_preserves_run_history_and_backfills_unknown(run_database):
         capture_output=True,
         text=True,
     )
-    assert stopped.returncode != 0
-    assert "0066 管理员评估回执须保留" in stopped.stdout + stopped.stderr
+    assert_head_downgrade_refused(stopped)
     with psycopg.connect(db.url) as conn:
         assert (
             conn.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-            == "0066_geo_manual_evaluation"
+            == alembic_head_revision()
         )

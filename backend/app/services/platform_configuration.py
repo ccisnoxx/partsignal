@@ -63,7 +63,7 @@ from app.services.projections import (
 )
 from app.services.prompt_version_queries import (
     latest_published_prompt_version,
-    lock_platform_prompt_bindings_shared,
+    lock_platform_prompt_bindings,
 )
 from app.services.prompt_versioning import (
     create_initial_published_version,
@@ -71,7 +71,6 @@ from app.services.prompt_versioning import (
 )
 
 HUMANIZATION_PROMPT_SINGLETON_ID = 1
-lock_platform_prompt_bindings = lock_platform_prompt_bindings_shared
 
 
 def _platform_prompt_name_conflict() -> AppError:

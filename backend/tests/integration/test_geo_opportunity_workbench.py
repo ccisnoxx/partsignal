@@ -109,7 +109,9 @@ def test_historical_evidence_and_linked_evaluation_survive_new_review_and_reanal
 
     import yaml
 
-    contract = yaml.safe_load(Path("/contracts/openapi.yaml").read_text())
+    contract = yaml.safe_load(
+        (Path(__file__).resolve().parents[3] / "contracts/openapi.yaml").read_text()
+    )
     validate(contract, "GeoOpportunityDetail", second)
     # 明确的来源空页仍报告真实total，不能伪造不存在的答案。
     page = detail(api, identity, source_page=99, source_page_size=10)["sources"]

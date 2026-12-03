@@ -35,6 +35,7 @@ from tests.integration.geo_opportunity_schedule_support import (
 from tests.integration.geo_opportunity_schedule_support import (
     run_database as run_database,
 )
+from tests.integration.test_migrations import alembic_head_revision
 
 pytestmark = pytest.mark.integration
 
@@ -63,5 +64,5 @@ def test_additive_tables_match_metadata_and_downgrade_preserves_history(api):
         assert caught.value.orig.sqlstate == "55000"
         assert (
             conn.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0070_geo_citation_observation"
+            == alembic_head_revision()
         )

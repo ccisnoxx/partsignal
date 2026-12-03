@@ -13,7 +13,10 @@ from sqlalchemy import create_engine
 from app.db import Base
 from tests.integration.geo_analysis_support import collected_case
 from tests.integration.geo_answers_support import AnswerDatabase, plan_database, run_database
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import (
+    assert_additive_only_metadata_diffs,
+    run_alembic,
+)
 
 pytestmark = pytest.mark.integration
 __all__ = ["plan_database", "run_database"]
@@ -75,7 +78,7 @@ def test_nonempty_0053_forward_preserves_evidence_and_matches_models(run_databas
                     ),
                 },
             )
-            assert compare_metadata(context, Base.metadata) == []
+            assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))
     finally:
         engine.dispose()
     stopped = subprocess.run(

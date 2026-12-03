@@ -28,10 +28,8 @@ from app.services.product_facts import db_utc_now
 from app.services.prompt_version_queries import (
     get_platform_prompt_binding,
     latest_published_prompt_version,
+    lock_platform_prompt_bindings,
     project_prompt_versions,
-)
-from app.services.prompt_version_queries import (
-    lock_platform_prompt_bindings_shared as lock_platform_prompt_bindings,
 )
 
 

@@ -26,13 +26,17 @@ from app.models.geo_analysis import GeoAnalysisRevision
 from app.models.geo_answers import GeoAnswerSnapshot
 from app.models.geo_files import FileRecord
 from app.models.geo_manual_collection import GeoManualPhase2Command, GeoManualSubmission
+from app.models.geo_prompt_variants import GeoPromptVariant
 from app.models.geo_runs import GeoObservationRun
+from app.models.identity import User
 from app.schemas.geo_answers import GeoRawPayloadSummary
+from app.schemas.geo_daily_checklist import GeoDirectManualObservationCreate
+from app.schemas.geo_runs import GeoRunEntryKind
 from app.services import geo_analysis_dispatch as dispatch_service
 from app.services import geo_analysis_runs as worker_runs
 from app.services import geo_answer_files, geo_reanalysis
+from app.services.geo_direct_observation import create_direct_manual_observation
 from tests.integration.test_geo_manual_submit_phase2_recovery import (
-    _login_and_create_prompt,
     _seed_manual_fixture,
 )
 from tests.integration.test_geo_manual_worker_isolation import _create_direct_run
@@ -129,17 +133,38 @@ def test_closing_p1_legacy_failed_and_expired_analyzing_and_manual_review_reconc
                     text("UPDATE users SET account_type = 'ADMIN' WHERE id = :uid"),
                     {"uid": actor_id},
                 )
-                db.commit()
-            with TestClient(app) as client:
-                headers, pv_id = _login_and_create_prompt(client, ids["topic_id"])
-                legacy_run_id = _create_direct_run(
-                    client,
-                    headers=headers,
-                    pv_id=pv_id,
-                    ids=ids,
-                    key="closing-legacy-failed-1",
-                    source="存量失败回归",
+                pv = GeoPromptVariant(
+                    query_topic_id=UUID(ids["topic_id"]),
+                    prompt_text="低功耗运放推荐哪些品牌?",
+                    mention_mode="UNBRANDED",
+                    prompt_category="NATURAL_DEMAND",
+                    language_code="zh-cn",
+                    region_code="CN",
+                    priority="CORE",
+                    is_active=True,
+                    revision=0,
+                    created_by=actor_id,
                 )
+                db.add(pv)
+                db.commit()
+                pv_id = str(pv.id)
+            with local_session() as db:
+                admin = db.get(User, actor_id)
+                assert admin is not None
+                created = create_direct_manual_observation(
+                    db,
+                    payload=GeoDirectManualObservationCreate(
+                        entry_kind=GeoRunEntryKind.BACKFILL,
+                        prompt_variant_id=UUID(pv_id),
+                        collection_profile_id=UUID(ids["profile_id"]),
+                        subject_ids=[UUID(ids["brand_id"])],
+                        backfill_source="存量失败回归",
+                    ),
+                    actor=admin,
+                    request_id="req-closing-legacy-failed-1",
+                )
+                legacy_run_id = str(created.run_id)
+            with TestClient(app) as client:
                 # 在 0083 上构造存量 FAILED 人工 Run（无 current_analysis_revision_id）
                 with local_session() as db:
                     run_uuid = UUID(legacy_run_id)
@@ -203,9 +228,15 @@ def test_closing_p1_legacy_failed_and_expired_analyzing_and_manual_review_reconc
                     )
                     db.commit()
 
-                # 真实从 0083 升至 0084 并校验存量 FAILED 自动回填为 SUPERSEDED
+                # 真实从 0083 升至 head（含 0084/0085/0087）并校验存量 FAILED 自动回填为 SUPERSEDED
                 up = _run_alembic(url, "upgrade", "head")
                 assert up.returncode == 0, up.stderr
+                login = client.post(
+                    "/api/v1/auth/login",
+                    json={"username": "ops_p1_recovery", "password": "OpsPass12345!"},
+                )
+                assert login.status_code == 200, login.text
+                headers = {"X-CSRF-Token": login.json()["csrf_token"]}
                 with local_session() as db:
                     cmd = db.get(GeoManualPhase2Command, "1" * 64)
                     assert cmd is not None

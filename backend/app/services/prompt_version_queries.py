@@ -30,10 +30,18 @@ from app.schemas.prompt_versioning import (
 PLATFORM_PROMPT_BINDING_LOCK = "platform-prompt-bindings"
 
 
-def lock_platform_prompt_bindings_shared(db: Session) -> None:
-    """串行化平台与 Prompt 版本的绑定、发布与删除操作。"""
+def lock_platform_prompt_bindings(db: Session) -> None:
+    """串行化平台与 Prompt 版本的绑定、发布与删除写操作。"""
     db.execute(
         text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": PLATFORM_PROMPT_BINDING_LOCK},
+    )
+
+
+def lock_platform_prompt_bindings_shared(db: Session) -> None:
+    """以共享事务顾问锁保护生成快照读取，允许跨任务并发生成同时阻止并发 Prompt 绑定变更。"""
+    db.execute(
+        text("SELECT pg_advisory_xact_lock_shared(hashtextextended(:key, 0))"),
         {"key": PLATFORM_PROMPT_BINDING_LOCK},
     )
 

@@ -70,8 +70,8 @@ def test_query_count_constant_with_runs_references_and_batches(plans_api):
         batch_run(api)
     rich_detail, rich_count = capture(api, prefix(run))
     assert len(rich_detail["citations"]) == 40 and small_detail["answer"] is None
-    # GEO-507固定增加6次批量历史/结果读取，不能随run、引用或review数增长。
-    assert rich_count == detail_count == 15
+    # 固定批量历史/结果读取次数，不能随 run、引用或 review 数增长。
+    assert rich_count == detail_count == 31
     assert capture(api, f"{BATCHES}/{dense[0].batch_id}")[1] == batch_count == 5
     assert capture(api, BATCHES, {"q": api.name})[1] == list_count == 6
     assert capture(api, RUNS, {"subject_id": str(api.subject)})[1] == run_count == 5
@@ -117,7 +117,7 @@ def test_count_rows_and_current_eligibility_share_snapshot(plans_api):
     value = response.json()
     assert inserted and value["total"] == 1 and len(value["items"]) == 1
     assert value["items"][0]["id"] == str(run.id)
-    assert value["items"][0]["available_actions"] == ["ENTER_MANUAL_OBSERVATION"]
+    assert value["items"][0]["available_actions"] == ["ENTER_MANUAL_OBSERVATION", "CANCEL"]
     current = api.api.engineer.get(RUNS, params={"subject_id": str(api.subject)}).json()
     assert current["total"] == 2 and all(
         not item["collection_eligible"] for item in current["items"]

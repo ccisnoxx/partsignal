@@ -17,6 +17,7 @@ from app.db import Base
 from app.models.geo_files import FileRecord
 from app.schemas.geo_manual_collection import GeoManualObservationDraft
 from app.services import file_records, geo_retention
+from app.services.geo_manual_collection import canonical_draft
 from app.services.storage import StorageUnavailable
 from tests.integration.geo_answers_support import (
     AnswerDatabase,
@@ -27,7 +28,11 @@ from tests.integration.geo_answers_support import (
     run_database,
     snapshot,
 )
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import (
+    alembic_head_revision,
+    assert_preserved_rows,
+    run_alembic,
+)
 
 __all__ = ["plan_database", "run_database"]
 pytestmark = pytest.mark.integration
@@ -43,14 +48,16 @@ def retention_database(run_database):
         answer = snapshot(conn, value, retained)
         collect(conn, retained)
         before = conn.execute(
-            "SELECT * FROM geo_answer_snapshots WHERE id=%s", (answer,)
+            "SELECT to_jsonb(a) FROM geo_answer_snapshots a WHERE id=%s", (answer,)
         ).fetchone()
     run_alembic(db.plan.env, db.plan.backend_dir, "head")
     with psycopg.connect(db.url) as conn:
-        after = conn.execute("SELECT * FROM geo_answer_snapshots WHERE id=%s", (answer,)).fetchone()
-        assert after == before
+        after = conn.execute(
+            "SELECT to_jsonb(a) FROM geo_answer_snapshots a WHERE id=%s", (answer,)
+        ).fetchone()
+        assert_preserved_rows(after, before)
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == (
-            "0070_geo_citation_observation",
+            alembic_head_revision(),
         )
     yield value
 
@@ -104,9 +111,11 @@ def record(db, *, age=200, raw=False, **values):
 def draft(db, *, age=30, terminal=True, screenshot=None):
     with psycopg.connect(db.url) as conn:
         run = new_run(conn, db)
-        data = GeoManualObservationDraft(
-            answer_text="未提交的临时虚构内容", screenshot_file_id=screenshot
-        ).model_dump(mode="json")
+        data = canonical_draft(
+            GeoManualObservationDraft(
+                answer_text="未提交的临时虚构内容", screenshot_file_id=screenshot
+            )
+        )
         conn.execute(
             "INSERT INTO geo_manual_drafts(run_id,draft_revision,draft,updated_by,"
             "screenshot_file_id,updated_at) VALUES (%s,1,%s,%s,%s,%s)",

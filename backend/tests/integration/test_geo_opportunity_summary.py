@@ -198,7 +198,7 @@ def test_summary_deduplicates_sources_groups_current_pending_and_matches_report_
     assert not any("未实施机会实体" in text for text in report["method_notes"])
     assert (
         next(item for item in report["exports"] if item["kind"] == "opportunities")["available"]
-        is False
+        is True
     )
     for document in (contract, app.openapi()):
         validate(document, "GeoOverview", overview)

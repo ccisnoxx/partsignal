@@ -302,7 +302,7 @@ def test_decision_history_is_immutable(comparison_case, operation):
         statement = {
             "UPDATE": "UPDATE geo_opportunity_decisions SET reason_comment='altered' WHERE id=:id",
             "DELETE": "DELETE FROM geo_opportunity_decisions WHERE id=:id",
-            "TRUNCATE": "TRUNCATE geo_opportunity_decisions",
+            "TRUNCATE": "TRUNCATE geo_opportunity_decisions CASCADE",
         }[operation]
         with pytest.raises(DBAPIError) as rejected:
             db.execute(text(statement), {"id": identity})

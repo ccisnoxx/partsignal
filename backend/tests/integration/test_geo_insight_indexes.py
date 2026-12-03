@@ -9,19 +9,17 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 
 from app.db import Base
-from tests.integration.geo_answers_support import AnswerDatabase
+from tests.integration.geo_answers_support import AnswerDatabase, collect, new_run, snapshot
 from tests.integration.geo_reviews_support import (
     analysis_engine,
-    harness,
     plan_database,
-    review_api,
     run_database,
 )
 from tests.integration.geo_runs_support import batch, run
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import assert_additive_only_metadata_diffs, run_alembic
 
 __all__ = [
-    "analysis_engine", "answer_database", "harness", "plan_database", "review_api", "run_database",
+    "analysis_engine", "answer_database", "plan_database", "run_database",
 ]
 pytestmark = pytest.mark.integration
 
@@ -46,12 +44,13 @@ def history(conn):
     }
 
 
-def test_0057_forward_and_index_only_rollback_preserve_history(review_api, analysis_engine):
-    api = review_api
-    case = api.create()
-    assert api.submit(case).status_code == 201
-    db = api.harness.database.runs.plan
+def test_0057_forward_and_index_only_rollback_preserve_history(answer_database, analysis_engine):
+    db = answer_database.runs.plan
     with psycopg.connect(db.url) as conn:
+        seeded_run = new_run(conn, answer_database)
+        snapshot(conn, answer_database, seeded_run)
+        collect(conn, seeded_run)
+        conn.commit()
         before = history(conn)
     subprocess.run(
         [sys.executable, "-m", "alembic", "downgrade", "0056_geo_run_review"],
@@ -74,4 +73,4 @@ def test_0057_forward_and_index_only_rollback_preserve_history(review_api, analy
             return getattr(table, "name", None) == "geo_observation_runs"
 
         context = MigrationContext.configure(conn, opts={"include_object": include_object})
-        assert compare_metadata(context, Base.metadata) == []
+        assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))

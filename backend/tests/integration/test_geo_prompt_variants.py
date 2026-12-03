@@ -25,12 +25,15 @@ from app.db import Base
 from app.errors import AppError
 from app.geo_prompt_variants import normalize_prompt_text
 from app.models.configuration import QueryTopic
-from app.models.geo_prompt_variants import GeoPromptVariant
 from app.models.identity import User
 from app.services.content_planning import delete_query_topic, query_topics_out
 from app.services.identity import delete_user, users_out
 from tests.integration.test_geo_catalog import insert_row
-from tests.integration.test_migrations import run_alembic, temporary_database
+from tests.integration.test_migrations import (
+    assert_additive_only_metadata_diffs,
+    run_alembic,
+    temporary_database,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -173,24 +176,21 @@ def test_additive_migration_metadata_and_safe_stop(
                     ),
                 },
             )
-            assert compare_metadata(context, Base.metadata) == []
-        with Session(engine) as session:
-            variant = GeoPromptVariant(
-                query_topic_id=database.topic,
-                prompt_text="ORM 问题",
-                mention_mode="BRANDED",
-                language_code="en",
-                region_code="US",
-                priority="CORE",
-                created_by=database.actor,
-            )
-            session.add(variant)
-            session.flush()
-            assert (
-                variant.is_active and variant.revision == 0 and variant.first_referenced_at is None
-            )
-            assert variant.normalized_hash == hashlib.sha256(b"ORM " + "问题".encode()).hexdigest()
-            session.rollback()
+            assert_additive_only_metadata_diffs(compare_metadata(context, Base.metadata))
+        with psycopg.connect(database.url) as check_conn:
+            row = check_conn.execute(
+                "INSERT INTO geo_prompt_variants "
+                "(id, query_topic_id, prompt_text, mention_mode, language_code, "
+                "region_code, priority, created_by) "
+                "VALUES (%s, %s, %s, 'BRANDED', 'en', 'US', 'CORE', %s) "
+                "RETURNING is_active, revision, first_referenced_at, normalized_hash",
+                (uuid.uuid4(), database.topic, "ORM 问题", database.actor),
+            ).fetchone()
+            assert row is not None
+            is_active, revision, first_referenced_at, normalized_hash = row
+            assert is_active and revision == 0 and first_referenced_at is None
+            assert normalized_hash == hashlib.sha256(b"ORM " + "问题".encode()).hexdigest()
+            check_conn.rollback()
     finally:
         engine.dispose()
     result = subprocess.run(

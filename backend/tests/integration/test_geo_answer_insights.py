@@ -114,7 +114,9 @@ def test_empty_contract_auth_closed_queries_and_legacy_operation_preserved(overv
         == value["question_coverage"]
         == []
     )
-    contract = yaml.safe_load((Path("/contracts") / "openapi.yaml").read_text())
+    contract = yaml.safe_load(
+        (Path(__file__).resolve().parents[3] / "contracts/openapi.yaml").read_text()
+    )
     for document in (contract, app.openapi()):
         validate(document, "GeoAnswerInsights", value)
         assert document["paths"]["/api/v1/geo-insights"]["get"]["operationId"] == "getGeoInsights"

@@ -20,7 +20,7 @@ from tests.integration.geo_runs_support import RunDatabase, batch, run
 from tests.integration.geo_runs_support import plan_database as plan_database
 from tests.integration.geo_runs_support import run_database as run_database
 from tests.integration.test_geo_monitoring_plans import existing_rows
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import assert_preserved_rows, run_alembic
 from tests.unit.test_geo_surface_contract import contract as contract
 from tests.unit.test_geo_surface_contract import validate
 
@@ -39,13 +39,13 @@ def test_forward_preserves_v1_nonempty_history_and_rule_metadata(run_database: R
         legacy_before = existing_rows(conn)
     run_alembic(db.plan.env, db.plan.backend_dir, "head")
     with psycopg.connect(db.url) as conn:
-        assert (
-            conn.execute("SELECT to_jsonb(b) FROM geo_observation_batches b").fetchall() == before
+        assert_preserved_rows(
+            conn.execute("SELECT to_jsonb(b) FROM geo_observation_batches b").fetchall(), before
         )
-        assert (
-            conn.execute("SELECT to_jsonb(r) FROM geo_observation_runs r").fetchall() == runs_before
+        assert_preserved_rows(
+            conn.execute("SELECT to_jsonb(r) FROM geo_observation_runs r").fetchall(), runs_before
         )
-        assert existing_rows(conn) == legacy_before
+        assert_preserved_rows(existing_rows(conn), legacy_before)
         snapshot = conn.execute(
             "SELECT rule_snapshot FROM geo_observation_batches WHERE id=%s", (identity,)
         ).fetchone()[0]

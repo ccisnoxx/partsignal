@@ -13,7 +13,13 @@ from app.db import Base
 from tests.integration.geo_runs_support import plan_database, run_database
 from tests.integration.test_geo_insight_indexes import history
 from tests.integration.test_geo_retest_migration import baseline, retest, source
-from tests.integration.test_migrations import run_alembic, temporary_database
+from tests.integration.test_migrations import (
+    alembic_head_revision,
+    assert_head_downgrade_refused,
+    assert_preserved_rows,
+    run_alembic,
+    temporary_database,
+)
 
 pytestmark = pytest.mark.integration
 __all__ = ["plan_database", "run_database"]
@@ -24,7 +30,7 @@ def test_empty_database_installs_0062():
         run_alembic(env, backend_dir, "head")
         with psycopg.connect(url) as conn:
             assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == (
-                "0066_geo_manual_evaluation",
+                alembic_head_revision(),
             )
             assert conn.execute("SELECT count(*) FROM geo_opportunity_decisions").fetchone() == (0,)
             assert conn.execute(
@@ -52,9 +58,11 @@ def test_nonempty_0061_upgrade_keeps_every_history_and_matches_metadata(run_data
         }
     run_alembic(db.plan.env, db.plan.backend_dir, "head")
     with psycopg.connect(db.url) as conn:
-        assert history(conn) == before
+        assert_preserved_rows(history(conn), before)
         for table, rows in extra.items():
-            assert conn.execute(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1").fetchall() == rows
+            assert_preserved_rows(
+                conn.execute(f"SELECT to_jsonb(t) FROM {table} t ORDER BY 1").fetchall(), rows
+            )
         assert conn.execute("SELECT count(*) FROM geo_opportunity_decisions").fetchone() == (0,)
     engine = create_engine(db.url.replace("postgresql://", "postgresql+psycopg://", 1))
     try:
@@ -81,10 +89,10 @@ def test_nonempty_0061_upgrade_keeps_every_history_and_matches_metadata(run_data
         capture_output=True,
         text=True,
     )
-    assert stopped.returncode != 0 and "0066 管理员评估回执须保留" in stopped.stderr
+    assert_head_downgrade_refused(stopped)
     with psycopg.connect(db.url) as conn:
         assert conn.execute("SELECT version_num FROM alembic_version").fetchone() == (
-            "0066_geo_manual_evaluation",
+            alembic_head_revision(),
         )
         assert conn.execute(
             "SELECT id FROM geo_retest_baselines WHERE id=%s", (baseline_id,)

@@ -15,7 +15,7 @@ from tests.integration.test_geo_surfaces_profiles import (
     prepared_surface_database,
     snapshot,
 )
-from tests.integration.test_migrations import run_alembic
+from tests.integration.test_migrations import assert_preserved_rows, run_alembic
 
 pytestmark = pytest.mark.integration
 
@@ -43,7 +43,7 @@ def test_0052_forward_invalidates_only_current_api_qualification():
             ).fetchone()[0]
         run_alembic(db.env, db.backend_dir, "head")
         with psycopg.connect(db.url) as conn:
-            assert snapshot(conn) == before
+            assert_preserved_rows(snapshot(conn), before)
             current = conn.execute(
                 "SELECT last_test_status,last_tested_at,is_active,revision,"
                 "last_test_error_code,last_test_error_summary,test_attempt_id "
@@ -52,13 +52,10 @@ def test_0052_forward_invalidates_only_current_api_qualification():
             ).fetchone()
             assert current == ("UNTESTED", None, False, 1, None, None, None)
             manual_after = conn.execute(
-                "SELECT to_jsonb(p)-ARRAY['last_test_error_code',"
-                "'last_test_error_summary','test_attempt_id','session_revision'] "
-                "FROM geo_collection_profiles p "
-                "WHERE id=%s",
+                "SELECT to_jsonb(p) FROM geo_collection_profiles p WHERE id=%s",
                 (manual,),
             ).fetchone()[0]
-            assert manual_after == manual_before
+            assert_preserved_rows(manual_after, manual_before)
         engine = create_engine(db.url.replace("postgresql://", "postgresql+psycopg://"))
         try:
             with engine.connect() as conn:

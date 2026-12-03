@@ -24,6 +24,7 @@ from tests.integration.test_geo_manual_opportunity_evaluation import (
     review_api,
     run_database,
 )
+from tests.integration.test_migrations import assert_head_downgrade_refused
 
 pytestmark = pytest.mark.integration
 __all__ = [
@@ -80,5 +81,5 @@ def test_receipt_migration_metadata_database_uniqueness_and_immutable_history(ap
         capture_output=True,
         text=True,
     )
-    assert result.returncode != 0 and "0069人工取消历史须保留" in result.stderr
+    assert_head_downgrade_refused(result)
     assert post(api, payload(api)).status_code == 200

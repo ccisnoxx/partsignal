@@ -698,6 +698,7 @@ test('Auth 真实栈完成 login → forced change → admin 403 → logout', as
     await expect(page).toHaveURL('/');
     phase.current = 'workbench';
     await expect(page.getByRole('heading', { level: 1, name: '今日工作' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
     phase.current = 'navigate-to-system-users';
     await page.goto('/system/users');
     const forbidden = page.getByRole('heading', { name: '无权访问系统管理' });
@@ -714,6 +715,7 @@ test('Auth 真实栈完成 login → forced change → admin 403 → logout', as
     const workbenchResponse = await workbenchResponsePromise;
     expect(workbenchResponse.status(), 'Workbench 聚合请求必须成功').toBe(200);
     await expect(page.getByRole('heading', { level: 2, name: '需要处理' })).toBeVisible();
+    await page.waitForLoadState('networkidle');
 
     const authCookies = await context.cookies(apiBaseUrl);
     const oldSessionCookie = authCookies.find((cookie) => cookie.name === 'partsignal_session');

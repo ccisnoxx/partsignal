@@ -113,10 +113,10 @@ export function DailyChecklistCapture({
   }
 
   const previewMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (snapshot: { answerText: string; parsedUrls: string[] }) => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
-      const snapshotAnswer = answerText;
-      const snapshotUrls = parsedUrls;
+      const snapshotAnswer = snapshot.answerText;
+      const snapshotUrls = snapshot.parsedUrls;
       const data = await previewManualObservation(
         item.run_id,
         {
@@ -144,27 +144,50 @@ export function DailyChecklistCapture({
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : '规则预判失败'),
   });
 
+  type SubmitSnapshot = {
+    actualPrompt: string;
+    answerText: string;
+    citStatus: 'COMPLETE' | 'NONE' | 'PARTIAL' | 'UNKNOWN';
+    citationDecisions: Record<string, CitationDecisionDraft>;
+    collectedAt: string;
+    comment: string;
+    effectiveConfirmAll: boolean;
+    idempotencyKey: string;
+    isPreviewFresh: boolean;
+    missingReason: string;
+    parsedUrls: string[];
+    preview: ManualPreviewOut | null;
+    screenshotBusy: boolean;
+    screenshotFileId: string | null;
+    subjectDecisions: Record<string, SubjectDecisionDraft>;
+    webSearch: 'UNKNOWN' | 'YES' | 'NO';
+  };
+
+  // 通过 mutate(snapshot) 传入点击当次渲染的状态快照，避免 TanStack Query useMutation
+  // 在被动 useEffect 刷新 observer options 前读到上一帧的 screenshotBusy/screenshotFileId。
   const submitMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (snapshot: SubmitSnapshot) => {
       if (!csrfToken) throw new Error('缺少 CSRF 令牌');
-      if (!answerText.trim()) throw new Error('请粘贴模型回答原文');
-      if (screenshotBusy) throw new Error('截图正在上传或存在未解决的替换失败，请先完成校验或放弃替换');
-      if (item.require_screenshot && !screenshotFileId) {
+      if (!snapshot.answerText.trim()) throw new Error('请粘贴模型回答原文');
+      if (snapshot.screenshotBusy) {
+        throw new Error('截图正在上传或存在未解决的替换失败，请先完成校验或放弃替换');
+      }
+      if (item.require_screenshot && !snapshot.screenshotFileId) {
         throw new Error('当前采集配置要求上传截图证据，请先上传或粘贴截图');
       }
-      const finalUrls = parsedUrls;
+      const finalUrls = snapshot.parsedUrls;
       const effectiveCitStatus =
-        finalUrls.length > 0 && citStatus === 'NONE' ? 'COMPLETE' : citStatus;
+        finalUrls.length > 0 && snapshot.citStatus === 'NONE' ? 'COMPLETE' : snapshot.citStatus;
       const needReason = effectiveCitStatus === 'PARTIAL' || effectiveCitStatus === 'UNKNOWN';
-      if (needReason && !missingReason.trim()) {
+      if (needReason && !snapshot.missingReason.trim()) {
         throw new Error('部分可见或未检查引用必须填写原因说明');
       }
-      const isoCollected = parseBusinessDateTimeLocalToIso(collectedAt);
+      const isoCollected = parseBusinessDateTimeLocalToIso(snapshot.collectedAt);
 
       const inlineSubjectDecisions: components['schemas']['GeoManualInlineSubjectDecision'][] =
-        isPreviewFresh && preview
-          ? preview.subjects.map((sub) => {
-              const draft = subjectDecisions[sub.subject_id];
+        snapshot.isPreviewFresh && snapshot.preview
+          ? snapshot.preview.subjects.map((sub) => {
+              const draft = snapshot.subjectDecisions[sub.subject_id];
               const parsedRank =
                 draft?.recommendation === 'RECOMMENDED' && draft.rank.trim()
                   ? Number.parseInt(draft.rank.trim(), 10)
@@ -185,12 +208,12 @@ export function DailyChecklistCapture({
           : [];
 
       const inlineCitationDecisions: components['schemas']['GeoManualInlineCitationDecision'][] =
-        isPreviewFresh && preview
-          ? preview.citation_suggestions.flatMap((c) => {
+        snapshot.isPreviewFresh && snapshot.preview
+          ? snapshot.preview.citation_suggestions.flatMap((c) => {
               if (!c.suggested_article_publication_id || c.suggested_link_status !== 'CANDIDATE') {
                 return [];
               }
-              const decision = citationDecisions[c.normalized_url];
+              const decision = snapshot.citationDecisions[c.normalized_url];
               if (decision === 'CONFIRM' || decision === 'REJECT') {
                 return [
                   {
@@ -208,11 +231,12 @@ export function DailyChecklistCapture({
         item.run_id,
         {
           expected_draft_revision: expectedDraftRevision,
-          answer_text: answerText,
+          answer_text: snapshot.answerText,
           answer_format: initialDraft?.draft.answer_format ?? 'TEXT',
-          web_search_observed: webSearch === 'UNKNOWN' ? null : webSearch === 'YES',
+          web_search_observed:
+            snapshot.webSearch === 'UNKNOWN' ? null : snapshot.webSearch === 'YES',
           raw_payload_file_id: initialDraft?.draft.raw_payload_file_id ?? undefined,
-          screenshot_file_id: screenshotFileId,
+          screenshot_file_id: snapshot.screenshotFileId,
           citations: finalUrls.map((original_url, idx) => ({
             original_url,
             position: idx + 1,
@@ -220,18 +244,18 @@ export function DailyChecklistCapture({
           })),
           citation_observation: {
             status: effectiveCitStatus,
-            missing_reason: needReason ? missingReason.trim() : null,
+            missing_reason: needReason ? snapshot.missingReason.trim() : null,
           },
           collected_at: isoCollected,
-          actual_prompt_text: actualPrompt.trim() || null,
+          actual_prompt_text: snapshot.actualPrompt.trim() || null,
           inline_review: {
-            confirm_all: effectiveConfirmAll,
+            confirm_all: snapshot.effectiveConfirmAll,
             subject_decisions: inlineSubjectDecisions,
             citation_decisions: inlineCitationDecisions,
-            comment: comment.trim(),
+            comment: snapshot.comment.trim(),
           },
         },
-        idempotencyKey,
+        snapshot.idempotencyKey,
         csrfToken,
       );
     },
@@ -382,7 +406,7 @@ export function DailyChecklistCapture({
                 </Button>
                 <Button
                   disabled={!answerText.trim() || previewMutation.isPending}
-                  onClick={() => previewMutation.mutate()}
+                  onClick={() => previewMutation.mutate({ answerText, parsedUrls })}
                   size="sm"
                   type="button"
                   variant="outline"
@@ -392,7 +416,26 @@ export function DailyChecklistCapture({
                 </Button>
                 <Button
                   disabled={submitDisabled}
-                  onClick={() => submitMutation.mutate()}
+                  onClick={() =>
+                    submitMutation.mutate({
+                      actualPrompt,
+                      answerText,
+                      citStatus,
+                      citationDecisions,
+                      collectedAt,
+                      comment,
+                      effectiveConfirmAll,
+                      idempotencyKey,
+                      isPreviewFresh,
+                      missingReason,
+                      parsedUrls,
+                      preview,
+                      screenshotBusy,
+                      screenshotFileId,
+                      subjectDecisions,
+                      webSearch,
+                    })
+                  }
                   type="button"
                 >
                   {submitMutation.isPending

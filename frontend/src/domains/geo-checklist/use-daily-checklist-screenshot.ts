@@ -119,15 +119,10 @@ export function useDailyChecklistScreenshot({
     : null;
 
   const inFlight = candidateScreenshot !== null && candidateScreenshot.stage !== 'FAILED';
-  const hasBlockingCandidate = candidateScreenshot !== null;
 
   useEffect(() => {
     csrfTokenRef.current = csrfToken;
   }, [csrfToken]);
-
-  useEffect(() => {
-    onBusyChange?.(hasBlockingCandidate);
-  }, [hasBlockingCandidate, onBusyChange]);
 
   useEffect(() => {
     mountedRef.current = true;

@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -234,7 +235,7 @@ def test_0082_manual_monitoring_workflow_and_citation_links(
                 )
                 assert act.status_code == 200, act.text
 
-                today_str = date.today().isoformat()
+                today_str = datetime.now(ZoneInfo("Asia/Shanghai")).date().isoformat()
                 ens1 = client.post(
                     "/api/v1/geo/daily-checklist/ensure",
                     json={"target_date": today_str},

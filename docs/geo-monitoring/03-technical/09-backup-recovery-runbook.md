@@ -109,7 +109,7 @@ Browser 不属于当前支持的备份恢复流程。核心工具检测到历史
 ```bash
 GEO_RECOVERY_PG_CONTAINER=partsignal-dev-postgres-1 \
 REDIS_URL=redis://127.0.0.1:56379/14 \
-UV_CACHE_DIR=.cache/uv uv run --project backend pytest \
+uv run --project backend pytest \
   backend/tests/unit/test_geo_recovery_boundaries.py \
   backend/tests/integration/test_geo_recovery.py
 ```

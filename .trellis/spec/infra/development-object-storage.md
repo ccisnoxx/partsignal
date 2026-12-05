@@ -54,7 +54,7 @@ docker compose --env-file .env -f deploy/compose.dev.yaml config --quiet
 docker compose --env-file .env -f deploy/compose.dev.yaml up -d --build --wait fake-oss
 docker compose --env-file .env -f deploy/compose.dev.yaml ps fake-oss
 docker compose --env-file .env -f deploy/compose.dev.yaml logs --no-color fake-oss
-UV_CACHE_DIR="$(pwd)/.cache/uv" uv run --project backend pytest backend/tests/unit/test_development_storage.py -q
+uv run --project backend pytest backend/tests/unit/test_development_storage.py -q
 ```
 
 还必须用唯一对象完成一次共享开发真实文件流，并断言 PUT 204、HEAD/complete 成功、浏览器 GET 200 且字节一致。只清理本次对象和关联记录；检查日志无 `uv run`、PyPI 或依赖同步，并确认 API、PostgreSQL、Redis、Worker、Scheduler 和前端未回归。

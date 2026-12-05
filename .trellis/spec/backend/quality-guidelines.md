@@ -46,8 +46,8 @@ Questions to answer:
 - 修改 TestClient 相关依赖后必须更新 `backend/uv.lock`，重建 `backend-test` 镜像，并运行实际发起请求的轻量测试。
 
 ```bash
-UV_CACHE_DIR=.cache/uv uv lock --project backend --check
-UV_CACHE_DIR=.cache/uv uv run --project backend pytest \
+uv lock --project backend --check
+uv run --project backend pytest \
   backend/tests/unit/test_contract.py backend/tests/unit/test_request_context.py
 ```
 

@@ -193,7 +193,11 @@ def test_nested_duplicate_keys_records_and_unknown_fields_are_rejected() -> None
         validate(source)
 
 
-@pytest.mark.parametrize("secret", [CANARY * (128 * 1024), "\ud800"])
+@pytest.mark.parametrize(
+    "secret",
+    [CANARY * (128 * 1024), "\ud800"],
+    ids=["oversized-secret", "lone-surrogate"],
+)
 def test_size_encoding_and_errors_do_not_expose_secret(secret: str) -> None:
     source = state()
     source["cookies"][0]["value"] = secret

@@ -10,7 +10,7 @@ Profile 已通过连接测试或已获执行资格。共享虚构正文来自
 从仓库根目录执行：
 
 ```bash
-UV_CACHE_DIR=.cache/uv uv run --project backend python -m app.geo_fake_server --port 19012
+uv run --project backend python -m app.geo_fake_server --port 19012
 make test-geo-collector-contract
 ```
 

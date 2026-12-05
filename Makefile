@@ -1,7 +1,7 @@
 SHELL := /bin/sh
 COMPOSE := docker compose --env-file .env -f deploy/compose.dev.yaml
-UV_CACHE_DIR ?= $(CURDIR)/.cache/uv
-UV := UV_CACHE_DIR=$(UV_CACHE_DIR) uv
+# 默认沿用 uv 系统全局缓存，避免在仓库内重复落盘；显式传入 UV_CACHE_DIR 时保持兼容。
+UV := $(if $(UV_CACHE_DIR),UV_CACHE_DIR="$(UV_CACHE_DIR)" ,)uv
 
 # 开发者手工选择领域；本机集成使用显式测试 PostgreSQL 和 HTTP fake provider。
 AI_UNIT_TESTS := backend/tests/unit/test_ai_provider.py backend/tests/unit/test_ai_boundaries.py \
@@ -63,7 +63,7 @@ lint:
 	npm --prefix frontend run lint
 
 typecheck:
-	$(UV) run --project backend mypy --config-file backend/pyproject.toml backend/app
+	$(UV) run --project backend mypy --config-file backend/pyproject.toml --cache-dir backend/.mypy_cache backend/app
 	npm --prefix frontend run typecheck
 
 test-unit:
@@ -72,7 +72,7 @@ test-unit:
 
 check-backend-fast:
 	$(UV) run --project backend ruff check backend
-	$(UV) run --project backend mypy --config-file backend/pyproject.toml backend/app
+	$(UV) run --project backend mypy --config-file backend/pyproject.toml --cache-dir backend/.mypy_cache backend/app
 	$(UV) run --project backend pytest backend/tests/unit
 
 check-frontend-fast:

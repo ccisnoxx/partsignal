@@ -46,7 +46,7 @@ Schema 只定义测试输入和人工预期，局部 `label`、`category` 与 `r
 
 ```bash
 make test-geo-fixtures
-UV_CACHE_DIR=.cache/uv uv run --project backend pytest backend/tests/unit/test_geo_fixtures.py
+uv run --project backend pytest backend/tests/unit/test_geo_fixtures.py
 npm --prefix frontend run test -- src/test/geo-fixtures.test.ts
 ```
 
@@ -65,7 +65,7 @@ npm --prefix frontend run test -- src/test/geo-fixtures.test.ts
 `load_geo_mention_fixtures()` / `validate_geo_mention_fixtures()` 使用同一离线校验所有者和敏感文字扫描器，检查闭合 Schema、范围/身份、摘录位置、线索原文来源；`make test-geo-fixtures` 同时校验两个数据集。`backend/tests/unit/test_geo_analysis.py` 显式将虚构身份转换为现有 SubjectSnapshot，实际运行全部28个新增与13个共享场景。测试只消费共享金标的提及部分；推荐、rank、声明和其他复核原因属于后续阶段。
 
 ```bash
-UV_CACHE_DIR=.cache/uv uv run --project backend pytest backend/tests/unit/test_geo_analysis.py
+uv run --project backend pytest backend/tests/unit/test_geo_analysis.py
 ```
 
 
@@ -97,6 +97,6 @@ REPLACEMENT_RELATION，不重写共享语料。
 
 ```bash
 make test-geo-fixtures
-UV_CACHE_DIR=.cache/uv uv run --project backend python -m app.tools.geo_analyzer_eval
-UV_CACHE_DIR=.cache/uv uv run --project backend pytest backend/tests/unit/test_geo_analyzer_golden_eval.py
+uv run --project backend python -m app.tools.geo_analyzer_eval
+uv run --project backend pytest backend/tests/unit/test_geo_analyzer_golden_eval.py
 ```

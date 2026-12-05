@@ -187,7 +187,7 @@ PARTSIGNAL_E2E_SPEC=tests/e2e/geo-loop-real-stack.spec.ts \
 
 # 固定候选后的完整本地门禁。
 # 该已验证 wrapper 设置开发回环连接与专用 Redis DB13，再执行原始 make verify。
-UV_CACHE_DIR="$PWD/.cache/uv" uv run --project backend python \
+uv run --project backend python \
   .trellis/tasks/10-05-verify-entrypoint/run-verify.py
 ```
 

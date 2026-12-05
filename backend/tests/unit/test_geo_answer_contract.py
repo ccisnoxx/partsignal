@@ -65,7 +65,11 @@ def test_original_bytes_and_unknown_signal_round_trip(contract: dict[str, Any]) 
         GeoAnswerSnapshotOut.model_validate(payload | {"answer_sha256": "0" * 64})
 
 
-@pytest.mark.parametrize("text", ["", "\n\t ", "value\x00", "a" * 1048577])
+@pytest.mark.parametrize(
+    "text",
+    ["", "\n\t ", "value\x00", "a" * 1048577],
+    ids=["empty", "whitespace-only", "nul-byte", "over-1mib"],
+)
 def test_empty_or_invalid_answer_rejected(text: str) -> None:
     with pytest.raises(ValidationError):
         GeoAnswerSnapshotOut.model_validate(answer_payload() | {"answer_text": text})
